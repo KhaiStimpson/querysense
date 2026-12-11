@@ -11,7 +11,7 @@ using SqlLense.Vsix.Editor;
 namespace SqlLense.Vsix.Options
 {
     /// <summary>
-    /// Writes a preset into the "SqlLense - SQL ..." items under Tools &gt; Options &gt; Environment &gt;
+    /// Writes a preset into the "QuerySense - SQL ..." items under Tools &gt; Options &gt; Environment &gt;
     /// Fonts and Colors, so users can still adjust single colors afterwards. The light or dark variant is
     /// chosen from the current editor background.
     /// </summary>

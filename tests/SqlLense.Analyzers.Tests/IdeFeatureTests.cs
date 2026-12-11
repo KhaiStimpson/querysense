@@ -73,7 +73,7 @@ public class IdeFeatureTests
     [Fact]
     public async Task IgnoreFix_AddsComment() =>
         Assert.Equal(
-            """class C { string s = /* sqllense:ignore */ "SELECT * FORM Customers"; }""",
+            """class C { string s = /* querysense:ignore */ "SELECT * FORM Customers"; }""",
             await ApplyFixAsync("""class C { string s = "SELECT * FORM Customers"; }""", "Ignore SQL in this string"));
 
     private static async Task<ImmutableArray<CompletionItem>> CompleteAsync(string markup)
@@ -154,7 +154,7 @@ public class IdeFeatureTests
             }
             """;
         var fixedSource = await ApplyFixAsync(source, "Ignore SQL in this string");
-        Assert.Contains("sql += /* sqllense:ignore */ \" WHERE", fixedSource);
+        Assert.Contains("sql += /* querysense:ignore */ \" WHERE", fixedSource);
         Assert.Empty(await AnalyzerHarness.GetDiagnosticsAsync(fixedSource));
     }
 }

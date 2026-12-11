@@ -52,9 +52,9 @@ public class SqlEngineTests
     [InlineData("EXEC GetCustomer @id = 5")]
     [InlineData("EXEC sp_executesql @sql")]
     [InlineData("MERGE INTO Customers AS t USING (SELECT @id AS Id, @name AS Name) AS s ON t.Id = s.Id WHEN MATCHED THEN UPDATE SET Name = s.Name WHEN NOT MATCHED THEN INSERT (Name) VALUES (s.Name);")]
-    [InlineData("SELECT Id FROM Customers WHERE Name = @__sqllense_p0")]
-    [InlineData("SELECT * FROM @__sqllense_p0")]
-    [InlineData("SELECT __sqllense_p0 FROM Customers")]
+    [InlineData("SELECT Id FROM Customers WHERE Name = @__querysense_p0")]
+    [InlineData("SELECT * FROM @__querysense_p0")]
+    [InlineData("SELECT __querysense_p0 FROM Customers")]
     [InlineData("SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY Id")]
     [InlineData("SELECT Id FROM CUSTOMERS WHERE name = 'a'")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
@@ -138,7 +138,7 @@ public class SqlEngineTests
 
     [Fact]
     public void SyntaxError_NextToPlaceholder_IsSuppressed() =>
-        Assert.Empty(Analyze("SELECT * FROM Customers ORDER BY @__sqllense_p0 @__sqllense_p1"));
+        Assert.Empty(Analyze("SELECT * FROM Customers ORDER BY @__querysense_p0 @__querysense_p1"));
 
     [Fact]
     public void WithoutSchema_OnlySyntaxIsChecked()

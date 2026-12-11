@@ -22,7 +22,7 @@ namespace SqlLense.CodeFixes
     public sealed class SqlLenseCodeFixProvider : CodeFixProvider
     {
         public const string IgnoreEquivalenceKey = "SqlLense.Ignore";
-        public const string IgnoreComment = "/* sqllense:ignore */";
+        public const string IgnoreComment = "/* querysense:ignore */";
 
         public override ImmutableArray<string> FixableDiagnosticIds => Descriptors.All.Select(d => d.Id).ToImmutableArray();
 
@@ -104,7 +104,7 @@ namespace SqlLense.CodeFixes
             }
 
             var first = expression.GetFirstToken();
-            if (first.LeadingTrivia.ToString().IndexOf("sqllense:ignore", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (SqlStringExtractor.ContainsIgnoreDirective(first.LeadingTrivia.ToString()))
             {
                 return document;
             }

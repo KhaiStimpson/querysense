@@ -108,7 +108,7 @@ public class AnalyzerTests
 
     [Fact]
     public async Task IgnoreComment_SuppressesAnalysis() => await VerifyAsync(Wrap("""
-        // sqllense:ignore
+        // querysense:ignore
         string s = "SELECT * FORM Customers";
         """));
 

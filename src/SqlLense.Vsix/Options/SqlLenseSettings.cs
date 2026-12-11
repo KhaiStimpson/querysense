@@ -17,7 +17,7 @@ namespace SqlLense.Vsix.Options
         /// <summary>Kept apart from the connection string so it can be masked in the UI.</summary>
         public string Password { get; set; } = string.Empty;
 
-        /// <summary>Snapshot name; matches the <c>SqlLenseDatabase</c> MSBuild property. "default" for single-database solutions.</summary>
+        /// <summary>Snapshot name; matches the <c>QuerySenseDatabase</c> MSBuild property (or the deprecated <c>SqlLenseDatabase</c>). "default" for single-database solutions.</summary>
         public string DatabaseProfile { get; set; } = SchemaLocator.DefaultDatabaseName;
 
         public bool RefreshOnSolutionOpen { get; set; }
@@ -59,6 +59,8 @@ namespace SqlLense.Vsix.Options
     /// </summary>
     internal static class SqlLenseSettings
     {
+        // Internal store names from before the rename to QuerySense. Never shown to users; changing the
+        // root or the entropy would lose every saved setting and connection.
         private const string Root = "SqlLense";
         private const string EditorCollection = Root + "\\Editor";
         private static readonly byte[] s_entropy = Encoding.UTF8.GetBytes("SqlLense.ConnectionSettings.v1");

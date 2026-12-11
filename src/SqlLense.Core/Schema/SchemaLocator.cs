@@ -7,9 +7,9 @@ namespace SqlLense.Schema
 {
     /// <summary>
     /// Computes where the schema snapshot for a solution lives. Snapshots are per user and stay out
-    /// of the repository: <c>%LOCALAPPDATA%/SqlLense/schemas/&lt;solution folder&gt;-&lt;hash&gt;/&lt;database&gt;.json</c>.
+    /// of the repository: <c>%LOCALAPPDATA%/Sagaro/QuerySense/schemas/&lt;solution folder&gt;-&lt;hash&gt;/&lt;database&gt;.json</c>.
     /// The database name defaults to <see cref="DefaultDatabaseName"/>; the MSBuild property
-    /// <c>SqlLenseDatabase</c> selects a different one per project, which is how several databases
+    /// <c>QuerySenseDatabase</c> selects a different one per project, which is how several databases
     /// per solution are supported.
     /// </summary>
     public static class SchemaLocator
@@ -17,14 +17,24 @@ namespace SqlLense.Schema
         public const string DefaultDatabaseName = "default";
 
         /// <summary>Overrides the snapshot root directory (mainly for tests and CI).</summary>
-        public const string RootOverrideEnvironmentVariable = "SQLLENSE_SCHEMA_DIR";
+        public const string RootOverrideEnvironmentVariable = "QUERYSENSE_SCHEMA_DIR";
 
+        /// <summary>Deprecated alias of <see cref="RootOverrideEnvironmentVariable"/>, read when that is unset.</summary>
+        public const string LegacyRootOverrideEnvironmentVariable = "SQLLENSE_SCHEMA_DIR";
+
+        /// <summary>
+        /// The snapshot root. Snapshots from before the rename (<c>%LOCALAPPDATA%\SqlLense\schemas</c>) are not
+        /// read or moved: app data starts fresh, and a schema refresh writes a new snapshot.
+        /// </summary>
         public static string GetRootDirectory()
         {
-            var overridden = Environment.GetEnvironmentVariable(RootOverrideEnvironmentVariable);
-            if (!string.IsNullOrWhiteSpace(overridden))
+            foreach (var variable in new[] { RootOverrideEnvironmentVariable, LegacyRootOverrideEnvironmentVariable })
             {
-                return overridden!;
+                var overridden = Environment.GetEnvironmentVariable(variable);
+                if (!string.IsNullOrWhiteSpace(overridden))
+                {
+                    return overridden!;
+                }
             }
 
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -33,7 +43,7 @@ namespace SqlLense.Schema
                 localAppData = Path.GetTempPath();
             }
 
-            return Path.Combine(localAppData, "SqlLense", "schemas");
+            return Path.Combine(localAppData, "Sagaro", "QuerySense", "schemas");
         }
 
         /// <summary>

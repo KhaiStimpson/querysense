@@ -18,7 +18,7 @@ namespace SqlLense.Sql
         /// Marker used for C# interpolation holes and non-constant concatenation operands. Any SQL
         /// name containing it is never validated, and syntax errors next to it are suppressed.
         /// </summary>
-        public const string PlaceholderMarker = "__sqllense_p";
+        public const string PlaceholderMarker = "__querysense_p";
 
         private const int CacheCapacity = 4096;
 

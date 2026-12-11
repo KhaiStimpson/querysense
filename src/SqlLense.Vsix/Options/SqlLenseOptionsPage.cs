@@ -7,7 +7,7 @@ using SqlLense.Sql;
 namespace SqlLense.Vsix.Options
 {
     /// <summary>
-    /// Tools &gt; Options &gt; SqlLense &gt; General. Connection settings apply to the solution that is
+    /// Tools &gt; Options &gt; QuerySense &gt; General. Connection settings apply to the solution that is
     /// currently open and are stored per user (never in the repository).
     /// </summary>
     [ComVisible(true)]
@@ -40,7 +40,7 @@ namespace SqlLense.Vsix.Options
 
         [Category(ConnectionCategory)]
         [DisplayName("Database profile")]
-        [Description("Snapshot name. Leave as 'default' unless projects select a database with the SqlLenseDatabase MSBuild property.")]
+        [Description("Snapshot name. Leave as 'default' unless projects select a database with the QuerySenseDatabase MSBuild property.")]
         public string DatabaseProfile { get; set; } = SchemaLocator.DefaultDatabaseName;
 
         [Category(ConnectionCategory)]
@@ -93,7 +93,7 @@ namespace SqlLense.Vsix.Options
 
         [Category(ThemeCategory)]
         [DisplayName("Apply color preset")]
-        [Description("Pick a preset and press OK to write its colors into the 'SqlLense - SQL \u2026' entries under " +
+        [Description("Pick a preset and press OK to write its colors into the 'QuerySense - SQL \u2026' entries under " +
                      "Environment > Fonts and Colors, where you can still change single colors. Sagaro (Gauge) switches " +
                      "between its light and dark colors when you change theme; other presets use the variant for the " +
                      "current theme, so apply them again after switching.")]

@@ -796,7 +796,27 @@ namespace SqlLense.Analyzers.CSharp
             Ignore = 2,
         }
 
-        /// <summary>True when a <c>sqllense:ignore</c> comment applies to the expression.</summary>
+        /// <summary>
+        /// Comments that turn SQL analysis off for a string. <c>querysense:ignore</c> is canonical (the quick fix
+        /// inserts it); <c>sqllense:ignore</c> and <c>sqllense-ignore</c> are deprecated aliases that still work.
+        /// </summary>
+        public static readonly string[] IgnoreDirectives = { "querysense:ignore", "querysense-ignore", "sqllense:ignore", "sqllense-ignore" };
+
+        /// <summary>True when the text contains any ignore directive, in any case.</summary>
+        public static bool ContainsIgnoreDirective(string text)
+        {
+            foreach (var directive in IgnoreDirectives)
+            {
+                if (text.IndexOf(directive, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>True when a <c>querysense:ignore</c> comment applies to the expression.</summary>
         internal static bool IsIgnored(ExpressionSyntax expression) => (GetDirectives(expression) & Directive.Ignore) != 0;
 
         private static bool HasDirective(ExpressionSyntax node, ExpressionSyntax outer, Directive directive) =>
@@ -806,7 +826,7 @@ namespace SqlLense.Analyzers.CSharp
             node == outer ? GetDirectives(outer) : GetDirectives(outer) | GetDirectives(node);
 
         /// <summary>
-        /// Looks for <c>/*lang=sql*/</c> or <c>// sqllense:ignore</c> style comments immediately before the
+        /// Looks for <c>/*lang=sql*/</c> or <c>// querysense:ignore</c> style comments immediately before the
         /// string, or on the line above the containing statement or member.
         /// </summary>
         private static Directive GetDirectives(ExpressionSyntax root)
@@ -883,8 +903,7 @@ namespace SqlLense.Analyzers.CSharp
         private static Directive Matches(SyntaxTrivia comment)
         {
             var text = comment.ToString();
-            if (text.IndexOf("sqllense:ignore", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                text.IndexOf("sqllense-ignore", StringComparison.OrdinalIgnoreCase) >= 0)
+            if (ContainsIgnoreDirective(text))
             {
                 return Directive.Ignore;
             }

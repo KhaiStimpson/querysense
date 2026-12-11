@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Packs the analyzer, code fixes and their dependencies as the SqlLense NuGet package,
+    Packs the analyzer, code fixes and their dependencies as the Sagaro.QuerySense NuGet package,
     for command-line builds/CI and IDEs without the VSIX. Do not reference it alongside the VSIX in
     Visual Studio, or diagnostics are reported twice.
   -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
-    <PackageId>SqlLense</PackageId>
+    <PackageId>Sagaro.QuerySense</PackageId>
+    <Title>Sagaro QuerySense</Title>
     <Description>Finds T-SQL inside C# strings and reports syntax errors and unknown tables, columns and procedures.</Description>
     <PackageTags>sql;tsql;sqlserver;analyzer;roslyn;dapper;ado.net</PackageTags>
     <IncludeBuildOutput>false</IncludeBuildOutput>
@@ -21,7 +22,7 @@
     <ProjectReference Include="..\SqlLense.CodeFixes\SqlLense.CodeFixes.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="build\SqlLense.props" Pack="true" PackagePath="build\;buildTransitive\" />
+    <None Include="build\Sagaro.QuerySense.props" Pack="true" PackagePath="build\;buildTransitive\" />
   </ItemGroup>
   <Target Name="AddAnalyzersToPackage">
     <ItemGroup>
