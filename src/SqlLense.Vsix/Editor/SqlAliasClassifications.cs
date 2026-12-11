@@ -3,6 +3,7 @@ using System.ComponentModel.Composition;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text.Classification;
 using Microsoft.VisualStudio.Text.Formatting;
@@ -30,6 +31,8 @@ namespace SqlLense.Vsix.Editor
         private IClassificationFormatMap? _formatMap;
         private IEditorFormatMap? _editorFormatMap;
         private SqlRgb _background;
+        private bool _recolorScheduled;
+        private bool _recoloring;
 
         [ImportingConstructor]
         public SqlAliasClassifications(
@@ -116,26 +119,57 @@ namespace SqlLense.Vsix.Editor
             {
                 if (e.ChangedItems.Contains("TextView Background"))
                 {
-                    Recolor();
+                    ScheduleRecolor();
+                }
+            };
+
+            // A theme switch re-applies every classification's stored and default formatting after the
+            // background changes, which puts back the colors the alias types were created with. Check again
+            // whenever the classification formats change.
+            _formatMap.ClassificationFormatMappingChanged += (_, _) =>
+            {
+                if (!_recoloring)
+                {
+                    ScheduleRecolor();
                 }
             };
         }
 
-        /// <summary>Theme changed: regenerate every color for the new background.</summary>
-        private void Recolor()
+        /// <summary>Recolors once VS has finished applying a theme or Fonts and Colors change.</summary>
+        private void ScheduleRecolor()
         {
-            var background = GetBackground(_editorFormatMap!);
-            if (background.Equals(_background))
+            if (_recolorScheduled)
             {
                 return;
             }
 
-            _background = background;
+            _recolorScheduled = true;
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+            {
+                _recolorScheduled = false;
+                Recolor();
+            }));
+        }
+
+        /// <summary>
+        /// Gives every alias the color generated for the current background, if any alias shows something
+        /// else (the theme changed, or VS restored the colors the types were created with).
+        /// </summary>
+        private void Recolor()
+        {
+            _background = GetBackground(_editorFormatMap!);
             var tags = _tags;
+            var stale = Enumerable.Range(0, tags.Length).Where(i => !HasExpectedColor(i, tags[i])).ToList();
+            if (stale.Count == 0)
+            {
+                return;
+            }
+
+            _recoloring = true;
             _formatMap!.BeginBatchUpdate();
             try
             {
-                for (var i = 0; i < tags.Length; i++)
+                foreach (var i in stale)
                 {
                     _formatMap.SetExplicitTextProperties(tags[i].ClassificationType, Properties(i));
                 }
@@ -143,7 +177,15 @@ namespace SqlLense.Vsix.Editor
             finally
             {
                 _formatMap.EndBatchUpdate();
+                _recoloring = false;
             }
+        }
+
+        private bool HasExpectedColor(int index, ClassificationTag tag)
+        {
+            var expected = SqlAliasPalette.GetColor(index, _background);
+            var brush = _formatMap!.GetExplicitTextProperties(tag.ClassificationType).ForegroundBrush as SolidColorBrush;
+            return brush != null && brush.Color.R == expected.R && brush.Color.G == expected.G && brush.Color.B == expected.B;
         }
 
         private TextFormattingRunProperties Properties(int index)
