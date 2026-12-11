@@ -1,0 +1,5 @@
+# Vendored Gauge kit files must stay byte-identical to the pinned kit commit (tools/gauge-check.ps1 compares hashes).
+tools/gauge/tokens.json -text
+tools/gauge/check-contrast.py -text
+tools/gauge/SHA256SUMS -text
+tools/gauge/GAUGE_COMMIT -text

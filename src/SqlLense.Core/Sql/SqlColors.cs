@@ -120,7 +120,15 @@ namespace SqlLense.Sql
         [Description("Custom (keep current colors)")]
         Custom,
 
-        [Description("SqlLense default")]
+        /// <summary>
+        /// Gauge's syntax roles (<c>syn-*</c> in tools/gauge/tokens.json), with separate light and dark
+        /// values. The default, and the only preset that follows a theme switch.
+        /// </summary>
+        [Description("Sagaro (Gauge)")]
+        Gauge,
+
+        /// <summary>The first default. The member name is stored in user settings, so it must not change.</summary>
+        [Description("Mid-tone (previous default)")]
         SqlLense,
 
         [Description("SSMS-like")]
@@ -158,7 +166,7 @@ namespace SqlLense.Sql
     /// </summary>
     public static class SqlColorPresets
     {
-        /// <summary>The token classes SqlLense colors; strings and operators keep the C# string color.</summary>
+        /// <summary>The token classes QuerySense colors; strings and operators keep the C# string color.</summary>
         public static readonly IReadOnlyList<SqlTokenClass> StyledClasses = new[]
         {
             SqlTokenClass.Keyword, SqlTokenClass.Identifier, SqlTokenClass.Function,
@@ -166,25 +174,34 @@ namespace SqlLense.Sql
         };
 
         // Order of each row: keyword, identifier, function, variable, number, comment.
+        // Every light color meets 4.5:1 on #FFFFFF and every dark color 4.5:1 on #1E1E1E (the VS Light/Blue
+        // and Dark editors); PresetContrastTests enforces it for every preset.
         private static readonly Dictionary<SqlColorPreset, (Scheme Light, Scheme Dark)> s_presets = new Dictionary<SqlColorPreset, (Scheme, Scheme)>
         {
-            // Mid-tones that read on light and dark backgrounds alike.
-            [SqlColorPreset.SqlLense] = Both(new Scheme("3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A", boldKeywords: true)),
+            // Gauge tokens syn-keyword, syn-text, syn-method, syn-variable, syn-number, syn-comment, resolved
+            // from tools/gauge/tokens.json. PresetContrastTests checks they still equal the vendored tokens.
+            [SqlColorPreset.Gauge] = (
+                new Scheme("0000FF", "2F2F2F", "74531F", "1F377F", "066A47", "4D4D4D", boldKeywords: true),
+                new Scheme("86B6E2", "D0D0D0", "DCDCAA", "9CDCFE", "B5CEA8", "B4B4B4", boldKeywords: true)),
+            // Mid-tones, with a darker light variant so every color meets 4.5:1.
+            [SqlColorPreset.SqlLense] = (
+                new Scheme("2276C9", "19827D", "A352BF", "A46619", "32844F", "5D7E4F", boldKeywords: true),
+                new Scheme("3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A", boldKeywords: true)),
             [SqlColorPreset.Ssms] = (
-                new Scheme("0000FF", "000000", "FF00FF", "000000", "000000", "008000"),
+                new Scheme("0000FF", "000000", "CF00CF", "000000", "000000", "008000"),
                 new Scheme("569CD6", "DCDCDC", "DA70D6", "9CDCFE", "B5CEA8", "57A64A")),
             [SqlColorPreset.AzureDataStudio] = (
                 new Scheme("0000FF", "000000", "795E26", "001080", "098658", "008000"),
                 new Scheme("569CD6", "D4D4D4", "DCDCAA", "9CDCFE", "B5CEA8", "6A9955")),
             [SqlColorPreset.DataGrip] = (
-                new Scheme("0033B3", "080808", "00627A", "871094", "1750EB", "8C8C8C", boldKeywords: true),
-                new Scheme("CC7832", "A9B7C6", "FFC66D", "9876AA", "6897BB", "808080", boldKeywords: true)),
+                new Scheme("0033B3", "080808", "00627A", "871094", "1750EB", "757575", boldKeywords: true),
+                new Scheme("CC7832", "A9B7C6", "FFC66D", "9C7BAD", "6897BB", "888888", boldKeywords: true)),
             [SqlColorPreset.Dracula] = (
                 new Scheme("A3144D", "1F1F1F", "14710A", "A34D14", "644AC9", "6C664B"),
-                new Scheme("FF79C6", "F8F8F2", "50FA7B", "FFB86C", "BD93F9", "6272A4")),
+                new Scheme("FF79C6", "F8F8F2", "50FA7B", "FFB86C", "BD93F9", "7986B1")),
             [SqlColorPreset.Solarized] = (
-                new Scheme("859900", "586E75", "268BD2", "B58900", "2AA198", "93A1A1"),
-                new Scheme("859900", "93A1A1", "268BD2", "B58900", "2AA198", "586E75")),
+                new Scheme("6A7A00", "586E75", "217AB8", "916E00", "228179", "687878"),
+                new Scheme("859900", "93A1A1", "268BD2", "B58900", "2AA198", "718C94")),
         };
 
         /// <summary>The scheme for a preset, or null for <see cref="SqlColorPreset.Custom"/>.</summary>
@@ -197,8 +214,6 @@ namespace SqlLense.Sql
 
             return (darkBackground ? variants.Dark : variants.Light).Styles;
         }
-
-        private static (Scheme, Scheme) Both(Scheme scheme) => (scheme, scheme);
 
         private sealed class Scheme
         {
