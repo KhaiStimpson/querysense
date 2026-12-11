@@ -1,9 +1,11 @@
 name: CI
 
 on:
+  # Pushes to main run through release.yml, which calls this workflow and then publishes.
   push:
-    branches: [main, "claude/**"]
+    branches: ["claude/**"]
   pull_request:
+  workflow_call:
 
 jobs:
   test:
