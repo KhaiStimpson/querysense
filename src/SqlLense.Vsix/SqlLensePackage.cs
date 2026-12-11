@@ -20,7 +20,8 @@ namespace SqlLense.Vsix
     /// package to be loaded, so it loads in the background only once a solution is open.
     /// </summary>
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-    [InstalledProductRegistration("Sagaro QuerySense", "Checks the T-SQL inside your C# strings as you type, in Visual Studio.", ProductInfo.Version)]
+    // Name (#110), description (#112) and icon (400) are in VSPackage.resx.
+    [InstalledProductRegistration("#110", "#112", ProductInfo.Version, IconResourceID = 400)]
     [ProvideMenuResource("Menus.ctmenu", 1)]
     [ProvideOptionPage(typeof(SqlLenseOptionsPage), "QuerySense", "General", 0, 0, supportsAutomation: true)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExistsAndFullyLoaded_string, PackageAutoLoadFlags.BackgroundLoad)]

@@ -9,6 +9,10 @@
     <PackageId>Sagaro.QuerySense</PackageId>
     <Title>Sagaro QuerySense</Title>
     <Description>Finds T-SQL inside C# strings and reports syntax errors and unknown tables, columns and procedures.</Description>
+    <PackageIcon>querysense-128.png</PackageIcon>
+    <PackageProjectUrl>https://sagaro.stimpson.dev/querysense</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/KhaiStimpson/querysense</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageTags>sql;tsql;sqlserver;analyzer;roslyn;dapper;ado.net</PackageTags>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <IncludeSymbols>false</IncludeSymbols>
@@ -23,6 +27,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="build\Sagaro.QuerySense.props" Pack="true" PackagePath="build\;buildTransitive\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\build\icon\querysense-128.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
   <Target Name="AddAnalyzersToPackage">
     <ItemGroup>
