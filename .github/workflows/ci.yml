@@ -18,6 +18,9 @@ jobs:
         run: |
           dotnet test tests/SqlLense.Core.Tests -c Release
           dotnet test tests/SqlLense.Analyzers.Tests -c Release
+      - name: Gauge check
+        shell: pwsh
+        run: ./tools/gauge-check.ps1
       - name: Pack NuGet package and CLI tool
         run: |
           dotnet pack src/SqlLense.Package -c Release -o artifacts

@@ -17,7 +17,7 @@ namespace SqlLense.Vsix
     /// package to be loaded, so it loads in the background only once a solution is open.
     /// </summary>
     [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
-    [InstalledProductRegistration("SqlLense", "Validates SQL inside C# strings against your database schema.", "0.1.0")]
+    [InstalledProductRegistration("SqlLense", "Validates SQL inside C# strings against your database schema.", ProductInfo.Version)]
     [ProvideMenuResource("Menus.ctmenu", 1)]
     [ProvideOptionPage(typeof(SqlLenseOptionsPage), "SqlLense", "General", 0, 0, supportsAutomation: true)]
     [ProvideAutoLoad(VSConstants.UICONTEXT.SolutionExistsAndFullyLoaded_string, PackageAutoLoadFlags.BackgroundLoad)]
