@@ -1,9 +1,12 @@
-# SqlLense
+# Sagaro QuerySense
 
 [![Proudly Vibe Coded - Neon Flame](https://vibecoded.fyi/badges/terminal/main/proudly-vibe-coded-neon-flame.svg)](https://vibecoded.fyi/)
 
-A Visual Studio 2022 extension (and Roslyn analyzer) that finds **T-SQL inside ordinary C# strings**
-and checks it while you type. You don't need attributes or special types.
+Checks the T-SQL inside your C# strings as you type, in Visual Studio.
+
+Sagaro QuerySense is a Visual Studio 2022 extension (and Roslyn analyzer) that finds **T-SQL inside
+ordinary C# strings** and checks it while you type. You don't need attributes or special types. It has
+a new name; see [Renamed](#renamed) for the old names that still work.
 
 - **Syntax errors** get red squiggles on the exact offending token, including inside verbatim, raw
   (`"""`), interpolated, concatenated and `string.Format` strings, and SQL built up with `+=` or a
@@ -56,7 +59,7 @@ Comments control detection explicitly:
 
 ```csharp
 var q = /*lang=sql*/ "Select * From Users";   // force: analyze this string as SQL
-// sqllense:ignore
+// querysense:ignore
 var s = "SELECT whatever, this is intentionally not valid";   // opt out (a quick fix inserts this)
 ```
 
@@ -93,15 +96,15 @@ sb.AppendLine(" WHERE o.Total > @min")
 The body of an `if` is included; for `if`/`else` and `switch` only the first branch is followed, and a
 loop that appends becomes a single placeholder. A call that consumes the variable ends the statement,
 and an unknown change (say, `sql = sql.Replace(...)`) ends it with a placeholder. Errors land on the piece
-that contains them, and `// sqllense:ignore` on any piece silences the whole statement.
+that contains them, and `// querysense:ignore` on any piece silences the whole statement.
 
 ## Getting started (Visual Studio)
 
 1. Install the VSIX. Build it from this repo (see below), or download the `vsix` artifact from CI.
-2. Open your solution and run **Tools > SqlLense: Configure Connection...**. Enter a connection
+2. Open your solution and run **Tools > QuerySense: Configure Connection…**. Enter a connection
    string, for example `Server=localhost;Database=Shop;Integrated Security=true;TrustServerCertificate=true`,
    and optionally a password (stored separately and masked).
-3. Run **Tools > SqlLense: Refresh Database Schema**. It is also on the solution's right-click menu.
+3. Run **Tools > QuerySense: Refresh Database Schema**. It is also on the solution's right-click menu.
    You can also enable *Refresh schema when the solution opens*.
 
 Syntax checking works immediately without a database; schema checks start once a snapshot exists.
@@ -109,12 +112,12 @@ Syntax checking works immediately without a database; schema checks start once a
 ### Colors and themes
 
 Each SQL token class is listed under **Tools > Options > Environment > Fonts and Colors** as
-*SqlLense - SQL Keyword*, *Identifier* and so on.
+*QuerySense - SQL Keyword*, *Identifier* and so on.
 
 **Alias colors** are on by default. Every table alias, column alias and CTE name in a query gets its
 own color, numbered in the order the aliases are declared. Colors are generated automatically and never
 repeat within a query, and they adapt to the editor background so they stay readable in light, dark and
-blue themes. **Tools > Options > SqlLense > General** has a switch for each part:
+blue themes. **Tools > Options > QuerySense > General** has a switch for each part:
 
 | Setting | Colors |
 |---|---|
@@ -132,10 +135,13 @@ yet, a token scan keeps table aliases, CTE names and `AS` column aliases colored
 entries above: *Sagaro (Gauge)*, *Mid-tone (previous default)*, *SSMS-like*, *Azure Data Studio-like*,
 *DataGrip / JetBrains*, *Dracula* and *Solarized*. Each preset has a light and a dark variant, and the one
 matching the current theme is used. Every color in every preset meets WCAG AA contrast (4.5:1) on the
-default Visual Studio Light, Blue and Dark editors. *Sagaro (Gauge)* uses the Gauge design kit's syntax
-colors. Presets set foreground colors and bold only; the editor background is not changed. You
-can still adjust single colors in Fonts and Colors afterwards. Apply the preset again after switching
-between a light and a dark theme.
+default Visual Studio Light, Blue and Dark editors. Presets set foreground colors and bold only; the
+editor background is not changed. You can still adjust single colors in Fonts and Colors afterwards.
+
+*Sagaro (Gauge)* is the default. It uses the Gauge design kit's syntax colors and switches between its
+light and dark colors by itself when you change theme. Other presets use the variant for the theme that
+is active when you apply them, so apply them again after switching between a light and a dark theme.
+Under Windows high contrast, SQL and aliases take the editor's own high-contrast colors.
 
 ### Where settings and schemas live
 
@@ -144,24 +150,24 @@ Nothing is written to your repository.
 | What | Where |
 |---|---|
 | Connection settings | VS per-user settings store, keyed by solution folder. The connection string and password are encrypted with DPAPI for your Windows account. |
-| Editor and color settings | VS per-user settings store (`SqlLense\Editor`). Preset colors live in Fonts and Colors. |
-| Schema snapshot | `%LOCALAPPDATA%\SqlLense\schemas\<solution-folder>-<hash>\<database>.json` |
-| Snapshot root override | environment variable `SQLLENSE_SCHEMA_DIR` |
+| Editor and color settings | VS per-user settings store. Preset colors live in Fonts and Colors. |
+| Schema snapshot | `%LOCALAPPDATA%\Sagaro\QuerySense\schemas\<solution-folder>-<hash>\<database>.json` |
+| Snapshot root override | environment variable `QUERYSENSE_SCHEMA_DIR` |
 
 The analyzer finds the snapshot from the solution folder, the nearest folder above the source files
 that contains a `.sln`/`.slnx`. Every host therefore resolves the same file: the IDE, the out-of-process
 analyzer host and `dotnet build`.
 
-### Command line (`sqllense` tool)
+### Command line (`querysense` tool)
 
 The CLI uses `Microsoft.Data.SqlClient`, so every authentication mode works, including Entra ID
 (`Authentication=Active Directory Default`). The VSIX deliberately uses the SQL client built into
 .NET Framework, so it never loads extra SQL client binaries into `devenv.exe`.
 
 ```sh
-dotnet pack src/SqlLense.Cli -o artifacts && dotnet tool install -g SqlLense.Cli --add-source artifacts
-sqllense refresh --connection "Server=...;Database=Shop;Authentication=Active Directory Default"
-sqllense where                     # prints the snapshot path for the current solution
+dotnet pack src/SqlLense.Cli -o artifacts && dotnet tool install -g Sagaro.QuerySense.Cli --add-source artifacts
+querysense refresh --connection "Server=...;Database=Shop;Authentication=Active Directory Default"
+querysense where                     # prints the snapshot path for the current solution
 ```
 
 ## Diagnostics
@@ -177,7 +183,9 @@ sqllense where                     # prints the snapshot path for the current so
 | SQLL007 | Unknown stored procedure parameter |
 
 All diagnostics default to *error*. Change severity per rule in `.editorconfig`, for example
-`dotnet_diagnostic.SQLL005.severity = warning`.
+`dotnet_diagnostic.SQLL005.severity = warning`. All rules are in the `QuerySense` category, so
+`dotnet_analyzer_diagnostic.category-QuerySense.severity = warning` changes them all. (The category
+changed with the rename; see [Renamed](#renamed).)
 
 Validation is conservative. It stays silent when columns cannot be known, for example with temp tables
 created elsewhere, table-valued functions without metadata, `OPENJSON`, `PIVOT`, cross-database or linked
@@ -187,7 +195,7 @@ aliases are all understood.
 
 ## Command-line builds and CI
 
-Reference the `SqlLense` NuGet package (`dotnet pack src/SqlLense.Package`) to get the same diagnostics
+Reference the `Sagaro.QuerySense` NuGet package (`dotnet pack src/SqlLense.Package`) to get the same diagnostics
 from `dotnet build`. Use either the package or the VSIX in a given Visual Studio project, not both,
 otherwise diagnostics are reported twice.
 
@@ -195,9 +203,9 @@ MSBuild properties (surfaced to the analyzer by the package):
 
 | Property | Effect |
 |---|---|
-| `SqlLenseEnabled` | `false` disables analysis for the project |
-| `SqlLenseSchemaPath` | explicit snapshot file, e.g. one produced in CI by `sqllense refresh --out` |
-| `SqlLenseDatabase` | snapshot name for projects that use a different database (default `default`) |
+| `QuerySenseEnabled` | `false` disables analysis for the project |
+| `QuerySenseSchemaPath` | explicit snapshot file, e.g. one produced in CI by `querysense refresh --out` |
+| `QuerySenseDatabase` | snapshot name for projects that use a different database (default `default`) |
 
 ## Performance
 
@@ -241,12 +249,16 @@ In the IDE, analyzers run per changed document, so ordinary files cost a small f
 | `src/SqlLense.CodeFixes` | netstandard2.0 | Code fixes, completion provider, editor services (highlighting and Quick Info logic) |
 | `src/SqlLense.SchemaReader` | netstandard2.0 | Reads a SQL Server catalog over any `DbConnection` |
 | `src/SqlLense.Vsix` | net472 | Visual Studio package: options, commands, classifier, Quick Info |
-| `src/SqlLense.Cli` | net8.0 | `sqllense` dotnet tool |
-| `src/SqlLense.Package` | — | Packs the `SqlLense` NuGet analyzer package |
+| `src/SqlLense.Cli` | net8.0 | `querysense` dotnet tool (package `Sagaro.QuerySense.Cli`) |
+| `src/SqlLense.Package` | — | Packs the `Sagaro.QuerySense` NuGet analyzer package |
 
 ## Building
 
+Project, assembly and namespace names keep the original code name; only what users see was renamed.
+
 ```sh
+git clone https://github.com/KhaiStimpson/querysense
+cd querysense
 dotnet test tests/SqlLense.Core.Tests
 dotnet test tests/SqlLense.Analyzers.Tests
 ```
@@ -269,15 +281,42 @@ pwsh ./tools/gauge-check.ps1
 |---|---|
 | Drift | `tools/gauge/tokens.json` or `check-contrast.py` differ from `tools/gauge/SHA256SUMS`. With `GAUGE_KIT` set to a `gauge-design-kit` checkout, also when they differ from the kit commit in `tools/gauge/GAUGE_COMMIT` |
 | Contrast | The kit's `check-contrast.py` fails on the vendored tokens, or `PresetContrastTests` fails: any preset color under 4.5:1 on `#FFFFFF` (light) or `#1E1E1E` (dark), or the *Sagaro (Gauge)* preset no longer equal to the `syn-*` tokens |
+| Old names | The old product name appears where users see it: menu text, the manifest, C# string literals in `src`, the CLI usage text, package metadata or this README (outside the *Renamed* section). Internal ids and deprecated aliases are listed, with reasons, in `tools/gauge/old-names-allow.txt`. The old repository name fails anywhere in `src` or this README |
 | Version | `Directory.Build.props` `<Version>`, the manifest's `Identity/@Version` and `ProductInfo.Version` (Help > About) differ |
 
 ## Limitations and roadmap
 
 - T-SQL (SQL Server) only. The dialect-specific code is isolated in `SqlLense.Core`.
-- One database per solution in the UI. The snapshot format, locator and `SqlLenseDatabase` property
+- One database per solution in the UI. The snapshot format, locator and `QuerySenseDatabase` property
   already support several; the options page will grow a per-project mapping.
 - SQL built across statements is followed within one block only: not through fields, helper methods,
   `string.Join`, or every branch of an `if`/`else` (only the first branch is checked).
 - Razor (`.cshtml`/`.razor`) buffers are not highlighted.
-- Highlighting uses fixed mid-tone defaults that work on light and dark themes. Customize them under
-  *Fonts and Colors > "SqlLense - SQL …"*.
+- Highlighting colors come from presets; only *Sagaro (Gauge)* follows theme switches by itself.
+  Customize single colors under *Fonts and Colors > "QuerySense - SQL …"*.
+
+<!-- old-names:allow-start (this section names the old identifiers on purpose) -->
+## Renamed
+
+QuerySense was called SqlLense. The extension keeps your settings, saved connections and Fonts and
+Colors customizations. These old names still work but are deprecated; switch to the new ones:
+
+| Old name (deprecated) | New name |
+|---|---|
+| `// sqllense:ignore`, `sqllense-ignore` | `// querysense:ignore`, `querysense-ignore` |
+| `SQLLENSE_SCHEMA_DIR` | `QUERYSENSE_SCHEMA_DIR` |
+| `SQLLENSE_CONNECTION` | `QUERYSENSE_CONNECTION` |
+| `SqlLenseEnabled`, `SqlLenseSchemaPath`, `SqlLenseDatabase` (MSBuild) | `QuerySenseEnabled`, `QuerySenseSchemaPath`, `QuerySenseDatabase` |
+| NuGet packages `SqlLense`, `SqlLense.Cli` | `Sagaro.QuerySense`, `Sagaro.QuerySense.Cli` |
+| `sqllense` command | `querysense` command |
+
+Two changes need action:
+
+- **Diagnostic category.** The category is now `QuerySense`, and a category can't have an alias. Change
+  `.editorconfig` lines like `dotnet_analyzer_diagnostic.category-SqlLense.severity` to
+  `category-QuerySense`. Rules set per id (`SQLL001`–`SQLL007`) are unaffected.
+- **Schema snapshots** now live in `%LOCALAPPDATA%\Sagaro\QuerySense\schemas`. The old
+  `%LOCALAPPDATA%\SqlLense` folder isn't read, moved or deleted; you can delete it. Run
+  **Refresh Database Schema** (or `querysense refresh`) once after upgrading. If you pin the folder with
+  `QUERYSENSE_SCHEMA_DIR`, `SQLLENSE_SCHEMA_DIR` or `QuerySenseSchemaPath`, nothing changes.
+<!-- old-names:allow-end -->

@@ -1,0 +1,11 @@
+# Old-name matches that are allowed. One .NET regex per line, tested against "<path>: <matched text>";
+# everything after "  # " is the reason. Blank lines and lines starting with # are ignored.
+# The README section between <!-- old-names:allow-start --> and <!-- old-names:allow-end --> is skipped.
+"SqlLense\.[A-Za-z]  # dotted internal ids: classification names, alias names, diagnostic property keys, equivalence keys, DPAPI entropy
+^src/SqlLense\.Vsix/Options/SqlLenseSettings\.cs: "SqlLense"$  # settings store root; renaming it would lose every saved setting
+"SqlLense/[A-Za-z]+"  # FileAndForget telemetry event names, never shown
+"SqlLense SQL Quick Info"  # MEF part name, never shown
+"sqllense[:-]ignore"  # deprecated ignore directives, still accepted
+"SQLLENSE_(SCHEMA_DIR|CONNECTION)"  # deprecated environment variables, still read
+"build_property\.SqlLense(Enabled|SchemaPath|Database)"  # deprecated MSBuild properties, still read
+SqlLense\.(Core|Analyzers|CodeFixes|SchemaReader|Vsix|Cli|Package|Benchmarks|sln)  # project and solution paths, not product names
