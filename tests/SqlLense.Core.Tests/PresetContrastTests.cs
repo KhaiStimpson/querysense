@@ -142,3 +142,16 @@ internal static class GaugeTokens
         return value;
     }
 }
+
+/// <summary>QuerySense's copies of Gauge motion tokens equal the vendored tokens.json.</summary>
+public class GaugeMotionParityTests
+{
+    [Theory]
+    [InlineData("loading-delay", SqlLense.Ui.GaugeMotion.LoadingDelay)]
+    [InlineData("loading-min", SqlLense.Ui.GaugeMotion.LoadingMin)]
+    public void Motion_constants_equal_the_vendored_tokens(string token, int milliseconds)
+    {
+        var value = GaugeTokens.Root.GetProperty("motion").GetProperty(token).GetString()!;
+        Assert.Equal(milliseconds + "ms", value);
+    }
+}

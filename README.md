@@ -280,7 +280,7 @@ pwsh ./tools/gauge-check.ps1
 | Check | Fails when |
 |---|---|
 | Drift | `tools/gauge/tokens.json` or `check-contrast.py` differ from `tools/gauge/SHA256SUMS`. With `GAUGE_KIT` set to a `gauge-design-kit` checkout, also when they differ from the kit commit in `tools/gauge/GAUGE_COMMIT` |
-| Contrast | The kit's `check-contrast.py` fails on the vendored tokens, or `PresetContrastTests` fails: any preset color under 4.5:1 on `#FFFFFF` (light) or `#1E1E1E` (dark), or the *Sagaro (Gauge)* preset no longer equal to the `syn-*` tokens |
+| Contrast | The kit's `check-contrast.py` fails on the vendored tokens, or `PresetContrastTests` fails: any preset color under 4.5:1 on `#FFFFFF` (light) or `#1E1E1E` (dark), or the *Sagaro (Gauge)* preset no longer equal to the `syn-*` tokens, or `GaugeMotion` (the status-bar loading delay and minimum) no longer equal to `motion.loading-delay` and `motion.loading-min` |
 | Old names | The old product name appears where users see it: menu text, the manifest, C# string literals in `src`, the CLI usage text, package metadata or this README (outside the *Renamed* section). Internal ids and deprecated aliases are listed, with reasons, in `tools/gauge/old-names-allow.txt`. The old repository name fails anywhere in `src` or this README |
 | Version | `Directory.Build.props` `<Version>`, the manifest's `Identity/@Version` and `ProductInfo.Version` (Help > About) differ |
 
