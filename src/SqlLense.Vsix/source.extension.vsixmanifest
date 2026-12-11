@@ -4,6 +4,9 @@
     <Identity Id="SqlLense.e27c024c-8b5a-45c5-8189-dc5dd0a3e8b2" Version="0.2.0" Language="en-US" Publisher="Sagaro" />
     <DisplayName>Sagaro QuerySense</DisplayName>
     <Description xml:space="preserve">Checks the T-SQL inside your C# strings as you type, in Visual Studio. It reports syntax errors and unknown tables, columns and procedures (against a cached database schema), with highlighting, Quick Info, completion and quick fixes.</Description>
+    <MoreInfo>https://sagaro.stimpson.dev/querysense</MoreInfo>
+    <Icon>Resources\querysense-128.png</Icon>
+    <PreviewImage>Resources\querysense-256.png</PreviewImage>
     <Tags>SQL, T-SQL, SQL Server, Dapper, ADO.NET, Entity Framework, Analyzer</Tags>
   </Metadata>
   <Installation>

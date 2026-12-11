@@ -10,8 +10,15 @@
     <PackageId>Sagaro.QuerySense.Cli</PackageId>
     <Title>Sagaro QuerySense CLI</Title>
     <Description>Writes the database schema snapshots that Sagaro QuerySense checks SQL against.</Description>
+    <PackageIcon>querysense-128.png</PackageIcon>
+    <PackageProjectUrl>https://sagaro.stimpson.dev/querysense</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/KhaiStimpson/querysense</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\build\icon\querysense-128.png" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" />
   </ItemGroup>

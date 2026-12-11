@@ -57,7 +57,7 @@ jobs:
           $names
           $required = 'extension.vsixmanifest', 'SqlLense.Vsix.dll', 'SqlLense.Vsix.pkgdef', 'SqlLense.Core.dll',
             'SqlLense.Analyzers.dll', 'SqlLense.CodeFixes.dll', 'SqlLense.SchemaReader.dll',
-            'Microsoft.SqlServer.TransactSql.ScriptDom.dll'
+            'Microsoft.SqlServer.TransactSql.ScriptDom.dll', 'Resources/querysense-128.png', 'Resources/querysense-256.png'
           $missing = $required | Where-Object { $names -notcontains $_ }
           if ($missing) { throw "Missing from VSIX: $($missing -join ', ')" }
           # Roslyn only resolves analyzer dependencies that are registered as analyzer assets themselves.

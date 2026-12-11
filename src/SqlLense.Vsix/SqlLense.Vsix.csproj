@@ -60,6 +60,21 @@
   <ItemGroup>
     <None Update="source.extension.vsixmanifest" SubType="Designer" />
     <Content Include="..\..\LICENSE" Link="LICENSE" IncludeInVSIX="true" Condition="Exists('..\..\LICENSE')" />
+    <!-- Product icons, copied unmodified from sagaro-site/brand/icons. -->
+    <Content Include="Resources\querysense-128.png" IncludeInVSIX="true" />
+    <Content Include="Resources\querysense-256.png" IncludeInVSIX="true" />
+  </ItemGroup>
+
+  <!--
+    Help > About name, description and icon (resource ids 110, 112 and 400). The .ico holds the 16, 32,
+    48 and 256 px brand PNGs (tools/icons/make-ico.py). Only built on Windows, like the VSCT.
+  -->
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT'">
+    <EmbeddedResource Update="VSPackage.resx" MergeWithCTO="true" ManifestResourceName="VSPackage" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <EmbeddedResource Remove="VSPackage.resx" />
+    <None Include="VSPackage.resx" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(OS)' == 'Windows_NT'">

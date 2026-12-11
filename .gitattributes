@@ -3,3 +3,5 @@ tools/gauge/tokens.json -text
 tools/gauge/check-contrast.py -text
 tools/gauge/SHA256SUMS -text
 tools/gauge/GAUGE_COMMIT -text
+*.png binary
+*.ico binary

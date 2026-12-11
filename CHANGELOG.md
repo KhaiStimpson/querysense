@@ -48,4 +48,5 @@
 
 ### Other
 
-- Help > About shows the real version (it said 0.1.0).
+- Help > About shows the real version (it said 0.1.0) and the QuerySense icon, which also appears in
+  Extensions > Manage Extensions and on the NuGet packages.
