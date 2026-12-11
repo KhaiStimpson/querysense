@@ -1,0 +1,15 @@
+<Project>
+  <!--
+    Surface QuerySense settings to the analyzer (build_property.*). The file name must match the PackageId
+    for NuGet to import it. The SqlLense* names are deprecated aliases; the analyzer reads QuerySense* first.
+  -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="QuerySenseEnabled" />
+    <CompilerVisibleProperty Include="QuerySenseSchemaPath" />
+    <CompilerVisibleProperty Include="QuerySenseDatabase" />
+    <CompilerVisibleProperty Include="SqlLenseEnabled" />
+    <CompilerVisibleProperty Include="SqlLenseSchemaPath" />
+    <CompilerVisibleProperty Include="SqlLenseDatabase" />
+    <CompilerVisibleProperty Include="SolutionDir" />
+  </ItemGroup>
+</Project>

@@ -12,17 +12,17 @@ namespace SqlLense.Cli;
 internal static class Program
 {
     private const string Usage = """
-        sqllense - SQL schema snapshots for the SqlLense analyzer
+        querysense - database schema snapshots for Sagaro QuerySense
 
         Usage:
-          sqllense refresh --connection <connection string> [--solution <dir>] [--database <name>] [--out <file>]
-          sqllense where [--solution <dir>] [--database <name>]
+          querysense refresh --connection <connection string> [--solution <dir>] [--database <name>] [--out <file>]
+          querysense where [--solution <dir>] [--database <name>]
 
         Options:
           --connection  SQL Server connection string (any Microsoft.Data.SqlClient auth mode, incl. Entra ID).
-                        Defaults to the SQLLENSE_CONNECTION environment variable.
+                        Defaults to the QUERYSENSE_CONNECTION environment variable.
           --solution    Solution folder. Defaults to the nearest folder above the current one with a .sln/.slnx.
-          --database    Snapshot name for multi-database solutions (MSBuild: SqlLenseDatabase). Default: "default".
+          --database    Snapshot name for multi-database solutions (MSBuild: QuerySenseDatabase). Default: "default".
           --out         Write the snapshot to this file instead of the per-user location.
         """;
 
@@ -62,10 +62,10 @@ internal static class Program
                 return 0;
 
             case "refresh":
-                var connectionString = options.GetValueOrDefault("connection") ?? Environment.GetEnvironmentVariable("SQLLENSE_CONNECTION");
+                var connectionString = options.GetValueOrDefault("connection") ?? ConnectionEnvironment.GetConnectionString();
                 if (string.IsNullOrWhiteSpace(connectionString))
                 {
-                    Console.Error.WriteLine("Missing --connection (or SQLLENSE_CONNECTION).");
+                    Console.Error.WriteLine("Missing --connection (or QUERYSENSE_CONNECTION).");
                     return 1;
                 }
 

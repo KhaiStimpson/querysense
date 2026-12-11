@@ -17,13 +17,13 @@
       <Button guid="guidSqlLenseCmdSet" id="RefreshSchemaCommandId" priority="0x0100" type="Button">
         <Parent guid="guidSqlLenseCmdSet" id="ToolsMenuGroup" />
         <Strings>
-          <ButtonText>SqlLense: Refresh Database Schema</ButtonText>
+          <ButtonText>QuerySense: Refresh Database Schema</ButtonText>
         </Strings>
       </Button>
       <Button guid="guidSqlLenseCmdSet" id="ConfigureCommandId" priority="0x0101" type="Button">
         <Parent guid="guidSqlLenseCmdSet" id="ToolsMenuGroup" />
         <Strings>
-          <ButtonText>SqlLense: Configure Connection...</ButtonText>
+          <ButtonText>QuerySense: Configure Connection…</ButtonText>
         </Strings>
       </Button>
     </Buttons>

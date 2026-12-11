@@ -203,7 +203,7 @@ public class BuiltUpStringTests
         string M()
         {
             var sql = "SELECT Id FROM Customers";
-            // sqllense:ignore
+            // querysense:ignore
             sql += " WHERE Nmae = 1";
             return sql;
         }
@@ -224,7 +224,7 @@ public class BuiltUpStringTests
     public async Task Directives_InTrailingComments() => await VerifyAsync(Wrap("""
         string a = // lang=sql
             "Select * From [|Nope|]";
-        string b = /* sqllense:ignore */ "SELECT * FORM Customers";
+        string b = /* querysense:ignore */ "SELECT * FORM Customers";
         string c = string.Format(/*lang=sql*/ "Select {0} From [|Nope|]", 1);
         """), Descriptors.InvalidObjectId, Descriptors.InvalidObjectId);
 

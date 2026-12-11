@@ -18,7 +18,7 @@ namespace SqlLense.Vsix.Commands
     /// <summary>
     /// Reads the database schema and writes the per-user snapshot. Uses the in-box
     /// System.Data.SqlClient so no SQL client binaries are loaded into devenv.exe; for Entra ID
-    /// authentication use the <c>sqllense</c> CLI instead.
+    /// authentication use the <c>querysense</c> CLI instead.
     /// </summary>
     internal sealed class SchemaRefreshService
     {
@@ -52,7 +52,7 @@ namespace SqlLense.Vsix.Commands
                 var settings = SqlLenseSettings.Load(solutionDir);
                 if (!settings.IsConfigured)
                 {
-                    await ReportAsync("No connection string configured for this solution. Use Tools > SqlLense: Configure Connection...", error: true, interactive, cancellationToken);
+                    await ReportAsync("No connection string is configured for this solution. Use Tools > QuerySense: Configure Connection…", error: true, interactive, cancellationToken);
                     if (interactive)
                     {
                         _package.ShowOptionPage(typeof(SqlLenseOptionsPage));
@@ -62,7 +62,7 @@ namespace SqlLense.Vsix.Commands
                 }
 
                 var path = SchemaLocator.GetSnapshotPath(null, solutionDir, settings.DatabaseProfile)!;
-                await SetStatusAsync("SqlLense: reading database schema...", cancellationToken);
+                await SetStatusAsync("QuerySense: reading database schema...", cancellationToken);
 
                 // Leave the UI thread for all I/O.
                 await TaskScheduler.Default;
@@ -105,7 +105,7 @@ namespace SqlLense.Vsix.Commands
 
             if (string.IsNullOrEmpty(builder.ApplicationName) || builder.ApplicationName == ".Net SqlClient Data Provider")
             {
-                builder.ApplicationName = "SqlLense";
+                builder.ApplicationName = "Sagaro QuerySense";
             }
 
             return builder.ConnectionString;
@@ -114,14 +114,14 @@ namespace SqlLense.Vsix.Commands
         private async Task ReportAsync(string message, bool error, bool interactive, CancellationToken cancellationToken)
         {
             await _package.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            await SetStatusAsync("SqlLense: " + message, cancellationToken);
+            await SetStatusAsync("QuerySense: " + message, cancellationToken);
 
             if (await _package.GetServiceAsync(typeof(SVsOutputWindow)) is IVsOutputWindow output)
             {
                 var guid = s_outputPaneGuid;
                 if (output.GetPane(ref guid, out var pane) != VSConstants.S_OK || pane == null)
                 {
-                    output.CreatePane(ref guid, "SqlLense", 1, 0);
+                    output.CreatePane(ref guid, "QuerySense", 1, 0);
                     output.GetPane(ref guid, out pane);
                 }
 
@@ -134,7 +134,7 @@ namespace SqlLense.Vsix.Commands
 
             if (error && interactive)
             {
-                VsShellUtilities.ShowMessageBox(_package, message, "SqlLense", OLEMSGICON.OLEMSGICON_WARNING,
+                VsShellUtilities.ShowMessageBox(_package, message, "QuerySense", OLEMSGICON.OLEMSGICON_WARNING,
                     OLEMSGBUTTON.OLEMSGBUTTON_OK, OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
             }
         }

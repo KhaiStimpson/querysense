@@ -6,7 +6,7 @@ namespace SqlLense.Analyzers
 {
     public static class Descriptors
     {
-        public const string Category = "SqlLense";
+        public const string Category = "QuerySense";
 
         public const string SyntaxErrorId = "SQLL001";
         public const string InvalidObjectId = "SQLL002";
@@ -22,7 +22,7 @@ namespace SqlLense.Analyzers
         /// <summary>Diagnostic property: the offending name as written in SQL (without brackets).</summary>
         public const string NameProperty = "SqlLense.Name";
 
-        private const string HelpLink = "https://github.com/KhaiStimpson/sql-lense#diagnostics";
+        private const string HelpLink = "https://github.com/KhaiStimpson/querysense#diagnostics";
 
         public static readonly DiagnosticDescriptor SyntaxError = Create(
             SyntaxErrorId, "SQL syntax error", "SQL: {0}", "The SQL text in this string does not parse as T-SQL.");

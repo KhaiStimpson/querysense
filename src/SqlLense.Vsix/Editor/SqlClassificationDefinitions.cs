@@ -13,7 +13,7 @@ namespace SqlLense.Vsix.Editor
 {
     /// <summary>
     /// Classification types for SQL tokens inside C# strings. They are listed under
-    /// Tools &gt; Options &gt; Environment &gt; Fonts and Colors as "SqlLense - SQL ...". Defaults are the
+    /// Tools &gt; Options &gt; Environment &gt; Fonts and Colors as "QuerySense - SQL ...". Defaults are the
     /// Sagaro (Gauge) preset for the theme VS starts in; <see cref="GaugePresetThemeFollower"/> keeps
     /// them in step when the theme changes. SQL string literals and operators are left unclassified so
     /// they keep the C# string color. The classification names stay "SqlLense.*": VS stores user colors
@@ -28,7 +28,7 @@ namespace SqlLense.Vsix.Editor
         public const string Number = "SqlLense.Number";
         public const string Comment = "SqlLense.Comment";
 
-        /// <summary>The Fonts and Colors item for a token class, or null for classes SqlLense leaves uncolored.</summary>
+        /// <summary>The Fonts and Colors item for a token class, or null for classes QuerySense leaves uncolored.</summary>
         public static string? NameOf(SqlTokenClass tokenClass) => tokenClass switch
         {
             SqlTokenClass.Keyword => Keyword,
@@ -70,7 +70,7 @@ namespace SqlLense.Vsix.Editor
         protected SqlFormatDefinition(string displayName, SqlTokenClass tokenClass, bool italic = false)
         {
             var style = SqlColorPresets.GetScheme(SqlColorPreset.Gauge, darkBackground: IsDarkTheme())![tokenClass];
-            DisplayName = "SqlLense - SQL " + displayName;
+            DisplayName = "QuerySense - SQL " + displayName;
             if (!SystemParameters.HighContrast)
             {
                 ForegroundColor = Color.FromRgb(style.Foreground.R, style.Foreground.G, style.Foreground.B);

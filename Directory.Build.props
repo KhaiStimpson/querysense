@@ -4,8 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <Deterministic>true</Deterministic>
-    <Company>SqlLense</Company>
-    <Product>SqlLense</Product>
+    <Company>Sagaro</Company>
+    <Product>Sagaro QuerySense</Product>
     <Version>0.2.0</Version>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
