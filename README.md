@@ -129,9 +129,11 @@ correlated subquery's `c.Id` matches the outer `c`. While a query is still being
 yet, a token scan keeps table aliases, CTE names and `AS` column aliases colored.
 
 **Color presets** (*Apply color preset* on the same page) write a whole scheme into the Fonts and Colors
-entries above: *SqlLense default*, *SSMS-like*, *Azure Data Studio-like*, *DataGrip / JetBrains*,
-*Dracula* and *Solarized*. Each preset has a light and a dark variant, and the one matching the current
-theme is used. Presets set foreground colors and bold only; the editor background is not changed. You
+entries above: *Sagaro (Gauge)*, *Mid-tone (previous default)*, *SSMS-like*, *Azure Data Studio-like*,
+*DataGrip / JetBrains*, *Dracula* and *Solarized*. Each preset has a light and a dark variant, and the one
+matching the current theme is used. Every color in every preset meets WCAG AA contrast (4.5:1) on the
+default Visual Studio Light, Blue and Dark editors. *Sagaro (Gauge)* uses the Gauge design kit's syntax
+colors. Presets set foreground colors and bold only; the editor background is not changed. You
 can still adjust single colors in Fonts and Colors afterwards. Apply the preset again after switching
 between a light and a dark theme.
 
@@ -256,8 +258,8 @@ instance (`/rootSuffix Exp`).
 
 ### Development: the Gauge check
 
-`tools/gauge-check.ps1` (PowerShell 7) runs in CI after the tests and fails the build when any check
-fails. Run it locally from the repo root:
+`tools/gauge-check.ps1` runs in CI after the tests and fails the build when any check
+fails. It needs PowerShell 7, Python 3 and the .NET 8 SDK. Run it locally from the repo root:
 
 ```sh
 pwsh ./tools/gauge-check.ps1
@@ -265,6 +267,8 @@ pwsh ./tools/gauge-check.ps1
 
 | Check | Fails when |
 |---|---|
+| Drift | `tools/gauge/tokens.json` or `check-contrast.py` differ from `tools/gauge/SHA256SUMS`. With `GAUGE_KIT` set to a `gauge-design-kit` checkout, also when they differ from the kit commit in `tools/gauge/GAUGE_COMMIT` |
+| Contrast | The kit's `check-contrast.py` fails on the vendored tokens, or `PresetContrastTests` fails: any preset color under 4.5:1 on `#FFFFFF` (light) or `#1E1E1E` (dark), or the *Sagaro (Gauge)* preset no longer equal to the `syn-*` tokens |
 | Version | `Directory.Build.props` `<Version>`, the manifest's `Identity/@Version` and `ProductInfo.Version` (Help > About) differ |
 
 ## Limitations and roadmap
