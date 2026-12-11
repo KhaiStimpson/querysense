@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Threading;
 using SqlLense.Schema;
 using SqlLense.SchemaReader;
+using SqlLense.Ui;
 using SqlLense.Vsix.Options;
 using Task = System.Threading.Tasks.Task;
 
@@ -22,6 +23,9 @@ namespace SqlLense.Vsix.Commands
     /// </summary>
     internal sealed class SchemaRefreshService
     {
+        /// <summary>Shown in the status bar while the schema is read, if that takes longer than Gauge's loading-delay.</summary>
+        internal const string LoadingLabel = "QuerySense: Reading the database schema\u2026";
+
         private static readonly Guid s_outputPaneGuid = new Guid("0d4e3b3a-1f7e-4d55-9a0c-5a1b1c2d9e77");
 
         private readonly AsyncPackage _package;
@@ -39,6 +43,7 @@ namespace SqlLense.Vsix.Commands
                 return;
             }
 
+            DelayedIndicator? loading = null;
             try
             {
                 await _package.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
@@ -62,7 +67,11 @@ namespace SqlLense.Vsix.Commands
                 }
 
                 var path = SchemaLocator.GetSnapshotPath(null, solutionDir, settings.DatabaseProfile)!;
-                await SetStatusAsync("QuerySense: reading database schema...", cancellationToken);
+
+                // Gauge loading: the label appears only after GaugeMotion.LoadingDelay (300 ms) and, once
+                // shown, stays for at least GaugeMotion.LoadingMin (400 ms) before the result replaces it.
+                // No status bar animation: Gauge has no spinners.
+                loading = DelayedIndicator.Start(() => SetStatusAsync(LoadingLabel, cancellationToken));
 
                 // Leave the UI thread for all I/O.
                 await TaskScheduler.Default;
@@ -76,6 +85,7 @@ namespace SqlLense.Vsix.Commands
                 SchemaSnapshotSerializer.Save(schema, path);
                 SchemaCache.Invalidate(path);
 
+                await loading.CompleteAsync().ConfigureAwait(false);
                 await ReportAsync(
                     $"Schema for '{schema.DatabaseName}' refreshed: {schema.Objects.Count} objects in {stopwatch.ElapsedMilliseconds} ms. Snapshot: {path}",
                     error: false,
@@ -87,6 +97,11 @@ namespace SqlLense.Vsix.Commands
             }
             catch (Exception ex) when (ex is SqlException or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
             {
+                if (loading != null)
+                {
+                    await loading.CompleteAsync().ConfigureAwait(false);
+                }
+
                 await ReportAsync("Schema refresh failed: " + ex.Message, error: true, interactive, CancellationToken.None);
             }
             finally

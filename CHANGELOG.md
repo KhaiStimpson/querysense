@@ -50,3 +50,5 @@
 
 - Help > About shows the real version (it said 0.1.0) and the QuerySense icon, which also appears in
   Extensions > Manage Extensions and on the NuGet packages.
+- While a schema refresh runs, the status bar shows "QuerySense: Reading the database schema…" only if it
+  takes longer than 300 ms, and then for at least 400 ms, so quick refreshes don't flicker.

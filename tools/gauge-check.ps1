@@ -9,7 +9,8 @@
               points at a gauge-design-kit checkout, they also match the commit in tools/gauge/GAUGE_COMMIT
               byte for byte.
     contrast  The kit's check-contrast.py passes on the vendored tokens, and PresetContrastTests passes:
-              every color preset meets 4.5:1 on the VS editors and the Gauge preset equals the syn-* tokens.
+              every color preset meets 4.5:1 on the VS editors and the Gauge preset equals the syn-* tokens;
+              and GaugeMotionParityTests: the loading-delay/loading-min copies equal tokens.json.
     names     No old product name (SqlLense, sqllense, SQLLENSE) where users see it: .vsct button text, the
               manifest's DisplayName/Publisher/Description, C# string literals under src, the CLI usage
               text, package metadata and README.md. tools/gauge/old-names-allow.txt lists the allowed
@@ -82,10 +83,10 @@ else {
     & $python (Join-Path $gauge 'check-contrast.py')
     if ($LASTEXITCODE -ne 0) { Add-Failure 'check-contrast.py found pairings below WCAG 2.2 AA in tools/gauge/tokens.json.' }
 }
-$testOutput = & dotnet test (Join-Path $repo 'tests/SqlLense.Core.Tests') -c Release --filter 'FullyQualifiedName~PresetContrastTests' 2>&1
+$testOutput = & dotnet test (Join-Path $repo 'tests/SqlLense.Core.Tests') -c Release --filter 'FullyQualifiedName~PresetContrastTests|FullyQualifiedName~GaugeMotionParityTests' 2>&1
 $testExit = $LASTEXITCODE
 $testOutput | Where-Object { $_ -match 'Passed!|Failed!|\[FAIL\]|needs 4.5|preset has|error ' } | ForEach-Object { Write-Host $_ }
-if ($testExit -ne 0) { Add-Failure 'PresetContrastTests failed: a preset color is under 4.5:1, or the Gauge preset no longer matches tokens.json.' }
+if ($testExit -ne 0) { Add-Failure 'Token tests failed: a preset color is under 4.5:1, the Gauge preset no longer matches tokens.json, or GaugeMotion differs from motion.* in tokens.json.' }
 
 # --- Old names --------------------------------------------------------------------------------
 Write-Section 'Old names'
