@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-11
+
 ### Renamed: SqlLense is now Sagaro QuerySense
 
 - The extension is listed as **Sagaro QuerySense** by **Sagaro**. In Visual Studio it appears as

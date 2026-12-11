@@ -1,0 +1,100 @@
+name: Release
+
+# On every push to main: build and test (via ci.yml), then publish a GitHub release
+# tagged v<Version> from Directory.Build.props. If that tag already exists the release
+# is skipped, so bump <Version> (and the VSIX manifest) to ship a new one.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      exists: ${{ steps.read.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        shell: bash
+        run: |
+          version=$(grep -oPm1 '(?<=<Version>)[^<]+' Directory.Build.props)
+          manifest=$(grep -oPm1 '<Identity [^>]*Version="\K[^"]+' src/SqlLense.Vsix/source.extension.vsixmanifest)
+          if [ -z "$version" ]; then echo "::error::No <Version> in Directory.Build.props"; exit 1; fi
+          if [ "$version" != "$manifest" ]; then
+            echo "::error::Directory.Build.props is $version but source.extension.vsixmanifest is $manifest"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::v$version is already released; bump <Version> to publish a new release."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    name: Publish v${{ needs.version.outputs.version }}
+    needs: [ci, version]
+    if: needs.version.outputs.exists == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: vsix
+      - name: Collect release files
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          vsix=(vsix/**/*.vsix)
+          if [ ${#vsix[@]} -ne 1 ]; then echo "::error::Expected one .vsix, found ${#vsix[@]}"; exit 1; fi
+          cp "${vsix[0]}" "dist/Sagaro.QuerySense.$VERSION.vsix"
+          for pkg in Sagaro.QuerySense Sagaro.QuerySense.Cli; do
+            [ -f "dist/$pkg.$VERSION.nupkg" ] || { echo "::error::Missing dist/$pkg.$VERSION.nupkg"; exit 1; }
+          done
+          ls -l dist
+      - name: Release notes from CHANGELOG
+        shell: bash
+        run: |
+          # Use the "## <version>" section if there is one, otherwise "## Unreleased".
+          # Matches "## 1.2.3", "## [1.2.3]" and "## 1.2.3 - 2026-01-01".
+          extract() { awk -v h="$1" '/^## / { l=$0; gsub(/[][]/, "", l); split(l, a, " "); f=(a[2]==h); next } f' CHANGELOG.md; }
+          notes=$(extract "$VERSION")
+          [ -n "$(echo "$notes" | tr -d '[:space:]')" ] || notes=$(extract "Unreleased")
+          printf '%s\n' "$notes" > notes.md
+          wc -l notes.md
+      - name: Push to NuGet.org
+        if: env.NUGET_API_KEY != ''
+        run: dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Sagaro QuerySense $VERSION" \
+            --notes-file notes.md
