@@ -10,6 +10,10 @@
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The vendored Gauge tokens, so PresetContrastTests can check the Gauge preset against them. -->
+    <Content Include="..\..\tools\gauge\tokens.json" Link="gauge\tokens.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\SqlLense.SchemaReader\SqlLense.SchemaReader.csproj" />
   </ItemGroup>
 </Project>
