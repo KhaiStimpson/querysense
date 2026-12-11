@@ -10,6 +10,10 @@
               byte for byte.
     contrast  The kit's check-contrast.py passes on the vendored tokens, and PresetContrastTests passes:
               every color preset meets 4.5:1 on the VS editors and the Gauge preset equals the syn-* tokens.
+    names     No old product name (SqlLense, sqllense, SQLLENSE) where users see it: .vsct button text, the
+              manifest's DisplayName/Publisher/Description, C# string literals under src, the CLI usage
+              text, package metadata and README.md. tools/gauge/old-names-allow.txt lists the allowed
+              internal ids and deprecated aliases. "sql-lense" is not allowed anywhere in src or README.md.
     version   Directory.Build.props <Version>, the VSIX manifest Identity/@Version and
               ProductInfo.Version (shown in Help > About) are equal.
 #>
@@ -25,6 +29,7 @@ function Add-Failure([string]$message) { $failures.Add($message); Write-Host "FA
 
 $gauge = Join-Path $repo 'tools/gauge'
 $vendored = 'tokens.json', 'check-contrast.py'
+[xml]$manifest = Get-Content -Raw (Join-Path $repo 'src/SqlLense.Vsix/source.extension.vsixmanifest')
 
 # --- Drift ------------------------------------------------------------------------------------
 Write-Section 'Drift'
@@ -82,11 +87,95 @@ $testExit = $LASTEXITCODE
 $testOutput | Where-Object { $_ -match 'Passed!|Failed!|\[FAIL\]|needs 4.5|preset has|error ' } | ForEach-Object { Write-Host $_ }
 if ($testExit -ne 0) { Add-Failure 'PresetContrastTests failed: a preset color is under 4.5:1, or the Gauge preset no longer matches tokens.json.' }
 
+# --- Old names --------------------------------------------------------------------------------
+Write-Section 'Old names'
+$oldName = '(?i)sqllense'
+$allow = foreach ($line in Get-Content (Join-Path $gauge 'old-names-allow.txt')) {
+    $rule = ($line -split '  # ', 2)[0].Trim()
+    if ($rule -and -not $rule.StartsWith('#')) { $rule }
+}
+$hits = [System.Collections.Generic.List[string]]::new()
+function Test-OldName([string]$path, [string]$text, [int]$lineNumber) {
+    if ($text -notmatch $oldName) { return }
+    # Rules match against "<path>: <text>". Blank out the parts of <text> an allowed match covers, then
+    # look again, so an allowed id next to an old name still fails.
+    $prefix = "${path}: "
+    $subject = $prefix + $text
+    $chars = $text.ToCharArray()
+    foreach ($rule in $allow) {
+        foreach ($m in [regex]::Matches($subject, $rule)) {
+            for ($i = [Math]::Max($m.Index, $prefix.Length); $i -lt $m.Index + $m.Length; $i++) { $chars[$i - $prefix.Length] = ' ' }
+        }
+    }
+    if ((-join $chars) -match $oldName) { $hits.Add("${path}:${lineNumber}: $text") }
+}
+function Get-RelativePath([string]$full) { [IO.Path]::GetRelativePath($repo, $full).Replace('\', '/') }
+
+# .vsct button text and manifest display fields.
+foreach ($vsct in Get-ChildItem (Join-Path $repo 'src') -Recurse -Filter *.vsct) {
+    $rel = Get-RelativePath $vsct.FullName
+    $n = 0
+    foreach ($line in Get-Content $vsct.FullName) {
+        $n++
+        foreach ($m in [regex]::Matches($line, '<ButtonText>(.*?)</ButtonText>')) { Test-OldName $rel $m.Groups[1].Value $n }
+    }
+}
+$manifestPath = 'src/SqlLense.Vsix/source.extension.vsixmanifest'
+$meta = $manifest.PackageManifest.Metadata
+Test-OldName $manifestPath $meta.DisplayName 0
+Test-OldName $manifestPath $meta.Identity.Publisher 0
+Test-OldName $manifestPath $meta.Description.'#text' 0
+
+# C# string literals under src (and the raw-string CLI usage text).
+foreach ($cs in Get-ChildItem (Join-Path $repo 'src') -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '[\\/](obj|bin)[\\/]' }) {
+    $rel = Get-RelativePath $cs.FullName
+    $n = 0
+    $inRaw = $false
+    foreach ($line in Get-Content $cs.FullName) {
+        $n++
+        $code = ($line -replace '^\s*///?.*$', '')
+        if ($code -match '"""') { $inRaw = -not $inRaw; continue }
+        if ($inRaw) { Test-OldName $rel ('"' + $line.Trim() + '"') $n; continue }
+        foreach ($m in [regex]::Matches($code, '"(?:[^"\\]|\\.)*"')) { Test-OldName $rel $m.Value $n }
+    }
+}
+
+# Package metadata.
+foreach ($proj in 'src/SqlLense.Cli/SqlLense.Cli.csproj', 'src/SqlLense.Package/SqlLense.Package.csproj', 'Directory.Build.props') {
+    [xml]$xml = Get-Content -Raw (Join-Path $repo $proj)
+    foreach ($group in $xml.Project.PropertyGroup) {
+        foreach ($field in 'PackageId', 'Title', 'Description', 'Product', 'Company', 'ToolCommandName', 'AssemblyName', 'PackageProjectUrl', 'RepositoryUrl') {
+            if ($group.$field) { Test-OldName $proj ('"' + $group.$field + '"') 0 }
+        }
+    }
+}
+
+# README, outside the allowlisted "Renamed" section.
+$n = 0
+$skip = $false
+foreach ($line in Get-Content (Join-Path $repo 'README.md')) {
+    $n++
+    if ($line -match 'old-names:allow-start') { $skip = $true; continue }
+    if ($line -match 'old-names:allow-end') { $skip = $false; continue }
+    if (-not $skip) { Test-OldName 'README.md' $line $n }
+}
+
+# The old repository name, anywhere in src or the README.
+$repoNameHits = Get-ChildItem (Join-Path $repo 'src'), (Join-Path $repo 'README.md') -Recurse -File |
+    Where-Object { $_.FullName -notmatch '[\\/](obj|bin)[\\/]' } |
+    Select-String -Pattern 'sql-lense' -SimpleMatch
+foreach ($hit in $repoNameHits) { $hits.Add("$(Get-RelativePath $hit.Path):$($hit.LineNumber): $($hit.Line.Trim()) (old repository name)") }
+
+if ($hits.Count -gt 0) {
+    $hits | ForEach-Object { Write-Host "  $_" }
+    Add-Failure "$($hits.Count) user-visible old name(s). Rename them to QuerySense, or add an allow rule with a reason to tools/gauge/old-names-allow.txt."
+}
+else { Write-Host 'No user-visible old names.' }
+
 # --- Version consistency ----------------------------------------------------------------------
 Write-Section 'Version consistency'
 [xml]$props = Get-Content -Raw (Join-Path $repo 'Directory.Build.props')
 $propsVersion = @($props.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
-[xml]$manifest = Get-Content -Raw (Join-Path $repo 'src/SqlLense.Vsix/source.extension.vsixmanifest')
 $manifestVersion = $manifest.PackageManifest.Metadata.Identity.Version
 $productInfo = Get-Content -Raw (Join-Path $repo 'src/SqlLense.Vsix/ProductInfo.cs')
 $constVersion = if ($productInfo -match 'const\s+string\s+Version\s*=\s*"([^"]+)"') { $Matches[1] } else { $null }
