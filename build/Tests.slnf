@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "../SqlLense.sln",
+    "projects": [
+      "tests\\SqlLense.Core.Tests\\SqlLense.Core.Tests.csproj",
+      "tests\\SqlLense.Analyzers.Tests\\SqlLense.Analyzers.Tests.csproj"
+    ]
+  }
+}
