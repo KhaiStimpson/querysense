@@ -111,6 +111,48 @@ namespace SqlLense.Vsix.Options
             s_editor = settings;
         }
 
+        /// <summary>Records a preset written to Fonts and Colors outside the options page.</summary>
+        public static void SaveLastAppliedPreset(SqlColorPreset preset)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var store = GetStore();
+            EnsureCollection(store, EditorCollection);
+            store.SetString(EditorCollection, "LastAppliedPreset", preset.ToString());
+            var settings = s_editor;
+            s_editor = new EditorSettings
+            {
+                Highlighting = settings.Highlighting,
+                QuickInfo = settings.QuickInfo,
+                AliasColoring = settings.AliasColoring,
+                AliasDeclarations = settings.AliasDeclarations,
+                AliasReferences = settings.AliasReferences,
+                AliasedTableNames = settings.AliasedTableNames,
+                ColumnAndCteAliases = settings.ColumnAndCteAliases,
+                LastAppliedPreset = preset,
+            };
+        }
+
+        /// <summary>
+        /// Whether the one-time switch to the Sagaro (Gauge) default has run. Set even when it left the
+        /// colors alone, so a user's own colors are never overwritten later.
+        /// </summary>
+        public static bool GaugeDefaultSeeded
+        {
+            get
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                return GetStore().GetBoolean(EditorCollection, "GaugeDefaultSeeded", false);
+            }
+
+            set
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                var store = GetStore();
+                EnsureCollection(store, EditorCollection);
+                store.SetBoolean(EditorCollection, "GaugeDefaultSeeded", value);
+            }
+        }
+
         public static SolutionSettings Load(string solutionDir)
         {
             ThreadHelper.ThrowIfNotOnUIThread();

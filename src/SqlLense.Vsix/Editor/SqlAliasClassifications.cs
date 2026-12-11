@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel.Composition;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text.Classification;
@@ -44,10 +45,16 @@ namespace SqlLense.Vsix.Editor
         /// <summary>
         /// The tag for alias color <paramref name="index"/>. New colors can only be registered on the UI
         /// thread (where the editor asks for tags when rendering); elsewhere this returns null for a color
-        /// that does not exist yet, and the token keeps its normal identifier color.
+        /// that does not exist yet, and the token keeps its normal identifier color. Under Windows high
+        /// contrast there are no alias colors, so aliases keep the editor's own colors.
         /// </summary>
         public IClassificationTag? GetTag(int index)
         {
+            if (SystemParameters.HighContrast)
+            {
+                return null;
+            }
+
             var tags = _tags;
             if (index < tags.Length)
             {

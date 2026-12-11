@@ -3,8 +3,11 @@ using System.ComponentModel.Design;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.VisualStudio;
+using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Text.Classification;
 using SqlLense.Vsix.Commands;
+using SqlLense.Vsix.Editor;
 using SqlLense.Vsix.Options;
 using SolutionEvents = Microsoft.VisualStudio.Shell.Events.SolutionEvents;
 using Task = System.Threading.Tasks.Task;
@@ -26,6 +29,7 @@ namespace SqlLense.Vsix
     public sealed class SqlLensePackage : AsyncPackage
     {
         private SchemaRefreshService? _refresh;
+        private GaugePresetThemeFollower? _themeFollower;
 
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
@@ -33,6 +37,11 @@ namespace SqlLense.Vsix
 
             await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             SqlLenseSettings.LoadEditorSettings();
+
+            if (await GetServiceAsync(typeof(SComponentModel)) is IComponentModel componentModel)
+            {
+                _themeFollower = GaugePresetThemeFollower.Start(componentModel.GetService<IEditorFormatMapService>());
+            }
 
             if (await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService commands)
             {
