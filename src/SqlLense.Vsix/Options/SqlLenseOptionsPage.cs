@@ -93,9 +93,10 @@ namespace SqlLense.Vsix.Options
 
         [Category(ThemeCategory)]
         [DisplayName("Apply color preset")]
-        [Description("Pick a preset and press OK to write its colors into the 'SqlLense - SQL ...' entries under " +
-                     "Environment > Fonts and Colors, where you can still change single colors. The light or dark " +
-                     "variant is chosen for the current theme; apply it again after switching theme.")]
+        [Description("Pick a preset and press OK to write its colors into the 'SqlLense - SQL \u2026' entries under " +
+                     "Environment > Fonts and Colors, where you can still change single colors. Sagaro (Gauge) switches " +
+                     "between its light and dark colors when you change theme; other presets use the variant for the " +
+                     "current theme, so apply them again after switching.")]
         [TypeConverter(typeof(EnumDescriptionConverter<SqlColorPreset>))]
         public SqlColorPreset ColorPreset { get; set; } = SqlColorPreset.Custom;
 

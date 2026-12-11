@@ -20,12 +20,21 @@ namespace SqlLense.Vsix.Options
         // Fonts and Colors category "Text Editor".
         private static readonly Guid s_textEditorCategory = new Guid("A27B4E24-A735-4D1D-B8E7-9716E1E3D8E0");
 
+        /// <summary>The first default's colors (keyword ... comment), before any preset was adjusted.</summary>
+        private static readonly string[] s_originalDefaults = { "3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A" };
+
         public static void Apply(SqlColorPreset preset)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             var componentModel = (IComponentModel)ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel));
             var editorFormatMap = componentModel.GetService<IEditorFormatMapService>().GetEditorFormatMap("text");
-            var scheme = SqlColorPresets.GetScheme(preset, SqlAliasClassifications.GetBackground(editorFormatMap).IsDark);
+            Apply(preset, SqlAliasClassifications.GetBackground(editorFormatMap).IsDark);
+        }
+
+        public static void Apply(SqlColorPreset preset, bool darkBackground)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var scheme = SqlColorPresets.GetScheme(preset, darkBackground);
             if (scheme == null)
             {
                 return;
@@ -62,6 +71,46 @@ namespace SqlLense.Vsix.Options
                         : item[0].dwFontFlags & ~(uint)FONTFLAGS.FF_BOLD;
                     ErrorHandler.ThrowOnFailure(storage.SetItem(name, item));
                 }
+            }
+            finally
+            {
+                storage.CloseCategory();
+            }
+        }
+
+        /// <summary>
+        /// True when none of the six token items holds a color the user chose: each one is either not
+        /// stored at all or still the first default's color.
+        /// </summary>
+        public static bool HasOnlyOriginalDefaults()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
+            var category = s_textEditorCategory;
+
+            // Without FCSF_LOADDEFAULTS only what the user (or a preset) stored is returned.
+            ErrorHandler.ThrowOnFailure(storage.OpenCategory(ref category, (uint)__FCSTORAGEFLAGS.FCSF_READONLY));
+            try
+            {
+                for (var i = 0; i < SqlColorPresets.StyledClasses.Count; i++)
+                {
+                    var name = SqlClassificationDefinitions.NameOf(SqlColorPresets.StyledClasses[i]);
+                    var item = new ColorableItemInfo[1];
+                    if (name == null || storage.GetItem(name, item) != VSConstants.S_OK || item[0].bForegroundValid == 0)
+                    {
+                        continue;
+                    }
+
+                    var original = SqlRgb.FromHex(s_originalDefaults[i]);
+                    var stored = item[0].crForeground;
+                    if ((stored & 0xFF000000) != 0 ||
+                        (stored & 0x00FFFFFF) != (uint)(original.R | (original.G << 8) | (original.B << 16)))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
             }
             finally
             {

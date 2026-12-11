@@ -1,6 +1,10 @@
+using System;
 using System.ComponentModel.Composition;
+using System.Windows;
 using System.Windows.Media;
 using Microsoft.VisualStudio.Language.StandardClassification;
+using Microsoft.VisualStudio.PlatformUI;
+using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text.Classification;
 using Microsoft.VisualStudio.Utilities;
 using SqlLense.Sql;
@@ -9,9 +13,11 @@ namespace SqlLense.Vsix.Editor
 {
     /// <summary>
     /// Classification types for SQL tokens inside C# strings. They are listed under
-    /// Tools &gt; Options &gt; Environment &gt; Fonts and Colors as "SqlLense - ...". Defaults are mid-tone
-    /// colors that stay readable on both light and dark themes. SQL string literals and operators
-    /// are left unclassified so they keep the C# string color.
+    /// Tools &gt; Options &gt; Environment &gt; Fonts and Colors as "SqlLense - SQL ...". Defaults are the
+    /// Sagaro (Gauge) preset for the theme VS starts in; <see cref="GaugePresetThemeFollower"/> keeps
+    /// them in step when the theme changes. SQL string literals and operators are left unclassified so
+    /// they keep the C# string color. The classification names stay "SqlLense.*": VS stores user colors
+    /// under them.
     /// </summary>
     internal static class SqlClassificationDefinitions
     {
@@ -57,14 +63,45 @@ namespace SqlLense.Vsix.Editor
 
     internal abstract class SqlFormatDefinition : ClassificationFormatDefinition
     {
-        /// <summary>Defaults come from the "SqlLense default" preset, which suits light and dark themes alike.</summary>
+        /// <summary>
+        /// Defaults come from the Sagaro (Gauge) preset, light or dark for the current VS theme. Under
+        /// Windows high contrast no color is set, so SQL takes the editor's own high-contrast text color.
+        /// </summary>
         protected SqlFormatDefinition(string displayName, SqlTokenClass tokenClass, bool italic = false)
         {
-            var style = SqlColorPresets.GetScheme(SqlColorPreset.SqlLense, darkBackground: false)![tokenClass];
+            var style = SqlColorPresets.GetScheme(SqlColorPreset.Gauge, darkBackground: IsDarkTheme())![tokenClass];
             DisplayName = "SqlLense - SQL " + displayName;
-            ForegroundColor = Color.FromRgb(style.Foreground.R, style.Foreground.G, style.Foreground.B);
+            if (!SystemParameters.HighContrast)
+            {
+                ForegroundColor = Color.FromRgb(style.Foreground.R, style.Foreground.G, style.Foreground.B);
+            }
+
             IsBold = style.Bold ? true : null;
             IsItalic = italic ? true : null;
+        }
+
+        /// <summary>
+        /// Whether VS is in a dark theme, by the same rule as <see cref="SqlRgb.IsDark"/>. The tool window
+        /// background follows the editor (white in Light and Blue, dark in Dark); the "text" format map is
+        /// not reachable while MEF is still building format definitions.
+        /// </summary>
+        internal static bool IsDarkTheme()
+        {
+            try
+            {
+                if (!ThreadHelper.CheckAccess())
+                {
+                    return false;
+                }
+
+                var color = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
+                return new SqlRgb(color.R, color.G, color.B).IsDark;
+            }
+            catch (Exception)
+            {
+                // No theme service (tests, or very early in startup): use the light variant.
+                return false;
+            }
         }
     }
 
