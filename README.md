@@ -10,8 +10,8 @@ and checks it while you type. You don't need attributes or special types.
   `StringBuilder`.
 - **Schema errors** cover unknown tables, views, columns, aliases, stored procedures and procedure
   parameters, checked against a cached snapshot of your database.
-- **Quick fixes** offer *Did you mean `Customers`?* (keeping `[bracket]` quoting and schema-qualifying
-  names when needed) and *Ignore SQL in this string*.
+- **Quick fixes** offer *Change to 'Customers'* (keeping `[bracket]` quoting and schema-qualifying
+  names when needed) and *Ignore SQL in this string*. The error itself ends with *Did you mean 'Customers'?*
 - **Completion** suggests tables after `FROM`/`JOIN`, alias-aware columns after `c.`, schema members,
   and procedures after `EXEC`.
 - **Syntax highlighting** colors SQL keywords, identifiers, functions, variables, numbers and comments
@@ -253,6 +253,19 @@ The VSIX C# compiles on any OS (`dotnet build src/SqlLense.Vsix`). Producing the
 it needs Windows with Visual Studio 2022 and the *Visual Studio extension development* workload. Open
 `SqlLense.sln`, set `SqlLense.Vsix` as the startup project and press F5 to launch the experimental
 instance (`/rootSuffix Exp`).
+
+### Development: the Gauge check
+
+`tools/gauge-check.ps1` (PowerShell 7) runs in CI after the tests and fails the build when any check
+fails. Run it locally from the repo root:
+
+```sh
+pwsh ./tools/gauge-check.ps1
+```
+
+| Check | Fails when |
+|---|---|
+| Version | `Directory.Build.props` `<Version>`, the manifest's `Identity/@Version` and `ProductInfo.Version` (Help > About) differ |
 
 ## Limitations and roadmap
 

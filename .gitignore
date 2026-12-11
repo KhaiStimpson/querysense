@@ -6,5 +6,7 @@ obj/
 TestResults/
 *.nupkg
 *.vsix
+# With core.ignorecase, *.vsix also matches the SqlLense.Vsix project folder; keep it tracked.
+!/src/SqlLense.Vsix/
 artifacts/
 BenchmarkDotNet.Artifacts/
