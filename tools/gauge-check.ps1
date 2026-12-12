@@ -19,7 +19,7 @@
               ProductInfo.Version (shown in Help > About) are equal.
 #>
 [CmdletBinding()]
-param()
+param([switch]$CoreTestsAlreadyPassed)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -83,10 +83,12 @@ else {
     & $python (Join-Path $gauge 'check-contrast.py')
     if ($LASTEXITCODE -ne 0) { Add-Failure 'check-contrast.py found pairings below WCAG 2.2 AA in tools/gauge/tokens.json.' }
 }
-$testOutput = & dotnet test (Join-Path $repo 'tests/SqlLense.Core.Tests') -c Release --filter 'FullyQualifiedName~PresetContrastTests|FullyQualifiedName~GaugeMotionParityTests' 2>&1
-$testExit = $LASTEXITCODE
-$testOutput | Where-Object { $_ -match 'Passed!|Failed!|\[FAIL\]|needs 4.5|preset has|error ' } | ForEach-Object { Write-Host $_ }
-if ($testExit -ne 0) { Add-Failure 'Token tests failed: a preset color is under 4.5:1, the Gauge preset no longer matches tokens.json, or GaugeMotion differs from motion.* in tokens.json.' }
+if (-not $CoreTestsAlreadyPassed) {
+    $testOutput = & dotnet test (Join-Path $repo 'tests/SqlLense.Core.Tests') -c Release --filter 'FullyQualifiedName~PresetContrastTests|FullyQualifiedName~GaugeMotionParityTests' 2>&1
+    $testExit = $LASTEXITCODE
+    $testOutput | Where-Object { $_ -match 'Passed!|Failed!|\[FAIL\]|needs 4.5|preset has|error ' } | ForEach-Object { Write-Host $_ }
+    if ($testExit -ne 0) { Add-Failure 'Token tests failed: a preset color is under 4.5:1, the Gauge preset no longer matches tokens.json, or GaugeMotion differs from motion.* in tokens.json.' }
+}
 
 # --- Old names --------------------------------------------------------------------------------
 Write-Section 'Old names'

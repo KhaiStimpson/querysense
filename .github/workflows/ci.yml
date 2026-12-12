@@ -17,12 +17,11 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Test
-        run: |
-          dotnet test tests/SqlLense.Core.Tests -c Release
-          dotnet test tests/SqlLense.Analyzers.Tests -c Release
+        run: dotnet test build/Tests.slnf -c Release
       - name: Gauge check
         shell: pwsh
-        run: ./tools/gauge-check.ps1
+        # The full Core suite above includes both Gauge test classes.
+        run: ./tools/gauge-check.ps1 -CoreTestsAlreadyPassed
       - name: Pack NuGet package and CLI tool
         run: |
           dotnet pack src/SqlLense.Package -c Release -o artifacts
@@ -35,15 +34,21 @@ jobs:
   vsix:
     name: Build VSIX (Windows)
     runs-on: windows-latest
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      # The VSIX targets net472. Use the SDK already installed with Visual Studio.
+      - uses: actions/cache@v4
         with:
-          dotnet-version: 8.0.x
+          path: ${{ env.NUGET_PACKAGES }}
+          key: vsix-nuget-${{ runner.os }}-${{ hashFiles('Directory.*.props', 'src/**/*.csproj') }}
       - uses: microsoft/setup-msbuild@v2
+      - name: Restore VSIX dependencies
+        run: dotnet restore src/SqlLense.Vsix -p:Configuration=Release
       - name: Build VSIX
         run: |
-          msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -restore -p:Configuration=Release -p:DeployExtension=false -v:minimal
+          msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:DeployExtension=false -v:minimal
       - name: Check VSIX contents
         shell: pwsh
         run: |
