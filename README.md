@@ -2,11 +2,46 @@
 
 [![Proudly Vibe Coded - Neon Flame](https://vibecoded.fyi/badges/terminal/main/proudly-vibe-coded-neon-flame.svg)](https://vibecoded.fyi/)
 
-Checks the T-SQL inside your C# strings as you type, in Visual Studio.
+**Catch a misspelled column before the query runs.** QuerySense checks T-SQL inside C# strings as you type in Visual Studio. Syntax checks work immediately. A schema snapshot adds table and column checks, completion and quick fixes.
 
-Sagaro QuerySense is a Visual Studio 2022 extension (and Roslyn analyzer) that finds **T-SQL inside
-ordinary C# strings** and checks it while you type. You don't need attributes or special types. It has
-a new name; see [Renamed](#renamed) for the old names that still work.
+[QuerySense on Sagaro](https://sagaro.stimpson.dev/querysense/) · [Download the VSIX](https://github.com/KhaiStimpson/querysense/releases/latest) · [Builds and CI](#command-line-builds-and-ci) · [Diagnostics](#diagnostics)
+
+![Visual Studio offering to change Custmers to Customers in a C# string](docs/screenshots/sagaro-ui/after-light-bulb-fix.png)
+
+## Choose an installation
+
+Download the file you need from the [latest release](https://github.com/KhaiStimpson/querysense/releases/latest).
+
+| Goal | File | Next step |
+| --- | --- | --- |
+| Check SQL while editing C# | `Sagaro.QuerySense.<version>.vsix` | [Install in Visual Studio](#getting-started-visual-studio) |
+| Report diagnostics during builds | `Sagaro.QuerySense.<version>.nupkg` | [Reference the analyzer package](#command-line-builds-and-ci) |
+| Refresh a schema outside Visual Studio | `Sagaro.QuerySense.Cli.<version>.nupkg` | [Install the CLI](#command-line-querysense-tool) |
+
+Choose either the VSIX or the analyzer package for a project. Installing both reports each diagnostic twice. The CLI can supply snapshots for either.
+
+## Getting started (Visual Studio)
+
+1. Close Visual Studio 2022 (17.8 or later), run the downloaded `.vsix` and reopen your C# solution.
+2. Try `const string Sql = "SELECT * FROM";` in a method. The incomplete statement should produce **SQLL001** even without a connection.
+3. To check object names, open **Tools > QuerySense: Configure Connection…** and enter a SQL Server connection string for your database.
+4. Choose **Tools > QuerySense: Refresh Database Schema**. Repeat after schema changes or enable *Refresh schema when the solution opens*.
+
+## What the editor checks
+
+With a snapshot containing `Customers` and `Orders`, QuerySense can flag both a misspelled column and a misspelled table.
+
+```csharp
+const string Sql = """
+    SELECT c.Name, o.Totl
+    FROM Customers c
+    JOIN Orders o ON o.CustomerId = c.Id
+    """;
+// SQLL003 on "Totl": Invalid column name 'Totl'. Did you mean 'Total'?
+
+var n = conn.ExecuteScalar<int>($"SELECT COUNT(*) FROM Custmers WHERE Region = {region}");
+// SQLL002 on "Custmers": Invalid object name 'Custmers'. Did you mean 'Customers'?
+```
 
 - **Syntax errors** get red squiggles on the exact offending token, including inside verbatim, raw
   (`"""`), interpolated, concatenated and `string.Format` strings, and SQL built up with `+=` or a
@@ -23,18 +58,6 @@ a new name; see [Renamed](#renamed) for the old names that still work.
   it is used, so `c.Name` and `FROM Customers c` match at a glance.
 - **Quick Info** shows a table's columns, a column's type and nullability, and a procedure's parameters
   on hover.
-
-```csharp
-const string Sql = """
-    SELECT c.Name, o.Totl
-    FROM Customers c
-    JOIN Orders o ON o.CustomerId = c.Id
-    """;
-// SQLL003 on "Totl": Invalid column name 'Totl'. Did you mean 'Total'?
-
-var n = conn.ExecuteScalar<int>($"SELECT COUNT(*) FROM Custmers WHERE Region = {region}");
-// SQLL002 on "Custmers": Invalid object name 'Custmers'. Did you mean 'Customers'?
-```
 
 ## How SQL is detected
 
@@ -98,18 +121,7 @@ loop that appends becomes a single placeholder. A call that consumes the variabl
 and an unknown change (say, `sql = sql.Replace(...)`) ends it with a placeholder. Errors land on the piece
 that contains them, and `// querysense:ignore` on any piece silences the whole statement.
 
-## Getting started (Visual Studio)
-
-1. Install the VSIX. Build it from this repo (see below), or download the `vsix` artifact from CI.
-2. Open your solution and run **Tools > QuerySense: Configure Connection…**. Enter a connection
-   string, for example `Server=localhost;Database=Shop;Integrated Security=true;TrustServerCertificate=true`,
-   and optionally a password (stored separately and masked).
-3. Run **Tools > QuerySense: Refresh Database Schema**. It is also on the solution's right-click menu.
-   You can also enable *Refresh schema when the solution opens*.
-
-Syntax checking works immediately without a database; schema checks start once a snapshot exists.
-
-### Colors and themes
+## Colors and themes
 
 Each SQL token class is listed under **Tools > Options > Environment > Fonts and Colors** as
 *QuerySense - SQL Keyword*, *Identifier* and so on.
@@ -143,7 +155,7 @@ light and dark colors by itself when you change theme. Other presets use the var
 is active when you apply them, so apply them again after switching between a light and a dark theme.
 Under Windows high contrast, SQL and aliases take the editor's own high-contrast colors.
 
-### Where settings and schemas live
+## Where settings and schemas live
 
 Nothing is written to your repository.
 
@@ -158,17 +170,21 @@ The analyzer finds the snapshot from the solution folder, the nearest folder abo
 that contains a `.sln`/`.slnx`. Every host therefore resolves the same file: the IDE, the out-of-process
 analyzer host and `dotnet build`.
 
-### Command line (`querysense` tool)
+## Command line (`querysense` tool)
 
 The CLI uses `Microsoft.Data.SqlClient`, so every authentication mode works, including Entra ID
 (`Authentication=Active Directory Default`). The VSIX deliberately uses the SQL client built into
 .NET Framework, so it never loads extra SQL client binaries into `devenv.exe`.
 
+With the .NET 8 SDK and the CLI package in a local folder named `packages`, install the tool and run it from your solution folder.
+
 ```sh
-dotnet pack src/SqlLense.Cli -o artifacts && dotnet tool install -g Sagaro.QuerySense.Cli --add-source artifacts
+dotnet tool install --global Sagaro.QuerySense.Cli --add-source ./packages
 querysense refresh --connection "Server=...;Database=Shop;Authentication=Active Directory Default"
 querysense where                     # prints the snapshot path for the current solution
 ```
+
+To build the CLI package yourself, run `dotnet pack src/SqlLense.Cli -o packages` from this repository.
 
 ## Diagnostics
 
@@ -195,9 +211,14 @@ aliases are all understood.
 
 ## Command-line builds and CI
 
-Reference the `Sagaro.QuerySense` NuGet package (`dotnet pack src/SqlLense.Package`) to get the same diagnostics
-from `dotnet build`. Use either the package or the VSIX in a given Visual Studio project, not both,
-otherwise diagnostics are reported twice.
+Put the analyzer `.nupkg` in a NuGet source your build can reach. In the project directory, use the version from the filename and the path to that source. For example, with the 0.2.0 package in `./packages`, run the following commands.
+
+```sh
+dotnet add package Sagaro.QuerySense --version 0.2.0 --source ./packages
+dotnet build
+```
+
+For a local build of the package, run `dotnet pack src/SqlLense.Package -o packages` in this repository. For schema diagnostics in CI, supply a snapshot via `QuerySenseSchemaPath`.
 
 MSBuild properties (surfaced to the analyzer by the package):
 
