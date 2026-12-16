@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-16
+
 ### New: format, convert and copy SQL strings
 
 - **Format SQL** (light bulb on any SQL string) lays out the SQL and rewrites the string as a raw

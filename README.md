@@ -211,10 +211,10 @@ aliases are all understood.
 
 ## Command-line builds and CI
 
-Put the analyzer `.nupkg` in a NuGet source your build can reach. In the project directory, use the version from the filename and the path to that source. For example, with the 0.2.0 package in `./packages`, run the following commands.
+Put the analyzer `.nupkg` in a NuGet source your build can reach. In the project directory, use the version from the filename and the path to that source. For example, with the 0.3.0 package in `./packages`, run the following commands.
 
 ```sh
-dotnet add package Sagaro.QuerySense --version 0.2.0 --source ./packages
+dotnet add package Sagaro.QuerySense --version 0.3.0 --source ./packages
 dotnet build
 ```
 
