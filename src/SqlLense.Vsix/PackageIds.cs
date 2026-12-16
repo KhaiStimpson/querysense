@@ -12,5 +12,6 @@ namespace SqlLense.Vsix
 
         public const int RefreshSchemaCommandId = 0x0100;
         public const int ConfigureCommandId = 0x0101;
+        public const int CopySqlCommandId = 0x0102;
     }
 }

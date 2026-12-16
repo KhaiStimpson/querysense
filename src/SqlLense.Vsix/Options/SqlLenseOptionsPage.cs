@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.VisualStudio.Shell;
@@ -18,6 +19,7 @@ namespace SqlLense.Vsix.Options
         private const string EditorCategory = "Editor";
         private const string AliasCategory = "Editor: alias colors";
         private const string ThemeCategory = "Editor: color theme";
+        private const string FormatCategory = "SQL formatting";
 
         [Category(ConnectionCategory)]
         [DisplayName("Solution folder")]
@@ -106,6 +108,51 @@ namespace SqlLense.Vsix.Options
         [ReadOnly(true)]
         public string LastAppliedPreset { get; private set; } = string.Empty;
 
+        [Category(FormatCategory)]
+        [DisplayName("Keyword case")]
+        [Description("Case of keywords and built-in functions (SELECT, GETDATE) in Format SQL and Copy SQL with Parameters.")]
+        public SqlKeywordCase KeywordCase { get; set; } = SqlKeywordCase.Upper;
+
+        [Category(FormatCategory)]
+        [DisplayName("Indent size")]
+        [Description("Spaces per indentation level, from 1 to 16.")]
+        public int IndentSize { get; set; } = 4;
+
+        [Category(FormatCategory)]
+        [DisplayName("Leading commas")]
+        [Description("Start each line of a multi-line list with its comma (, Name) instead of ending the line with it.")]
+        public bool LeadingCommas { get; set; }
+
+        [Category(FormatCategory)]
+        [DisplayName("Clause bodies on their own line")]
+        [Description("Put what follows SELECT, FROM, WHERE, ... on the next line, indented one level. When off, it stays on the keyword's line.")]
+        public bool IndentClauseBodies { get; set; }
+
+        [Category(FormatCategory)]
+        [DisplayName("Align clause bodies")]
+        [Description("Line up the bodies of SELECT, FROM, WHERE, ... in one column. Ignored when clause bodies are on their own line.")]
+        public bool AlignClauseBodies { get; set; }
+
+        [Category(FormatCategory)]
+        [DisplayName("One column per line")]
+        [Description("Put each column of a SELECT list on its own line.")]
+        public bool ColumnsOnSeparateLines { get; set; } = true;
+
+        [Category(FormatCategory)]
+        [DisplayName("One condition per line")]
+        [Description("Put each AND/OR condition of a WHERE clause on its own line.")]
+        public bool ConditionsOnSeparateLines { get; set; } = true;
+
+        [Category(FormatCategory)]
+        [DisplayName("JOIN on a new line")]
+        [Description("Start each JOIN on its own line.")]
+        public bool NewLineBeforeJoin { get; set; } = true;
+
+        [Category(FormatCategory)]
+        [DisplayName("ON on a new line")]
+        [Description("Put the ON condition of a JOIN on its own line.")]
+        public bool NewLineBeforeOn { get; set; }
+
         public override void LoadSettingsFromStorage()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
@@ -117,6 +164,15 @@ namespace SqlLense.Vsix.Options
             AliasReferences = editor.AliasReferences;
             AliasedTableNames = editor.AliasedTableNames;
             ColumnAndCteAliases = editor.ColumnAndCteAliases;
+            KeywordCase = editor.Format.KeywordCase;
+            IndentSize = editor.Format.IndentSize;
+            LeadingCommas = editor.Format.LeadingCommas;
+            IndentClauseBodies = editor.Format.IndentClauseBodies;
+            AlignClauseBodies = editor.Format.AlignClauseBodies;
+            ColumnsOnSeparateLines = editor.Format.ColumnsOnSeparateLines;
+            ConditionsOnSeparateLines = editor.Format.ConditionsOnSeparateLines;
+            NewLineBeforeJoin = editor.Format.NewLineBeforeJoin;
+            NewLineBeforeOn = editor.Format.NewLineBeforeOn;
 
             // The picker always opens on "Custom" so choosing any preset, even the last one, applies it.
             ColorPreset = SqlColorPreset.Custom;
@@ -166,6 +222,18 @@ namespace SqlLense.Vsix.Options
                 AliasedTableNames = AliasedTableNames,
                 ColumnAndCteAliases = ColumnAndCteAliases,
                 LastAppliedPreset = lastApplied,
+                Format = new SqlFormatOptions
+                {
+                    KeywordCase = KeywordCase,
+                    IndentSize = Math.Max(1, Math.Min(16, IndentSize)),
+                    LeadingCommas = LeadingCommas,
+                    IndentClauseBodies = IndentClauseBodies,
+                    AlignClauseBodies = AlignClauseBodies,
+                    ColumnsOnSeparateLines = ColumnsOnSeparateLines,
+                    ConditionsOnSeparateLines = ConditionsOnSeparateLines,
+                    NewLineBeforeJoin = NewLineBeforeJoin,
+                    NewLineBeforeOn = NewLineBeforeOn,
+                },
             });
 
             var solutionDir = SolutionInfo.GetSolutionDirectory();

@@ -308,9 +308,9 @@ namespace SqlLense.Analyzers.CSharp
 
         /// <summary>
         /// Chooses placeholder text that keeps the surrounding SQL parseable: a variable in value
-        /// positions, a bare identifier next to '.' or inside brackets/quotes, a number after TOP.
+        /// positions, a bare identifier next to '.' or inside brackets/quotes, a parenthesized variable after TOP.
         /// </summary>
-        private static string Placeholder(StringBuilder before, string? after, int index)
+        internal static string Placeholder(StringBuilder before, string? after, int index)
         {
             var previous = LastNonWhitespace(before);
             var next = after == null ? '\0' : FirstNonWhitespace(after);
@@ -328,7 +328,8 @@ namespace SqlLense.Analyzers.CSharp
 
             if (EndsWithWord(before, "TOP"))
             {
-                return "1";
+                // TOP needs parentheses around a variable; a variable (unlike a number) maps back to its hole.
+                return "(@" + name + ")";
             }
 
             return "@" + name;

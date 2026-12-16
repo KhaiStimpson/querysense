@@ -150,6 +150,42 @@ namespace SqlLense.Analyzers.CSharp
         }
 
         /// <summary>
+        /// True when <paramref name="expression"/> is one piece of a string built up over several
+        /// statements (<c>sql += ...</c> or a <c>StringBuilder</c>), so its text is not the whole SQL.
+        /// </summary>
+        public static bool IsPartOfBuiltUpString(ExpressionSyntax expression, SemanticModel? semanticModel, CancellationToken cancellationToken)
+        {
+            var outer = Outer(expression);
+            if (!SqlStringFlow.TryGetTarget(outer, out var name, out var statement, out var isDefinition) ||
+                (isDefinition && !SqlStringFlow.IsAppendedAfter(statement, name)))
+            {
+                return false;
+            }
+
+            var chain = SqlStringFlow.FindChain(outer, semanticModel, cancellationToken);
+            return chain != null && chain.Fragments.Count > 1;
+        }
+
+        /// <summary>The expression whose value is the whole string <paramref name="expression"/> is part of.</summary>
+        public static ExpressionSyntax OuterExpression(ExpressionSyntax expression) => Outer(expression);
+
+        /// <summary>The method name a SQL string is passed to directly (<c>FromSqlRaw</c>, <c>Query</c>, ...), if any.</summary>
+        public static InvocationExpressionSyntax? FindConsumingInvocation(ExpressionSyntax outer)
+        {
+            var node = SkipParenthesesUp(outer);
+            return node.Parent is ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } } ? invocation : null;
+        }
+
+        /// <summary>APIs whose <c>{0}</c> format items (or interpolation holes) are sent as SQL parameters.</summary>
+        public static bool IsParameterizingMethod(string name) =>
+            s_formatParameterMethodNames.Contains(name) || s_interpolatedParameterMethodNames.Contains(name);
+
+        private static readonly HashSet<string> s_interpolatedParameterMethodNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "FromSqlInterpolated", "FromSql", "ExecuteSqlInterpolated", "ExecuteSqlInterpolatedAsync", "ExecuteSql", "ExecuteSqlAsync", "SqlQuery",
+        };
+
+        /// <summary>
         /// Extracts the SQL of a root string expression. A piece of a string built up over several
         /// statements yields the whole statement, but only from its first piece that starts like SQL, so
         /// that each statement is reported once.
