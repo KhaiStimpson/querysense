@@ -59,6 +59,8 @@ namespace SqlLense.Vsix
                 commands.AddCommand(new MenuCommand(
                     (_, _) => ShowOptionPage(typeof(SqlLenseOptionsPage)),
                     new CommandID(PackageIds.CommandSet, PackageIds.ConfigureCommandId)));
+
+                CopySqlCommand.Register(this, commands);
             }
 
             SolutionEvents.OnAfterOpenSolution += (_, _) => RefreshIfConfiguredOnOpen();

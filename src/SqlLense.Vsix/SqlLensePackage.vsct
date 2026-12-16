@@ -11,6 +11,9 @@
       <Group guid="guidSqlLenseCmdSet" id="SolutionNodeGroup" priority="0x0600">
         <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_SOLNNODE" />
       </Group>
+      <Group guid="guidSqlLenseCmdSet" id="CodeWindowGroup" priority="0x0600">
+        <Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN" />
+      </Group>
     </Groups>
 
     <Buttons>
@@ -24,6 +27,14 @@
         <Parent guid="guidSqlLenseCmdSet" id="ToolsMenuGroup" />
         <Strings>
           <ButtonText>QuerySense: Configure Connection…</ButtonText>
+        </Strings>
+      </Button>
+      <Button guid="guidSqlLenseCmdSet" id="CopySqlCommandId" priority="0x0100" type="Button">
+        <Parent guid="guidSqlLenseCmdSet" id="CodeWindowGroup" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings>
+          <ButtonText>QuerySense: Copy SQL with Parameters</ButtonText>
         </Strings>
       </Button>
     </Buttons>
@@ -42,6 +53,8 @@
       <IDSymbol name="SolutionNodeGroup" value="0x1021" />
       <IDSymbol name="RefreshSchemaCommandId" value="0x0100" />
       <IDSymbol name="ConfigureCommandId" value="0x0101" />
+      <IDSymbol name="CodeWindowGroup" value="0x1022" />
+      <IDSymbol name="CopySqlCommandId" value="0x0102" />
     </GuidSymbol>
   </Symbols>
 </CommandTable>

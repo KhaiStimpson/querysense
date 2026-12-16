@@ -14,7 +14,6 @@
     <PackageProjectUrl>https://sagaro.stimpson.dev/querysense</PackageProjectUrl>
     <RepositoryUrl>https://github.com/KhaiStimpson/querysense</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <None Include="..\..\build\icon\querysense-128.png" Pack="true" PackagePath="\" Visible="false" />

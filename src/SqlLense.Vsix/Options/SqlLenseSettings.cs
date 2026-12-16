@@ -45,6 +45,9 @@ namespace SqlLense.Vsix.Options
         /// <summary>The preset most recently written to Fonts and Colors.</summary>
         public SqlColorPreset LastAppliedPreset { get; set; } = SqlColorPreset.Custom;
 
+        /// <summary>Layout for Format SQL and Copy SQL with Parameters.</summary>
+        public SqlFormatOptions Format { get; set; } = new SqlFormatOptions();
+
         public SqlAliasParts AliasParts => !AliasColoring ? SqlAliasParts.None :
             (AliasDeclarations ? SqlAliasParts.Declarations : 0) |
             (AliasReferences ? SqlAliasParts.References : 0) |
@@ -92,8 +95,10 @@ namespace SqlLense.Vsix.Options
                 LastAppliedPreset = Enum.TryParse<SqlColorPreset>(store.GetString(EditorCollection, "LastAppliedPreset", string.Empty), out var preset)
                     ? preset
                     : SqlColorPreset.Custom,
+                Format = LoadFormatOptions(store),
             };
             s_editor = settings;
+            SqlFormatOptions.Current = settings.Format;
             return settings;
         }
 
@@ -110,7 +115,41 @@ namespace SqlLense.Vsix.Options
             store.SetBoolean(EditorCollection, "AliasedTableNames", settings.AliasedTableNames);
             store.SetBoolean(EditorCollection, "ColumnAndCteAliases", settings.ColumnAndCteAliases);
             store.SetString(EditorCollection, "LastAppliedPreset", settings.LastAppliedPreset.ToString());
+            SaveFormatOptions(store, settings.Format);
             s_editor = settings;
+            SqlFormatOptions.Current = settings.Format;
+        }
+
+        private static SqlFormatOptions LoadFormatOptions(WritableSettingsStore store)
+        {
+            var defaults = new SqlFormatOptions();
+            return new SqlFormatOptions
+            {
+                KeywordCase = Enum.TryParse<SqlKeywordCase>(store.GetString(EditorCollection, "Format.KeywordCase", string.Empty), out var keywordCase)
+                    ? keywordCase
+                    : defaults.KeywordCase,
+                IndentSize = store.GetInt32(EditorCollection, "Format.IndentSize", defaults.IndentSize),
+                LeadingCommas = store.GetBoolean(EditorCollection, "Format.LeadingCommas", defaults.LeadingCommas),
+                IndentClauseBodies = store.GetBoolean(EditorCollection, "Format.IndentClauseBodies", defaults.IndentClauseBodies),
+                AlignClauseBodies = store.GetBoolean(EditorCollection, "Format.AlignClauseBodies", defaults.AlignClauseBodies),
+                ColumnsOnSeparateLines = store.GetBoolean(EditorCollection, "Format.ColumnsOnSeparateLines", defaults.ColumnsOnSeparateLines),
+                ConditionsOnSeparateLines = store.GetBoolean(EditorCollection, "Format.ConditionsOnSeparateLines", defaults.ConditionsOnSeparateLines),
+                NewLineBeforeJoin = store.GetBoolean(EditorCollection, "Format.NewLineBeforeJoin", defaults.NewLineBeforeJoin),
+                NewLineBeforeOn = store.GetBoolean(EditorCollection, "Format.NewLineBeforeOn", defaults.NewLineBeforeOn),
+            };
+        }
+
+        private static void SaveFormatOptions(WritableSettingsStore store, SqlFormatOptions format)
+        {
+            store.SetString(EditorCollection, "Format.KeywordCase", format.KeywordCase.ToString());
+            store.SetInt32(EditorCollection, "Format.IndentSize", format.IndentSize);
+            store.SetBoolean(EditorCollection, "Format.LeadingCommas", format.LeadingCommas);
+            store.SetBoolean(EditorCollection, "Format.IndentClauseBodies", format.IndentClauseBodies);
+            store.SetBoolean(EditorCollection, "Format.AlignClauseBodies", format.AlignClauseBodies);
+            store.SetBoolean(EditorCollection, "Format.ColumnsOnSeparateLines", format.ColumnsOnSeparateLines);
+            store.SetBoolean(EditorCollection, "Format.ConditionsOnSeparateLines", format.ConditionsOnSeparateLines);
+            store.SetBoolean(EditorCollection, "Format.NewLineBeforeJoin", format.NewLineBeforeJoin);
+            store.SetBoolean(EditorCollection, "Format.NewLineBeforeOn", format.NewLineBeforeOn);
         }
 
         /// <summary>Records a preset written to Fonts and Colors outside the options page.</summary>
@@ -131,6 +170,7 @@ namespace SqlLense.Vsix.Options
                 AliasedTableNames = settings.AliasedTableNames,
                 ColumnAndCteAliases = settings.ColumnAndCteAliases,
                 LastAppliedPreset = preset,
+                Format = settings.Format,
             };
         }
 

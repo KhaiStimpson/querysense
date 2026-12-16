@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### New: format, convert and copy SQL strings
+
+- **Format SQL** (light bulb on any SQL string) lays out the SQL and rewrites the string as a raw
+  `"""` literal on C# 11 and later, or as `@"..."` before that. Interpolation holes and concatenated
+  values stay where they were, and comments are kept. Statements end with a semicolon only if the
+  SQL already used them, so SQL that EF Core wraps as a subquery keeps working. A piece of a string
+  built up with `+=` or a `StringBuilder` is not formatted.
+- **Convert SQL to raw string literal** and **Convert SQL to verbatim string literal** join a `+`
+  concatenation, `string.Concat` or `string.Format` into one literal. Values become `{holes}`
+  (`string.Format` alignment and format are kept), and quotes and braces are escaped.
+- **Copy SQL with parameters** (light bulb, or right-click > *QuerySense: Copy SQL with Parameters*)
+  copies the formatted SQL with a typed `DECLARE` for each parameter, ready to run in a query window.
+  The type comes from an explicit `SqlDbType`/`DbType`, then from the column or procedure parameter the
+  value is compared with, assigned to or passed to, then from the C# type of the Dapper parameter
+  object, `AddWithValue` value or interpolated value. Values that the C# code inserts into the SQL text
+  become variables; table names and text inside quotes stay as `{expression}` with a TODO line.
+- *Tools > Options > QuerySense > SQL formatting* sets keyword case, indent size, leading commas,
+  clause layout, and line breaks for columns, conditions, JOIN and ON.
+
+### Fixed
+
+- `querysense refresh` crashed with "Globalization Invariant Mode is not supported" before
+  connecting, because the CLI ran in invariant globalization mode, which Microsoft.Data.SqlClient
+  does not support. It now runs with normal globalization.
+
 ## 0.2.0 - 2026-12-11
 
 ### Renamed: SqlLense is now Sagaro QuerySense
