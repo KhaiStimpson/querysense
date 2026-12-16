@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-16
+
 - Sagaro QuerySense is now MIT licensed. `LICENSE` and `THIRD-PARTY-NOTICES.md` ship in the `.vsix`
   and both NuGet packages, and the packages declare `MIT` as their licence.
 
