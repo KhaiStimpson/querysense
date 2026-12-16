@@ -114,7 +114,7 @@ namespace SqlLense.CodeFixes
             }
 
             context.RegisterRefactoring(
-                CodeAction.Create(title, _ => Task.FromResult(context.Document.WithText(text.Replace(expression.Span, literal))), "SqlLense." + kind));
+                CodeAction.Create(title, _ => Task.FromResult(context.Document.WithText(text.Replace(expression.Span, literal))), kind == StringLiteralKind.Raw ? "SqlLense.ConvertToRaw" : "SqlLense.ConvertToVerbatim"));
         }
 
         private static string? Write(SourceText text, ExpressionSyntax expression, List<StringPiece> pieces, StringLiteralKind kind)
