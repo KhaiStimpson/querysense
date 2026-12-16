@@ -59,7 +59,9 @@
 
   <ItemGroup>
     <None Update="source.extension.vsixmanifest" SubType="Designer" />
-    <Content Include="..\..\LICENSE" Link="LICENSE" IncludeInVSIX="true" Condition="Exists('..\..\LICENSE')" />
+    <!-- The manifest's <License> points at LICENSE in the VSIX root. -->
+    <Content Include="..\..\LICENSE" Link="LICENSE" IncludeInVSIX="true" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" IncludeInVSIX="true" />
     <!-- Product icons, copied unmodified from sagaro-site/brand/icons. -->
     <Content Include="Resources\querysense-128.png" IncludeInVSIX="true" />
     <Content Include="Resources\querysense-256.png" IncludeInVSIX="true" />

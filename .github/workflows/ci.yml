@@ -26,6 +26,27 @@ jobs:
         run: |
           dotnet pack src/SqlLense.Package -c Release -o artifacts
           dotnet pack src/SqlLense.Cli -c Release -o artifacts
+      - name: Check NuGet licence
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $packages = Get-ChildItem artifacts -Filter *.nupkg
+          if ($packages.Count -ne 2) { throw "Expected two .nupkg files, found $($packages.Count)" }
+          foreach ($package in $packages) {
+            $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+            $names = $zip.Entries | ForEach-Object { $_.FullName }
+            $nuspec = $zip.Entries | Where-Object { $_.FullName -like '*.nuspec' } | Select-Object -First 1
+            $reader = New-Object IO.StreamReader($nuspec.Open())
+            [xml]$xml = $reader.ReadToEnd()
+            $reader.Dispose()
+            $zip.Dispose()
+            $license = $xml.package.metadata.license
+            if ($license.type -ne 'expression' -or $license.'#text' -ne 'MIT') { throw "$($package.Name): licence is not the MIT expression" }
+            if (-not $xml.package.metadata.copyright) { throw "$($package.Name): no copyright" }
+            $missing = 'LICENSE', 'THIRD-PARTY-NOTICES.md' | Where-Object { $names -notcontains $_ }
+            if ($missing) { throw "$($package.Name) is missing: $($missing -join ', ')" }
+            "$($package.Name): MIT, $($xml.package.metadata.copyright)"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: nuget
@@ -64,9 +85,11 @@ jobs:
           $names
           $required = 'extension.vsixmanifest', 'SqlLense.Vsix.dll', 'SqlLense.Vsix.pkgdef', 'SqlLense.Core.dll',
             'SqlLense.Analyzers.dll', 'SqlLense.CodeFixes.dll', 'SqlLense.SchemaReader.dll',
-            'Microsoft.SqlServer.TransactSql.ScriptDom.dll', 'Resources/querysense-128.png', 'Resources/querysense-256.png'
+            'Microsoft.SqlServer.TransactSql.ScriptDom.dll', 'Resources/querysense-128.png', 'Resources/querysense-256.png',
+            'LICENSE', 'THIRD-PARTY-NOTICES.md'
           $missing = $required | Where-Object { $names -notcontains $_ }
           if ($missing) { throw "Missing from VSIX: $($missing -join ', ')" }
+          if ($manifest.PackageManifest.Metadata.License -ne 'LICENSE') { throw "The manifest's <License> is not LICENSE" }
           # Roslyn only resolves analyzer dependencies that are registered as analyzer assets themselves.
           $analyzers = $manifest.PackageManifest.Assets.Asset |
             Where-Object { $_.Type -eq 'Microsoft.VisualStudio.Analyzer' } | ForEach-Object { $_.Path }
