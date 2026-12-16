@@ -143,7 +143,7 @@ public class SqlStringActionTests
         Assert.Contains("const string Sql = $@\"SELECT {Cols} FROM Customers\"", await ApplyAsync(withConstant, "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
 
         const string withInt = "class C { const int N = 5; const string Sql = \"SELECT TOP \" + N + \" Id FROM Customers\"; }";
-        Assert.Empty((await TitlesAsync(withInt, "SELECT")).Where(t => t.StartsWith("Convert", StringComparison.Ordinal)));
+        Assert.DoesNotContain(await TitlesAsync(withInt, "SELECT"), t => t.StartsWith("Convert", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -332,13 +332,12 @@ public class SqlStringActionTests
     {
         const string source = "class C { string s = \"SELECT Id FROM Customers WHERE Id = @id\"; }";
         var document = CreateDocument(source);
-        var action = (await GetActionsAsync(document, source, "SELECT")).Single(a => a.Title == SqlStringRefactoringProvider.CopyTitle);
-        var operation = Assert.Single(await action.GetOperationsAsync(CancellationToken.None));
-
         string? copied = null;
         SqlClipboard.Override = t => copied = t;
         try
         {
+            var action = (await GetActionsAsync(document, source, "SELECT")).Single(a => a.Title == SqlStringRefactoringProvider.CopyTitle);
+            var operation = Assert.Single(await action.GetOperationsAsync(CancellationToken.None));
             operation.Apply(document.Project.Solution.Workspace, CancellationToken.None);
         }
         finally

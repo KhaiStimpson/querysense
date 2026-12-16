@@ -11,7 +11,7 @@ namespace SqlLense.CodeFixes
         private const uint GmemMoveable = 0x0002;
 
         /// <summary>False off Windows, where the copy actions are not offered.</summary>
-        public static bool IsAvailable => RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        public static bool IsAvailable => Override != null || RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
         /// <summary>Test hook: receives the text instead of the clipboard when set.</summary>
         internal static Action<string>? Override { get; set; }
