@@ -341,3 +341,10 @@ Two changes need action:
   **Refresh Database Schema** (or `querysense refresh`) once after upgrading. If you pin the folder with
   `QUERYSENSE_SCHEMA_DIR`, `SQLLENSE_SCHEMA_DIR` or `QuerySenseSchemaPath`, nothing changes.
 <!-- old-names:allow-end -->
+
+## Licence
+
+Sagaro QuerySense is released under the [MIT License](LICENSE), Copyright (c) Khai Stimpson.
+The extension and packages bundle third-party components, mostly Microsoft libraries under MIT;
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) lists them and ships inside the `.vsix` and both NuGet
+packages.

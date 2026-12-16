@@ -6,6 +6,10 @@
     <Deterministic>true</Deterministic>
     <Company>Sagaro</Company>
     <Product>Sagaro QuerySense</Product>
+    <Authors>Khai Stimpson</Authors>
+    <Copyright>Copyright (c) Khai Stimpson</Copyright>
+    <!-- MIT, as in LICENSE. Applies to every NuGet package this repo packs. -->
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>0.3.0</Version>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
