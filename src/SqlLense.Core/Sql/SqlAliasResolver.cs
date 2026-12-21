@@ -337,6 +337,15 @@ namespace SqlLense.Sql
                 _orderBy--;
             }
 
+            /// <summary>ORDER BY in a window sorts input rows, so it cannot see select-list aliases.</summary>
+            public override void ExplicitVisit(OverClause node)
+            {
+                var saved = _orderBy;
+                _orderBy = -1;
+                base.ExplicitVisit(node);
+                _orderBy = saved;
+            }
+
             /// <summary>UPDATE c SET ... FROM Customers c: the target names an alias from the FROM clause.</summary>
             private void VisitDml(TableReference? target, FromClause? from, Action visitChildren)
             {
