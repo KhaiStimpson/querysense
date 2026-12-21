@@ -129,6 +129,17 @@ namespace SqlLense.Sql
             scalar.ColumnName?.Value
             ?? (scalar.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value;
 
+        public override void ExplicitVisit(BinaryQueryExpression node)
+        {
+            // ORDER BY after UNION names output columns, which no table in an enclosing scope provides.
+            foreach (var element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
+            {
+                _handled.Add(element.Expression);
+            }
+
+            base.ExplicitVisit(node);
+        }
+
         public override void ExplicitVisit(UpdateSpecification node)
         {
             var scope = new Scope(_scope);
