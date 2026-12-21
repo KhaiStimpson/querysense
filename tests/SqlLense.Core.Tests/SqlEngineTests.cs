@@ -57,6 +57,9 @@ public class SqlEngineTests
     [InlineData("SELECT __querysense_p0 FROM Customers")]
     [InlineData("SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY Id")]
     [InlineData("SELECT Id FROM CUSTOMERS WHERE name = 'a'")]
+    [InlineData("SELECT c.Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    [InlineData("SELECT c.Id AS Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id DESC")]
+    [InlineData("SELECT c.* FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
@@ -139,6 +142,11 @@ public class SqlEngineTests
     [Fact]
     public void SyntaxError_NextToPlaceholder_IsSuppressed() =>
         Assert.Empty(Analyze("SELECT * FROM Customers ORDER BY @__querysense_p0 @__querysense_p1"));
+
+    [Theory]
+    [InlineData("SELECT c.Id, o.Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    [InlineData("SELECT c.Name FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    public void AmbiguousColumn_InOrderBy(string sql) => AssertSingle(sql, SqlDiagnosticKind.AmbiguousColumn, "Id");
 
     [Fact]
     public void WithoutSchema_OnlySyntaxIsChecked()

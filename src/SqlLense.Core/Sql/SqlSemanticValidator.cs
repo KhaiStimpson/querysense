@@ -71,8 +71,38 @@ namespace SqlLense.Sql
                 }
             }
 
+            foreach (var element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
+            {
+                // A bare name in ORDER BY means the output column first, even when several tables have it.
+                if (GetUnqualifiedName(element.Expression) is { } name && node.SelectElements.Sum(e => CountOutputs(e, name, scope)) == 1)
+                {
+                    scope.OrderByOutputs.Add(element.Expression);
+                }
+            }
+
             WithScope(scope, () => base.ExplicitVisit(node));
         }
+
+        private static string? GetUnqualifiedName(ScalarExpression expression) =>
+            expression is ColumnReferenceExpression { ColumnType: ColumnType.Regular, MultiPartIdentifier: { Count: 1 } name }
+                ? name.Identifiers[0].Value
+                : null;
+
+        /// <summary>How many output columns called <paramref name="name"/> a select element produces.</summary>
+        private int CountOutputs(SelectElement element, string name, Scope scope)
+        {
+            if (element is SelectStarExpression star)
+            {
+                var qualifier = star.Qualifier?.Identifiers.Select(i => i.Value).ToList();
+                return scope.Sources.Count(s => (qualifier == null || s.MatchesQualifier(qualifier, _cmp)) && s.HasColumn(name, _cmp) == true);
+            }
+
+            return element is SelectScalarExpression scalar && OutputName(scalar) is { } output && _cmp.Equals(output, name) ? 1 : 0;
+        }
+
+        private static string? OutputName(SelectScalarExpression scalar) =>
+            scalar.ColumnName?.Value
+            ?? (scalar.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value;
 
         public override void ExplicitVisit(UpdateSpecification node)
         {
@@ -339,9 +369,7 @@ namespace SqlLense.Sql
                             case SelectStarExpression:
                                 return null;
                             case SelectScalarExpression scalar:
-                                var name = scalar.ColumnName?.Value
-                                    ?? (scalar.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value;
-                                if (name != null)
+                                if (OutputName(scalar) is { } name)
                                 {
                                     result.Add(name);
                                 }
@@ -456,7 +484,7 @@ namespace SqlLense.Sql
 
             if (qualifierCount == 0)
             {
-                ResolveUnqualified(column!);
+                ResolveUnqualified(node, column!);
                 return;
             }
 
@@ -510,7 +538,7 @@ namespace SqlLense.Sql
             }
         }
 
-        private void ResolveUnqualified(Identifier column)
+        private void ResolveUnqualified(ColumnReferenceExpression node, Identifier column)
         {
             var name = column.Value;
             for (var scope = _scope; scope != null; scope = scope.Parent)
@@ -549,7 +577,7 @@ namespace SqlLense.Sql
 
                 if (matchCount > 1)
                 {
-                    if (!anyUnknown)
+                    if (!anyUnknown && !scope.OrderByOutputs.Contains(node))
                     {
                         _diagnostics.Add(new SqlDiagnostic(
                             SqlDiagnosticKind.AmbiguousColumn, column.StartOffset, column.FragmentLength,
@@ -741,6 +769,9 @@ namespace SqlLense.Sql
             public Scope? Parent { get; }
 
             public List<RowSource> Sources { get; } = new List<RowSource>();
+
+            /// <summary>ORDER BY expressions that name exactly one output column of this query.</summary>
+            public HashSet<TSqlFragment> OrderByOutputs { get; } = new HashSet<TSqlFragment>(ReferenceComparer.Instance);
 
             public void AddSelectAlias(string alias, StringComparer comparer) =>
                 (_selectAliases ??= new HashSet<string>(comparer)).Add(alias);
