@@ -271,7 +271,11 @@ namespace SqlLense.Sql
             if (resolved == null)
             {
                 resolved = BuildSource(target);
-                scope.Sources.Add(resolved);
+
+                // "UPDATE Users SET ... FROM Users u": both are the same rows, so the target adds no second source.
+                var sameTable = resolved.Name != null &&
+                    scope.Sources.Count(s => s.Object == resolved.Object && s.Name != null && _cmp.Equals(s.Name, resolved.Name)) == 1;
+                scope.Sources.Add(sameTable ? resolved.QualifiedOnly() : resolved);
             }
 
             AddPseudoSources(scope, resolved);
@@ -871,7 +875,7 @@ namespace SqlLense.Sql
             /// <summary>Explicitly known column names (derived tables, CTEs, temp tables); null when unknown.</summary>
             public HashSet<string>? Columns { get; }
 
-            /// <summary>The <c>inserted</c>/<c>deleted</c> pseudo tables: only reachable by qualified names.</summary>
+            /// <summary>Only reachable by qualified names, such as the <c>inserted</c>/<c>deleted</c> pseudo tables.</summary>
             public bool IsPseudo { get; }
 
             public string? ExposedName => Alias ?? Name;
@@ -880,6 +884,8 @@ namespace SqlLense.Sql
                 Object != null ? Object.Columns.Select(c => c.Name) : (IEnumerable<string>?)Columns ?? Array.Empty<string>();
 
             public RowSource WithAlias(string alias) => new RowSource(alias, Name, Object, Columns, IsPseudo);
+
+            public RowSource QualifiedOnly() => new RowSource(Alias, Name, Object, Columns, isPseudo: true);
 
             public RowSource AsPseudo(string name) => new RowSource(name, null, Object, Columns, isPseudo: true);
 

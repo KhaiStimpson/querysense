@@ -72,6 +72,8 @@ public class SqlEngineTests
     [InlineData("CREATE TABLE #t (A int); ALTER TABLE #t ADD B int; SELECT A, B FROM #t")]
     [InlineData("CREATE TRIGGER trg ON Customers AFTER INSERT AS SELECT Id FROM inserted")]
     [InlineData("ALTER TRIGGER trg ON Customers AFTER UPDATE AS UPDATE c SET Name = d.Name FROM Customers c JOIN deleted d ON d.Id = c.Id")]
+    [InlineData("UPDATE Customers SET Name = 'x' FROM Customers c WHERE Id = 1")]
+    [InlineData("DELETE FROM Customers FROM Customers c WHERE Id = 1")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
