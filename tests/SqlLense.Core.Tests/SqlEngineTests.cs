@@ -66,6 +66,9 @@ public class SqlEngineTests
     [InlineData("DECLARE @ids TABLE (CustomerId int); INSERT INTO Customers (Name) OUTPUT inserted.Id INTO @ids (CustomerId) VALUES (@n)")]
     [InlineData("DECLARE @ids TABLE (OldId int); DELETE FROM Customers OUTPUT deleted.Id INTO @ids (OldId) WHERE Id = 1")]
     [InlineData("WITH t AS (SELECT Id FROM Customers) SELECT Id FROM t; WITH t AS (SELECT Total FROM Orders) SELECT Total FROM t")]
+    [InlineData("CREATE TABLE Foo (A int); SELECT A FROM Foo")]
+    [InlineData("SELECT * INTO Foo FROM Customers; SELECT Id FROM Foo")]
+    [InlineData("CREATE TABLE #t (A int); ALTER TABLE #t ADD B int; SELECT A, B FROM #t")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
@@ -161,6 +164,10 @@ public class SqlEngineTests
     [Fact]
     public void Cte_IsNotVisibleToTheNextStatement() =>
         AssertSingle("WITH t AS (SELECT Id FROM Customers) SELECT Id FROM t; SELECT Id FROM t", SqlDiagnosticKind.InvalidObject, "t");
+
+    [Fact]
+    public void UnknownColumn_OfATableTheScriptCreates() =>
+        AssertSingle("CREATE TABLE Foo (A int); SELECT B FROM Foo", SqlDiagnosticKind.InvalidColumn, "B");
 
     [Fact]
     public void WithoutSchema_OnlySyntaxIsChecked()

@@ -339,7 +339,7 @@ namespace SqlLense.Sql
             if (baseName.StartsWith("#", StringComparison.Ordinal))
             {
                 return new RowSource(alias, baseName, null,
-                    _declarations.TempTables.TryGetValue(baseName, out var tempColumns) ? tempColumns : null);
+                    _declarations.CreatedTables.TryGetValue(baseName, out var tempColumns) ? tempColumns : null);
             }
 
             if (name.SchemaIdentifier == null && _ctes.TryGetValue(baseName, out var cte))
@@ -349,6 +349,11 @@ namespace SqlLense.Sql
             }
 
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
+            if (obj == null && _declarations.CreatedTables.TryGetValue(baseName, out var createdColumns))
+            {
+                return new RowSource(alias, baseName, null, createdColumns);
+            }
+
             if (obj == null || !obj.IsRowSource)
             {
                 ReportInvalidObject(name, o => o.IsRowSource);
@@ -894,20 +899,23 @@ namespace SqlLense.Sql
             public DeclarationCollector(StringComparer comparer)
             {
                 _cmp = comparer;
-                TempTables = new Dictionary<string, HashSet<string>?>(comparer);
+                CreatedTables = new Dictionary<string, HashSet<string>?>(comparer);
                 TableVariables = new Dictionary<string, HashSet<string>?>(comparer);
             }
 
-            public Dictionary<string, HashSet<string>?> TempTables { get; }
+            /// <summary>Temp and permanent tables by name without schema; null columns when they are not known.</summary>
+            public Dictionary<string, HashSet<string>?> CreatedTables { get; }
 
             public Dictionary<string, HashSet<string>?> TableVariables { get; }
 
-            public override void Visit(CreateTableStatement node)
+            public override void Visit(CreateTableStatement node) =>
+                CreatedTables[node.SchemaObjectName.BaseIdentifier.Value] = Columns(node.Definition);
+
+            public override void Visit(AlterTableAddTableElementStatement node)
             {
-                var name = node.SchemaObjectName.BaseIdentifier.Value;
-                if (name.StartsWith("#", StringComparison.Ordinal))
+                if (CreatedTables.TryGetValue(node.SchemaObjectName.BaseIdentifier.Value, out var columns))
                 {
-                    TempTables[name] = Columns(node.Definition);
+                    columns?.UnionWith(node.Definition.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value));
                 }
             }
 
@@ -916,11 +924,11 @@ namespace SqlLense.Sql
 
             public override void Visit(SelectStatement node)
             {
-                // SELECT ... INTO #t: columns depend on the query, treat as unknown.
+                // SELECT ... INTO t: columns depend on the query, treat as unknown.
                 var into = node.Into?.BaseIdentifier.Value;
-                if (into != null && into.StartsWith("#", StringComparison.Ordinal) && !TempTables.ContainsKey(into))
+                if (into != null && !CreatedTables.ContainsKey(into))
                 {
-                    TempTables[into] = null;
+                    CreatedTables[into] = null;
                 }
             }
 
