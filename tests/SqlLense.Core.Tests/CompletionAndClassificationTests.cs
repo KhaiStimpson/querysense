@@ -72,6 +72,27 @@ public class CompletionAndClassificationTests
     }
 
     [Fact]
+    public async Task Snapshot_LockedOnFirstRead_IsRetried()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "qs-locked-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            SchemaSnapshotSerializer.Save(TestSchema.Shop, path);
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Null(SchemaCache.TryGet(path));
+            }
+
+            await Task.Delay(SchemaCache.RecheckInterval + TimeSpan.FromMilliseconds(100));
+            Assert.NotNull(SchemaCache.TryGet(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void Classifier_ClassifiesTokens()
     {
         const string sql = "SELECT COUNT(*), Name FROM Customers WHERE Id = @id AND Name = N'x' -- note";

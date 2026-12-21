@@ -68,10 +68,16 @@ namespace SqlLense.Schema
             {
                 schema = SchemaSnapshotSerializer.Load(path!);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException)
+            catch (FormatException ex)
             {
-                // Most likely caught mid-write by another process; the next check will retry.
+                // Reading the same file again gives the same answer, so wait until it changes.
                 error = ex.Message;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Most likely locked by another process. No timestamp, so the next check retries.
+                error = ex.Message;
+                lastWrite = default;
             }
 
             s_entries[path!] = new Entry(schema, lastWrite, length, now, error);
