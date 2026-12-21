@@ -63,6 +63,8 @@ public class SqlEngineTests
     [InlineData("SELECT x.Name FROM (SELECT @__querysense_p0 FROM Customers) x")]
     [InlineData("SELECT x.Name FROM (SELECT Id, __querysense_p0 FROM Customers) x")]
     [InlineData("WITH t AS (SELECT __querysense_p0 FROM Customers) SELECT Name FROM t")]
+    [InlineData("DECLARE @ids TABLE (CustomerId int); INSERT INTO Customers (Name) OUTPUT inserted.Id INTO @ids (CustomerId) VALUES (@n)")]
+    [InlineData("DECLARE @ids TABLE (OldId int); DELETE FROM Customers OUTPUT deleted.Id INTO @ids (OldId) WHERE Id = 1")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
@@ -150,6 +152,10 @@ public class SqlEngineTests
     [InlineData("SELECT c.Id, o.Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
     [InlineData("SELECT c.Name FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
     public void AmbiguousColumn_InOrderBy(string sql) => AssertSingle(sql, SqlDiagnosticKind.AmbiguousColumn, "Id");
+
+    [Fact]
+    public void UnknownColumn_InOutputInto() =>
+        AssertSingle("DECLARE @t TABLE (A int); DELETE FROM Customers OUTPUT deleted.Id INTO @t (B)", SqlDiagnosticKind.InvalidColumn, "B");
 
     [Fact]
     public void WithoutSchema_OnlySyntaxIsChecked()

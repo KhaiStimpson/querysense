@@ -182,6 +182,17 @@ namespace SqlLense.Sql
             WithScope(scope, () => base.ExplicitVisit(node));
         }
 
+        public override void ExplicitVisit(OutputIntoClause node)
+        {
+            var target = BuildSource(node.IntoTable);
+            foreach (var column in node.IntoTableColumns)
+            {
+                ValidateTargetColumn(column, target);
+            }
+
+            base.ExplicitVisit(node);
+        }
+
         private void WithScope(Scope scope, Action visit)
         {
             var saved = _scope;
