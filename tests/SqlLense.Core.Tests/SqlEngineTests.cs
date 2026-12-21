@@ -1,3 +1,4 @@
+using SqlLense.Schema;
 using SqlLense.Sql;
 using Xunit;
 
@@ -178,6 +179,17 @@ public class SqlEngineTests
     [Fact]
     public void InsertedTable_OutsideATrigger() =>
         AssertSingle("SELECT Id FROM inserted", SqlDiagnosticKind.InvalidObject, "inserted");
+
+    [Theory]
+    [InlineData("EXEC Syn @anything = 1")]
+    [InlineData("SELECT Anything FROM Syn(1)")]
+    [InlineData("SELECT Anything FROM Syn")]
+    [InlineData("SELECT dbo.Syn(1)")]
+    public void Synonym_CanStandForAnyObject(string sql)
+    {
+        var schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
+        Assert.Empty(SqlEngine.Analyze(sql, schema).Diagnostics);
+    }
 
     [Fact]
     public void WithoutSchema_OnlySyntaxIsChecked()

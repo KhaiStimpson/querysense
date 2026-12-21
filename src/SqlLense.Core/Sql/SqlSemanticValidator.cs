@@ -395,7 +395,7 @@ namespace SqlLense.Sql
             }
 
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
-            if (obj == null || obj.Kind != SchemaObjectKind.TableFunction)
+            if (obj == null || obj.Kind is not (SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym))
             {
                 ReportInvalidObject(name, o => o.Kind == SchemaObjectKind.TableFunction);
                 return new RowSource(alias, baseName, null, null);
@@ -687,7 +687,7 @@ namespace SqlLense.Sql
 
             var baseName = name.BaseIdentifier.Value;
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
-            if (obj == null || obj.Kind != SchemaObjectKind.Procedure)
+            if (obj == null || obj.Kind is not (SchemaObjectKind.Procedure or SchemaObjectKind.Synonym))
             {
                 // System procedures (sp_executesql, sp_rename, xp_...) live in master/sys and are not captured.
                 if (baseName.StartsWith("sp_", StringComparison.OrdinalIgnoreCase) ||
