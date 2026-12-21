@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SqlLense.SchemaReader\SqlLense.SchemaReader.csproj" />
+    <ProjectReference Include="..\..\src\SqlLense.Cli\SqlLense.Cli.csproj" />
   </ItemGroup>
 </Project>

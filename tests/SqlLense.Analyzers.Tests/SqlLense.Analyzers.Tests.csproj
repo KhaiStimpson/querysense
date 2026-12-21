@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SqlLense.CodeFixes\SqlLense.CodeFixes.csproj" />
     <Compile Include="..\SqlLense.Core.Tests\TestSchema.cs" Link="TestSchema.cs" />
+    <Content Include="..\..\src\SqlLense.Package\build\Sagaro.QuerySense.props" Link="Sagaro.QuerySense.props" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -22,11 +22,13 @@ jobs:
         shell: pwsh
         # The full Core suite above includes both Gauge test classes.
         run: ./tools/gauge-check.ps1 -CoreTestsAlreadyPassed
+      - name: Compile benchmarks
+        run: dotnet build benchmarks/SqlLense.Benchmarks -c Release
       - name: Pack NuGet package and CLI tool
         run: |
           dotnet pack src/SqlLense.Package -c Release -o artifacts
           dotnet pack src/SqlLense.Cli -c Release -o artifacts
-      - name: Check NuGet licence
+      - name: Check NuGet licence and layout
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -43,7 +45,13 @@ jobs:
             $license = $xml.package.metadata.license
             if ($license.type -ne 'expression' -or $license.'#text' -ne 'MIT') { throw "$($package.Name): licence is not the MIT expression" }
             if (-not $xml.package.metadata.copyright) { throw "$($package.Name): no copyright" }
-            $missing = 'LICENSE', 'THIRD-PARTY-NOTICES.md' | Where-Object { $names -notcontains $_ }
+            $required = @('LICENSE', 'THIRD-PARTY-NOTICES.md')
+            if ($xml.package.metadata.id -eq 'Sagaro.QuerySense') {
+              $required += 'build/Sagaro.QuerySense.props', 'buildTransitive/Sagaro.QuerySense.props'
+              $required += 'SqlLense.Core', 'SqlLense.Analyzers', 'SqlLense.CodeFixes', 'Microsoft.SqlServer.TransactSql.ScriptDom' |
+                ForEach-Object { "analyzers/dotnet/cs/$_.dll" }
+            }
+            $missing = $required | Where-Object { $names -notcontains $_ }
             if ($missing) { throw "$($package.Name) is missing: $($missing -join ', ')" }
             "$($package.Name): MIT, $($xml.package.metadata.copyright)"
           }

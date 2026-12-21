@@ -2,7 +2,7 @@ name: Release
 
 # On every push to main: build and test (via ci.yml), then publish a GitHub release
 # tagged v<Version> from Directory.Build.props. If that tag already exists the release
-# is skipped, so bump <Version> (and the VSIX manifest) to ship a new one.
+# is skipped, so bump <Version> (and the VSIX manifest and ProductInfo.cs) to ship a new one.
 
 on:
   push:
@@ -49,7 +49,8 @@ jobs:
   release:
     name: Publish v${{ needs.version.outputs.version }}
     needs: [ci, version]
-    if: needs.version.outputs.exists == 'false'
+    # A manual run may start from any branch; only main is ever published.
+    if: github.ref == 'refs/heads/main' && needs.version.outputs.exists == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: write
