@@ -409,6 +409,11 @@ namespace SqlLense.Sql
                 return new RowSource(alias, baseName, null, null);
             }
 
+            if (baseName == "nodes" && name.SchemaIdentifier is { } xmlColumn && !_schema.HasSchema(xmlColumn.Value))
+            {
+                return new RowSource(alias, baseName, null, node.Columns.Count > 0 ? ToSet(node.Columns.Select(c => c.Value)) : null);
+            }
+
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
             if (obj == null || obj.Kind is not (SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym))
             {
