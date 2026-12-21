@@ -848,12 +848,13 @@ namespace SqlLense.Sql
 
             private static int? AliasAt(List<TSqlParserToken> t, int index)
             {
-                if (index < t.Count && t[index].TokenType == TSqlTokenType.As)
+                var afterAs = index < t.Count && t[index].TokenType == TSqlTokenType.As;
+                if (afterAs)
                 {
                     index++;
                 }
 
-                return IsName(t, index) && !SqlClassifier.IsSoftKeyword(t[index].Text) &&
+                return IsName(t, index) && (afterAs || !SqlClassifier.IsSoftKeyword(t[index].Text)) &&
                     !(index + 1 < t.Count && t[index + 1].TokenType is TSqlTokenType.Dot or TSqlTokenType.LeftParenthesis)
                     ? index
                     : null;
