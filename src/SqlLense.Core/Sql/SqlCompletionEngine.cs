@@ -109,13 +109,18 @@ namespace SqlLense.Sql
                 replaceEnd++;
             }
 
+            if (wordStart < replaceEnd && sql[wordStart] == '[' && replaceEnd < sql.Length && sql[replaceEnd] == ']')
+            {
+                replaceEnd++;
+            }
+
             var references = CollectReferences(tokens, schema);
             var items = new List<SqlCompletionItem>();
-            var qualifier = ReadQualifier(sql, wordStart);
+            var qualifier = ReadQualifier(sql, wordStart, out var qualifierStart);
 
             if (qualifier != null)
             {
-                AddQualifiedItems(items, qualifier, references, schema, PreviousKeyword(tokens, qualifierStart: wordStart - qualifier.Length - 1));
+                AddQualifiedItems(items, qualifier, references, schema, PreviousKeyword(tokens, qualifierStart));
             }
             else
             {
@@ -317,15 +322,16 @@ namespace SqlLense.Sql
         private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '#' || c == '@' || c == '$' || c == '[';
 
         /// <summary>Reads the identifier before a '.' that immediately precedes <paramref name="wordStart"/>.</summary>
-        private static string? ReadQualifier(string sql, int wordStart)
+        private static string? ReadQualifier(string sql, int wordStart, out int start)
         {
+            start = wordStart;
             if (wordStart == 0 || sql[wordStart - 1] != '.')
             {
                 return null;
             }
 
             var end = wordStart - 1;
-            var start = end;
+            start = end;
             if (start > 0 && sql[start - 1] == ']')
             {
                 var open = sql.LastIndexOf('[', start - 1);
@@ -334,7 +340,8 @@ namespace SqlLense.Sql
                     return null;
                 }
 
-                return sql.Substring(open + 1, start - 2 - open);
+                start = open;
+                return sql.Substring(open + 1, end - 2 - open);
             }
 
             while (start > 0 && (char.IsLetterOrDigit(sql[start - 1]) || sql[start - 1] == '_' || sql[start - 1] == '#'))

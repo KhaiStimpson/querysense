@@ -59,6 +59,22 @@ public class CompletionAndClassificationTests
     public void AfterExec_OffersProcedures() =>
         Assert.Contains("GetCustomer", Labels(Complete("EXEC |")));
 
+    [Theory]
+    [InlineData("EXEC dbo.|")]
+    [InlineData("EXEC [dbo].|")]
+    public void AfterExecSchemaDot_OffersOnlyProcedures(string markup) =>
+        Assert.Equal(new[] { "GetCustomer" }, Labels(Complete(markup)));
+
+    [Theory]
+    [InlineData("SELECT * FROM [Cu|]", "[Cu]")]
+    [InlineData("SELECT * FROM [Cu|", "[Cu")]
+    [InlineData("SELECT * FROM Cu|]", "Cu")]
+    public void BracketedName_IsReplacedWhole(string markup, string replaced)
+    {
+        var result = Complete(markup);
+        Assert.Equal(replaced, markup.Replace("|", "").Substring(result.ReplaceStart, result.ReplaceLength));
+    }
+
     [Fact]
     public void InsideSqlStringLiteral_OffersNothing() =>
         Assert.Null(SqlCompletionEngine.GetCompletions("SELECT * FROM Customers WHERE Name = 'ab'", 40, TestSchema.Shop));
