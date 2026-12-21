@@ -30,6 +30,7 @@ namespace SqlLense.Sql
         private readonly DeclarationCollector _declarations;
         private readonly Dictionary<string, CommonTableExpression> _ctes;
         private Scope? _scope;
+        private TriggerStatementBody? _trigger;
         private int _suppressColumns;
 
         private SqlSemanticValidator(DatabaseSchema schema, DeclarationCollector declarations)
@@ -217,6 +218,19 @@ namespace SqlLense.Sql
             base.ExplicitVisit(node);
         }
 
+        public override void ExplicitVisit(CreateTriggerStatement node) => WithTrigger(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(AlterTriggerStatement node) => WithTrigger(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(CreateOrAlterTriggerStatement node) => WithTrigger(node, () => base.ExplicitVisit(node));
+
+        private void WithTrigger(TriggerStatementBody node, Action visit)
+        {
+            _trigger = node;
+            visit();
+            _trigger = null;
+        }
+
         private void WithScope(Scope scope, Action visit)
         {
             var saved = _scope;
@@ -346,6 +360,13 @@ namespace SqlLense.Sql
             {
                 var columns = cte.Columns.Count > 0 ? ToSet(cte.Columns.Select(c => c.Value)) : OutputColumns(cte.QueryExpression);
                 return new RowSource(alias, baseName, null, columns);
+            }
+
+            if (_trigger != null && name.SchemaIdentifier == null &&
+                (baseName.Equals("inserted", StringComparison.OrdinalIgnoreCase) || baseName.Equals("deleted", StringComparison.OrdinalIgnoreCase)))
+            {
+                var table = _trigger.TriggerObject?.Name;
+                return new RowSource(alias, baseName, table == null || IsExternal(table) ? null : _schema.Find(table.SchemaIdentifier?.Value, table.BaseIdentifier.Value), null);
             }
 
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
