@@ -28,6 +28,7 @@ namespace SqlLense.Sql
         private readonly HashSet<TSqlFragment> _handled = new HashSet<TSqlFragment>(ReferenceComparer.Instance);
         private readonly Dictionary<TableReference, RowSource> _sources = new Dictionary<TableReference, RowSource>(ReferenceComparer.Instance);
         private readonly DeclarationCollector _declarations;
+        private readonly Dictionary<string, CommonTableExpression> _ctes;
         private Scope? _scope;
         private int _suppressColumns;
 
@@ -36,6 +37,7 @@ namespace SqlLense.Sql
             _schema = schema;
             _cmp = schema.Comparer;
             _declarations = declarations;
+            _ctes = new Dictionary<string, CommonTableExpression>(_cmp);
         }
 
         public static void Validate(TSqlFragment fragment, DatabaseSchema schema, List<SqlDiagnostic> diagnostics, List<SqlSymbol> symbols)
@@ -51,6 +53,28 @@ namespace SqlLense.Sql
         }
 
         // ---------------------------------------------------------------- scopes
+
+        public override void ExplicitVisit(SelectStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(InsertStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(UpdateStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(DeleteStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(MergeStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        private void WithCtes(StatementWithCtesAndXmlNamespaces statement, Action visit)
+        {
+            _ctes.Clear();
+            foreach (var cte in statement.WithCtesAndXmlNamespaces?.CommonTableExpressions ?? Enumerable.Empty<CommonTableExpression>())
+            {
+                _ctes[cte.ExpressionName.Value] = cte;
+            }
+
+            visit();
+            _ctes.Clear();
+        }
 
         public override void ExplicitVisit(QuerySpecification node)
         {
@@ -318,7 +342,7 @@ namespace SqlLense.Sql
                     _declarations.TempTables.TryGetValue(baseName, out var tempColumns) ? tempColumns : null);
             }
 
-            if (name.SchemaIdentifier == null && _declarations.Ctes.TryGetValue(baseName, out var cte))
+            if (name.SchemaIdentifier == null && _ctes.TryGetValue(baseName, out var cte))
             {
                 var columns = cte.Columns.Count > 0 ? ToSet(cte.Columns.Select(c => c.Value)) : OutputColumns(cte.QueryExpression);
                 return new RowSource(alias, baseName, null, columns);
@@ -862,7 +886,7 @@ namespace SqlLense.Sql
             }
         }
 
-        /// <summary>Pre-pass collecting names declared anywhere in the script (CTEs, temp tables, table variables).</summary>
+        /// <summary>Pre-pass collecting names declared anywhere in the script (created tables and table variables).</summary>
         private sealed class DeclarationCollector : TSqlFragmentVisitor
         {
             private readonly StringComparer _cmp;
@@ -870,18 +894,13 @@ namespace SqlLense.Sql
             public DeclarationCollector(StringComparer comparer)
             {
                 _cmp = comparer;
-                Ctes = new Dictionary<string, CommonTableExpression>(comparer);
                 TempTables = new Dictionary<string, HashSet<string>?>(comparer);
                 TableVariables = new Dictionary<string, HashSet<string>?>(comparer);
             }
 
-            public Dictionary<string, CommonTableExpression> Ctes { get; }
-
             public Dictionary<string, HashSet<string>?> TempTables { get; }
 
             public Dictionary<string, HashSet<string>?> TableVariables { get; }
-
-            public override void Visit(CommonTableExpression node) => Ctes[node.ExpressionName.Value] = node;
 
             public override void Visit(CreateTableStatement node)
             {
