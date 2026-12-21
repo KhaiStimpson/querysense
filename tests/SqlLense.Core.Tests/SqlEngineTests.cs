@@ -77,6 +77,9 @@ public class SqlEngineTests
     [InlineData("INSERT INTO OrderLines (OrderId) SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY Id")]
     [InlineData("INSERT INTO Orders (Total) SELECT Id AS N FROM Customers UNION SELECT Id FROM Orders ORDER BY N")]
     [InlineData("SELECT n.x.value('.', 'int') FROM Customers CROSS APPLY Data.nodes('/a') n(x)")]
+    [InlineData("INSERT INTO Customers (Name) OUTPUT inserted.* VALUES (@n)")]
+    [InlineData("SELECT dbo.Customers.* FROM dbo.Customers")]
+    [InlineData("SELECT __querysense_p0.* FROM Customers c")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
@@ -194,6 +197,13 @@ public class SqlEngineTests
     {
         var schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
         Assert.Empty(SqlEngine.Analyze(sql, schema).Diagnostics);
+    }
+
+    [Fact]
+    public void UnknownAlias_WithStar()
+    {
+        var d = AssertSingle("SELECT x.* FROM Customers c", SqlDiagnosticKind.UnboundIdentifier, "x");
+        Assert.Equal("The multi-part identifier 'x.*' could not be bound.", d.Message);
     }
 
     [Fact]

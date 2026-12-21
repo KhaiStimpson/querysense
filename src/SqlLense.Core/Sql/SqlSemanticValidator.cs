@@ -523,6 +523,17 @@ namespace SqlLense.Sql
             base.ExplicitVisit(node);
         }
 
+        public override void ExplicitVisit(SelectStarExpression node)
+        {
+            if (_scope != null && _suppressColumns == 0 && node.Qualifier?.Identifiers is { Count: > 0 } qualifier &&
+                !qualifier.Any(i => SqlEngine.IsPlaceholder(i.Value)))
+            {
+                FindSource(qualifier, "*");
+            }
+
+            base.ExplicitVisit(node);
+        }
+
         private void ValidateTargetColumn(ColumnReferenceExpression column, RowSource target)
         {
             var identifiers = column.MultiPartIdentifier?.Identifiers;
@@ -557,7 +568,7 @@ namespace SqlLense.Sql
                 return;
             }
 
-            if (node.ColumnType != ColumnType.Regular && node.ColumnType != ColumnType.Wildcard)
+            if (node.ColumnType != ColumnType.Regular)
             {
                 return;
             }
@@ -568,51 +579,15 @@ namespace SqlLense.Sql
                 return;
             }
 
-            var isWildcard = node.ColumnType == ColumnType.Wildcard;
-            var qualifierCount = isWildcard ? identifiers.Count : identifiers.Count - 1;
-            var column = isWildcard ? null : identifiers[identifiers.Count - 1];
-
-            if (qualifierCount == 0)
+            var column = identifiers[identifiers.Count - 1];
+            if (identifiers.Count == 1)
             {
-                ResolveUnqualified(node, column!);
+                ResolveUnqualified(node, column);
                 return;
             }
 
-            var qualifier = new List<string>(qualifierCount);
-            for (var i = 0; i < qualifierCount; i++)
-            {
-                qualifier.Add(identifiers[i].Value);
-            }
-
-            RowSource? source = null;
-            for (var scope = _scope; scope != null && source == null; scope = scope.Parent)
-            {
-                source = scope.Sources.FirstOrDefault(s => s.MatchesQualifier(qualifier, _cmp));
-            }
-
+            var source = FindSource(identifiers.Take(identifiers.Count - 1).ToList(), column.Value);
             if (source == null)
-            {
-                if (qualifier.Count == 1 &&
-                    (_cmp.Equals(qualifier[0], "inserted") || _cmp.Equals(qualifier[0], "deleted")))
-                {
-                    return; // trigger bodies and OUTPUT clauses outside a DML scope
-                }
-
-                var text = string.Join(".", identifiers.Take(qualifierCount).Select(i => i.Value)) + (column == null ? string.Empty : "." + column.Value);
-                var first = identifiers[0];
-                var last = identifiers[qualifierCount - 1];
-                var suggestions = NameSuggester.Suggest(qualifier[qualifier.Count - 1], AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).Select(s => s.ExposedName).Where(n => n != null)!);
-                _diagnostics.Add(new SqlDiagnostic(
-                    SqlDiagnosticKind.UnboundIdentifier,
-                    first.StartOffset,
-                    last.StartOffset + last.FragmentLength - first.StartOffset,
-                    $"The multi-part identifier '{text}' could not be bound.",
-                    qualifier[qualifier.Count - 1],
-                    suggestions));
-                return;
-            }
-
-            if (column == null)
             {
                 return;
             }
@@ -626,6 +601,40 @@ namespace SqlLense.Sql
             {
                 AddSymbol(SqlSymbolKind.Column, column, source.Object, source.Object.FindColumn(column.Value, _cmp));
             }
+        }
+
+        /// <summary>The row source a qualifier names, or null after reporting that there is none.</summary>
+        private RowSource? FindSource(IList<Identifier> identifiers, string columnText)
+        {
+            var qualifier = identifiers.Select(i => i.Value).ToList();
+            RowSource? source = null;
+            for (var scope = _scope; scope != null && source == null; scope = scope.Parent)
+            {
+                source = scope.Sources.FirstOrDefault(s => s.MatchesQualifier(qualifier, _cmp));
+            }
+
+            if (source == null)
+            {
+                if (qualifier.Count == 1 &&
+                    (_cmp.Equals(qualifier[0], "inserted") || _cmp.Equals(qualifier[0], "deleted")))
+                {
+                    return null; // trigger bodies and OUTPUT clauses outside a DML scope
+                }
+
+                var text = string.Join(".", qualifier) + "." + columnText;
+                var first = identifiers[0];
+                var last = identifiers[identifiers.Count - 1];
+                var suggestions = NameSuggester.Suggest(qualifier[qualifier.Count - 1], AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).Select(s => s.ExposedName).Where(n => n != null)!);
+                _diagnostics.Add(new SqlDiagnostic(
+                    SqlDiagnosticKind.UnboundIdentifier,
+                    first.StartOffset,
+                    last.StartOffset + last.FragmentLength - first.StartOffset,
+                    $"The multi-part identifier '{text}' could not be bound.",
+                    qualifier[qualifier.Count - 1],
+                    suggestions));
+            }
+
+            return source;
         }
 
         private void ResolveUnqualified(ColumnReferenceExpression node, Identifier column)
