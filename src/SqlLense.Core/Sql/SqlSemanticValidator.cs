@@ -368,6 +368,8 @@ namespace SqlLense.Sql
                         {
                             case SelectStarExpression:
                                 return null;
+                            case SelectScalarExpression { ColumnName: null } hole when IsPlaceholder(hole.Expression):
+                                return null; // the C# value can add any number of columns
                             case SelectScalarExpression scalar:
                                 if (OutputName(scalar) is { } name)
                                 {
@@ -387,6 +389,13 @@ namespace SqlLense.Sql
                     return null;
             }
         }
+
+        private static bool IsPlaceholder(ScalarExpression expression) => expression switch
+        {
+            VariableReference variable => SqlEngine.IsPlaceholder(variable.Name),
+            ColumnReferenceExpression column => SqlEngine.IsPlaceholder(column.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value),
+            _ => false,
+        };
 
         private HashSet<string> ToSet(IEnumerable<string> names) => new HashSet<string>(names, _cmp);
 

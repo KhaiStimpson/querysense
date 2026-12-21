@@ -60,6 +60,9 @@ public class SqlEngineTests
     [InlineData("SELECT c.Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
     [InlineData("SELECT c.Id AS Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id DESC")]
     [InlineData("SELECT c.* FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    [InlineData("SELECT x.Name FROM (SELECT @__querysense_p0 FROM Customers) x")]
+    [InlineData("SELECT x.Name FROM (SELECT Id, __querysense_p0 FROM Customers) x")]
+    [InlineData("WITH t AS (SELECT __querysense_p0 FROM Customers) SELECT Name FROM t")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
