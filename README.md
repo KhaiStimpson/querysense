@@ -50,6 +50,11 @@ var n = conn.ExecuteScalar<int>($"SELECT COUNT(*) FROM Custmers WHERE Region = {
   parameters, checked against a cached snapshot of your database.
 - **Quick fixes** offer *Change to 'Customers'* (keeping `[bracket]` quoting and schema-qualifying
   names when needed) and *Ignore SQL in this string*. The error itself ends with *Did you mean 'Customers'?*
+- **Format SQL, convert and copy** are in the light bulb on any SQL string. *Format SQL* lays out the
+  query and keeps interpolation holes and comments. *Convert SQL to raw string literal* (C# 11) and *to
+  verbatim string literal* join a concatenation or `string.Format` into one literal. *Copy SQL with
+  parameters*, also on the right-click menu, copies the query with a typed `DECLARE` for each parameter.
+  Set the layout under **Tools > Options > QuerySense > General**, *SQL formatting*.
 - **Completion** suggests tables after `FROM`/`JOIN`, alias-aware columns after `c.`, schema members,
   and procedures after `EXEC`.
 - **Syntax highlighting** colors SQL keywords, identifiers, functions, variables, numbers and comments
@@ -82,9 +87,10 @@ Comments control detection explicitly:
 
 ```csharp
 var q = /*lang=sql*/ "Select * From Users";   // force: analyze this string as SQL
-// querysense:ignore
-var s = "SELECT whatever, this is intentionally not valid";   // opt out (a quick fix inserts this)
+var s = /* querysense:ignore */ "SELECT whatever, not valid on purpose";   // opt out (a quick fix inserts this)
 ```
+
+`// querysense:ignore` on the line above works too.
 
 **Interpolation holes and non-constant concatenation operands** become placeholders. A hole in a value
 position becomes a parameter, and one in a name position (`FROM {table}`) is never validated. Syntax
@@ -167,8 +173,10 @@ Nothing is written to your repository.
 | Snapshot root override | environment variable `QUERYSENSE_SCHEMA_DIR` |
 
 The analyzer finds the snapshot from the solution folder, the nearest folder above the source files
-that contains a `.sln`/`.slnx`. Every host therefore resolves the same file: the IDE, the out-of-process
-analyzer host and `dotnet build`.
+that contains a `.sln`/`.slnx`. Visual Studio's refresh and completion use the folder of the solution you
+opened. These are the same folder unless your sources sit outside the solution's folder, or a nested folder
+has its own solution file. In that case names are completed but not checked: install the NuGet package
+instead of the VSIX and set `QuerySenseSchemaPath` to the snapshot.
 
 ## Command line (`querysense` tool)
 
@@ -181,7 +189,7 @@ With the .NET 8 SDK and the CLI package in a local folder named `packages`, inst
 ```sh
 dotnet tool install --global Sagaro.QuerySense.Cli --add-source ./packages
 querysense refresh --connection "Server=...;Database=Shop;Authentication=Active Directory Default"
-querysense where                     # prints the snapshot path for the current solution
+querysense where                     # or: --solution <folder or .sln>; prints the snapshot path for the current solution
 ```
 
 To build the CLI package yourself, run `dotnet pack src/SqlLense.Cli -o packages` from this repository.
@@ -205,9 +213,10 @@ changed with the rename; see [Renamed](#renamed).)
 
 Validation is conservative. It stays silent when columns cannot be known, for example with temp tables
 created elsewhere, table-valued functions without metadata, `OPENJSON`, `PIVOT`, cross-database or linked
-server names, `sys.*` and `INFORMATION_SCHEMA.*`. CTEs, derived tables, table variables, `#temp` tables
-created in the same string, `inserted`/`deleted`, `UPDATE alias … FROM`, `MERGE` and `ORDER BY` select
-aliases are all understood.
+server names, `sys.*` and `INFORMATION_SCHEMA.*`. CTEs, derived tables, table variables, tables created in
+the same string, `inserted`/`deleted`, `UPDATE alias … FROM`, `MERGE` and `ORDER BY` select aliases are all
+understood. Dapper's `WHERE Id IN @ids` is accepted everywhere, so it is not flagged in plain ADO.NET code,
+where SQL Server rejects it.
 
 ## Command-line builds and CI
 
@@ -267,7 +276,7 @@ In the IDE, analyzers run per changed document, so ordinary files cost a small f
 |---|---|---|
 | `src/SqlLense.Core` | netstandard2.0 | T-SQL parsing (Microsoft ScriptDom), schema model and snapshot format, validation, detection heuristics, classification, completion engine |
 | `src/SqlLense.Analyzers` | netstandard2.0 | Roslyn analyzer: SQL extraction from C# expressions, source mapping, diagnostics |
-| `src/SqlLense.CodeFixes` | netstandard2.0 | Code fixes, completion provider, editor services (highlighting and Quick Info logic) |
+| `src/SqlLense.CodeFixes` | netstandard2.0 | Code fixes, format/convert/copy actions, completion provider, editor services (highlighting and Quick Info logic) |
 | `src/SqlLense.SchemaReader` | netstandard2.0 | Reads a SQL Server catalog over any `DbConnection` |
 | `src/SqlLense.Vsix` | net472 | Visual Studio package: options, commands, classifier, Quick Info |
 | `src/SqlLense.Cli` | net8.0 | `querysense` dotnet tool (package `Sagaro.QuerySense.Cli`) |
@@ -280,8 +289,7 @@ Project, assembly and namespace names keep the original code name; only what use
 ```sh
 git clone https://github.com/KhaiStimpson/querysense
 cd querysense
-dotnet test tests/SqlLense.Core.Tests
-dotnet test tests/SqlLense.Analyzers.Tests
+dotnet test build/Tests.slnf
 ```
 
 The VSIX C# compiles on any OS (`dotnet build src/SqlLense.Vsix`). Producing the `.vsix` and debugging
@@ -301,7 +309,7 @@ pwsh ./tools/gauge-check.ps1
 | Check | Fails when |
 |---|---|
 | Drift | `tools/gauge/tokens.json` or `check-contrast.py` differ from `tools/gauge/SHA256SUMS`. With `GAUGE_KIT` set to a `gauge-design-kit` checkout, also when they differ from the kit commit in `tools/gauge/GAUGE_COMMIT` |
-| Contrast | The kit's `check-contrast.py` fails on the vendored tokens, or `PresetContrastTests` fails: any preset color under 4.5:1 on `#FFFFFF` (light) or `#1E1E1E` (dark), or the *Sagaro (Gauge)* preset no longer equal to the `syn-*` tokens, or `GaugeMotion` (the status-bar loading delay and minimum) no longer equal to `motion.loading-delay` and `motion.loading-min` |
+| Contrast | The kit's `check-contrast.py` fails on the vendored tokens, or `PresetContrastTests` fails: any preset color under 4.5:1 on `#FFFFFF` (light) or `#1E1E1E` (dark), or the *Sagaro (Gauge)* preset no longer equal to the `syn-*` tokens; or `GaugeMotionParityTests` fails: `GaugeMotion` (the status-bar loading delay and minimum) no longer equal to `motion.loading-delay` and `motion.loading-min` |
 | Old names | The old product name appears where users see it: menu text, the manifest, C# string literals in `src`, the CLI usage text, package metadata or this README (outside the *Renamed* section). Internal ids and deprecated aliases are listed, with reasons, in `tools/gauge/old-names-allow.txt`. The old repository name fails anywhere in `src` or this README |
 | Version | `Directory.Build.props` `<Version>`, the manifest's `Identity/@Version` and `ProductInfo.Version` (Help > About) differ |
 

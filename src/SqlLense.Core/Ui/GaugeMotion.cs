@@ -2,7 +2,7 @@ namespace SqlLense.Ui
 {
     /// <summary>
     /// Gauge motion tokens QuerySense uses. The kit has no C# output, so the values are copied here;
-    /// PresetContrastTests checks they equal motion.* in tools/gauge/tokens.json.
+    /// GaugeMotionParityTests checks they equal motion.* in tools/gauge/tokens.json.
     /// </summary>
     public static class GaugeMotion
     {
