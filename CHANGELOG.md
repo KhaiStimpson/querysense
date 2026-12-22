@@ -9,7 +9,7 @@
   CTE name in two statements; `inserted` and `deleted` in triggers; synonyms for procedures and table
   functions; `UPDATE T ... FROM T alias`; `ORDER BY` after `UNION` in an `INSERT`; XML `nodes()` calls; and
   subqueries whose select list has an interpolation hole.
-- `x.*` reports an unknown alias `x`.
+- `x.*` reports an unknown alias `x`, and `ORDER BY` after `UNION` reports a column no `SELECT` has.
 - Dapper's `WHERE Id IN @ids` is no longer a syntax error, and the rest of such a query is checked.
 - A snapshot that is locked on the first read is read again, not ignored until it changes.
 - Completion after `EXEC [dbo].` offers procedures, and completing inside `[brackets]` replaces the `]`.
