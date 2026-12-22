@@ -21,7 +21,7 @@ internal static class Program
         Options:
           --connection  SQL Server connection string (any Microsoft.Data.SqlClient auth mode, incl. Entra ID).
                         Defaults to the QUERYSENSE_CONNECTION environment variable.
-          --solution    Solution folder. Defaults to the nearest folder above the current one with a .sln/.slnx.
+          --solution    Solution folder or file. Defaults to the nearest folder above the current one with a .sln/.slnx.
           --database    Snapshot name for multi-database solutions (MSBuild: QuerySenseDatabase). Default: "default".
           --out         Write the snapshot to this file instead of the per-user location.
         """;
@@ -47,7 +47,8 @@ internal static class Program
             return 1;
         }
 
-        var solutionDir = options.GetValueOrDefault("solution") ?? SchemaLocator.FindSolutionDirectory(Environment.CurrentDirectory);
+        var solution = options.GetValueOrDefault("solution");
+        var solutionDir = (File.Exists(solution) ? Path.GetDirectoryName(Path.GetFullPath(solution)) : solution) ?? SchemaLocator.FindSolutionDirectory(Environment.CurrentDirectory);
         var database = options.GetValueOrDefault("database");
         var path = SchemaLocator.GetSnapshotPath(options.GetValueOrDefault("out"), solutionDir, database);
 

@@ -42,6 +42,14 @@ public sealed class CliTests : IDisposable
         Assert.Equal(Run("where", "--solution", _temp), Run("where"));
     }
 
+    [Fact]
+    public void Solution_may_be_the_solution_file()
+    {
+        var file = Path.Combine(_temp, "App.sln");
+        File.WriteAllText(file, "");
+        Assert.Equal(Run("where", "--solution", _temp), Run("where", "--solution", file));
+    }
+
     [Theory]
     [InlineData("No solution found; pass --solution.", "where")]
     [InlineData("Missing --connection (or QUERYSENSE_CONNECTION).", "refresh")]
