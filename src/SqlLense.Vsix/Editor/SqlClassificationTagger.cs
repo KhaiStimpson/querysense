@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.Linq;
+using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Classification;
 using Microsoft.VisualStudio.Text.Editor;
@@ -35,6 +36,11 @@ namespace SqlLense.Vsix.Editor
                 return null;
             }
 
+            if (ThreadHelper.CheckAccess())
+            {
+                SqlLenseSettings.EnsureEditorSettingsLoaded();
+            }
+
             return buffer.Properties.GetOrCreateSingletonProperty(
                 typeof(SqlClassificationTagger),
                 () => new SqlClassificationTagger(buffer, Registry, Aliases)) as ITagger<T>;
@@ -65,6 +71,27 @@ namespace SqlLense.Vsix.Editor
 
             _cache = SqlRegionCache.For(buffer);
             _cache.Changed += (_, e) => TagsChanged?.Invoke(this, e);
+            FollowSettings(buffer, new WeakReference<SqlClassificationTagger>(this));
+        }
+
+        /// <summary>Recolors the buffer when settings change. The static event must not keep closed files alive.</summary>
+        private static void FollowSettings(ITextBuffer buffer, WeakReference<SqlClassificationTagger> weakTagger)
+        {
+            var weakBuffer = new WeakReference<ITextBuffer>(buffer);
+            void OnChanged(object? sender, EventArgs e)
+            {
+                if (weakTagger.TryGetTarget(out var tagger) && weakBuffer.TryGetTarget(out var target))
+                {
+                    var snapshot = target.CurrentSnapshot;
+                    tagger.TagsChanged?.Invoke(tagger, new SnapshotSpanEventArgs(new SnapshotSpan(snapshot, 0, snapshot.Length)));
+                }
+                else
+                {
+                    SqlLenseSettings.EditorSettingsChanged -= OnChanged;
+                }
+            }
+
+            SqlLenseSettings.EditorSettingsChanged += OnChanged;
         }
 
         public event EventHandler<SnapshotSpanEventArgs>? TagsChanged;

@@ -69,6 +69,7 @@ namespace SqlLense.Vsix.Options
         private static readonly byte[] s_entropy = Encoding.UTF8.GetBytes("SqlLense.ConnectionSettings.v1");
 
         private static volatile EditorSettings s_editor = new EditorSettings();
+        private static bool s_editorLoaded;
 
         /// <summary>Read by editor components on any thread; refreshed when the options page is saved.</summary>
         public static bool HighlightingEnabled => s_editor.Highlighting;
@@ -78,6 +79,19 @@ namespace SqlLense.Vsix.Options
         public static SqlAliasParts AliasParts => s_editor.AliasParts;
 
         public static SqlColorPreset LastAppliedPreset => s_editor.LastAppliedPreset;
+
+        /// <summary>Raised on the UI thread when the editor settings were loaded or saved.</summary>
+        public static event EventHandler? EditorSettingsChanged;
+
+        /// <summary>Loads the settings if nothing has yet: the package only loads once a solution is open.</summary>
+        public static void EnsureEditorSettingsLoaded()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!s_editorLoaded)
+            {
+                LoadEditorSettings();
+            }
+        }
 
         public static EditorSettings LoadEditorSettings()
         {
@@ -97,9 +111,16 @@ namespace SqlLense.Vsix.Options
                     : SqlColorPreset.Custom,
                 Format = LoadFormatOptions(store),
             };
-            s_editor = settings;
-            SqlFormatOptions.Current = settings.Format;
+            SetCurrent(settings);
             return settings;
+        }
+
+        private static void SetCurrent(EditorSettings settings)
+        {
+            s_editor = settings;
+            s_editorLoaded = true;
+            SqlFormatOptions.Current = settings.Format;
+            EditorSettingsChanged?.Invoke(null, EventArgs.Empty);
         }
 
         public static void SaveEditorSettings(EditorSettings settings)
@@ -116,8 +137,7 @@ namespace SqlLense.Vsix.Options
             store.SetBoolean(EditorCollection, "ColumnAndCteAliases", settings.ColumnAndCteAliases);
             store.SetString(EditorCollection, "LastAppliedPreset", settings.LastAppliedPreset.ToString());
             SaveFormatOptions(store, settings.Format);
-            s_editor = settings;
-            SqlFormatOptions.Current = settings.Format;
+            SetCurrent(settings);
         }
 
         private static SqlFormatOptions LoadFormatOptions(WritableSettingsStore store)
