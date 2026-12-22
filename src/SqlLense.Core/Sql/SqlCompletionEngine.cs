@@ -127,12 +127,12 @@ namespace SqlLense.Sql
                 var previous = PreviousKeyword(tokens, wordStart);
                 if (previous == "EXEC" || previous == "EXECUTE")
                 {
-                    AddObjects(items, schema, o => o.Kind == SchemaObjectKind.Procedure, qualify: false);
+                    AddObjects(items, schema, o => o.Kind == SchemaObjectKind.Procedure);
                     AddSchemas(items, schema);
                 }
                 else if (previous != null && s_tableContextKeywords.Contains(previous))
                 {
-                    AddObjects(items, schema, o => o.IsRowSource, qualify: false);
+                    AddObjects(items, schema, o => o.IsRowSource);
                     AddSchemas(items, schema);
                 }
                 else
@@ -270,14 +270,14 @@ namespace SqlLense.Sql
             }
         }
 
-        private static void AddObjects(List<SqlCompletionItem> items, DatabaseSchema schema, Func<SchemaObject, bool> filter, bool qualify)
+        private static void AddObjects(List<SqlCompletionItem> items, DatabaseSchema schema, Func<SchemaObject, bool> filter)
         {
             foreach (var obj in schema.Objects)
             {
                 if (filter(obj))
                 {
                     var inDefault = schema.Comparer.Equals(obj.Schema, schema.DefaultSchema) || schema.Comparer.Equals(obj.Schema, "dbo");
-                    items.Add(ObjectItem(obj, qualify || !inDefault));
+                    items.Add(ObjectItem(obj, qualify: !inDefault));
                 }
             }
         }

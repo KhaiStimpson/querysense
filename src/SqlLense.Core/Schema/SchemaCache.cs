@@ -17,11 +17,8 @@ namespace SqlLense.Schema
         private static readonly ConcurrentDictionary<string, Entry> s_entries =
             new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
 
-        public static DatabaseSchema? TryGet(string? path) => TryGet(path, out _);
-
-        public static DatabaseSchema? TryGet(string? path, out string? error)
+        public static DatabaseSchema? TryGet(string? path)
         {
-            error = null;
             if (string.IsNullOrEmpty(path))
             {
                 return null;
@@ -31,7 +28,6 @@ namespace SqlLense.Schema
             if (s_entries.TryGetValue(path!, out var entry) &&
                 now - entry.CheckedAt < RecheckInterval.TotalSeconds * Stopwatch.Frequency)
             {
-                error = entry.Error;
                 return entry.Schema;
             }
 
@@ -42,7 +38,7 @@ namespace SqlLense.Schema
                 var info = new FileInfo(path);
                 if (!info.Exists)
                 {
-                    s_entries[path!] = new Entry(null, default, 0, now, null);
+                    s_entries[path!] = new Entry(null, default, 0, now);
                     return null;
                 }
 
@@ -51,15 +47,13 @@ namespace SqlLense.Schema
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
             {
-                error = ex.Message;
-                s_entries[path!] = new Entry(null, default, 0, now, error);
+                s_entries[path!] = new Entry(null, default, 0, now);
                 return null;
             }
 
             if (entry != null && entry.LastWrite == lastWrite && entry.Length == length)
             {
                 s_entries[path!] = entry.WithCheckedAt(now);
-                error = entry.Error;
                 return entry.Schema;
             }
 
@@ -68,34 +62,31 @@ namespace SqlLense.Schema
             {
                 schema = SchemaSnapshotSerializer.Load(path!);
             }
-            catch (FormatException ex)
+            catch (FormatException)
             {
                 // Reading the same file again gives the same answer, so wait until it changes.
-                error = ex.Message;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Most likely locked by another process. No timestamp, so the next check retries.
-                error = ex.Message;
                 lastWrite = default;
             }
 
-            s_entries[path!] = new Entry(schema, lastWrite, length, now, error);
+            s_entries[path!] = new Entry(schema, lastWrite, length, now);
             return schema;
         }
 
-        /// <summary>Forces the next <see cref="TryGet(string?)"/> to hit the file system.</summary>
+        /// <summary>Forces the next <see cref="TryGet"/> to hit the file system.</summary>
         public static void Invalidate(string path) => s_entries.TryRemove(path, out _);
 
         private sealed class Entry
         {
-            public Entry(DatabaseSchema? schema, DateTime lastWrite, long length, long checkedAt, string? error)
+            public Entry(DatabaseSchema? schema, DateTime lastWrite, long length, long checkedAt)
             {
                 Schema = schema;
                 LastWrite = lastWrite;
                 Length = length;
                 CheckedAt = checkedAt;
-                Error = error;
             }
 
             public DatabaseSchema? Schema { get; }
@@ -106,9 +97,7 @@ namespace SqlLense.Schema
 
             public long CheckedAt { get; }
 
-            public string? Error { get; }
-
-            public Entry WithCheckedAt(long checkedAt) => new Entry(Schema, LastWrite, Length, checkedAt, Error);
+            public Entry WithCheckedAt(long checkedAt) => new Entry(Schema, LastWrite, Length, checkedAt);
         }
     }
 }

@@ -48,9 +48,6 @@ namespace SqlLense.Analyzers
         public static readonly ImmutableArray<DiagnosticDescriptor> All = ImmutableArray.Create(
             SyntaxError, InvalidObject, InvalidColumn, UnboundIdentifier, AmbiguousColumn, UnknownProcedure, UnknownParameter);
 
-        public static readonly ImmutableArray<string> SchemaDiagnosticIds = ImmutableArray.Create(
-            InvalidObjectId, InvalidColumnId, UnboundIdentifierId, UnknownProcedureId, UnknownParameterId);
-
         public static DiagnosticDescriptor For(SqlDiagnosticKind kind) => kind switch
         {
             SqlDiagnosticKind.SyntaxError => SyntaxError,

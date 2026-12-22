@@ -13,12 +13,11 @@ namespace SqlLense.Analyzers.CSharp
     /// <summary>A C# string expression recognised as SQL.</summary>
     public sealed class SqlStringCandidate
     {
-        internal SqlStringCandidate(ExpressionSyntax expression, string sql, SqlSourceMap map, bool isKnownSqlContext, TextSpan span)
+        internal SqlStringCandidate(ExpressionSyntax expression, string sql, SqlSourceMap map, TextSpan span)
         {
             Expression = expression;
             Sql = sql;
             Map = map;
-            IsKnownSqlContext = isKnownSqlContext;
             Span = map.Bounds.IsEmpty ? span : TextSpan.FromBounds(Math.Min(span.Start, map.Bounds.Start), Math.Max(span.End, map.Bounds.End));
         }
 
@@ -31,9 +30,6 @@ namespace SqlLense.Analyzers.CSharp
         public string Sql { get; }
 
         public SqlSourceMap Map { get; }
-
-        /// <summary>True when an API, name or comment says this is SQL (vs. the text heuristics alone).</summary>
-        public bool IsKnownSqlContext { get; }
 
         /// <summary>
         /// Source covered by the SQL: <see cref="Expression"/>, every statement of a built-up string, and the
@@ -217,7 +213,7 @@ namespace SqlLense.Analyzers.CSharp
             CancellationToken cancellationToken)
         {
             var outer = Outer(node);
-            if (!IsStringShapedOuter(outer))
+            if (!SqlStringFlow.IsStringShaped(outer))
             {
                 return null;
             }
@@ -294,7 +290,7 @@ namespace SqlLense.Analyzers.CSharp
                 return null;
             }
 
-            return new SqlStringCandidate(outer, sql, map, known && mode != SqlDetectionMode.Lenient, outer.Span);
+            return new SqlStringCandidate(outer, sql, map, outer.Span);
         }
 
         private static SqlStringFlow.Fragment? FindOwner(SqlStringFlow.Chain chain, SemanticModel? semanticModel, int depth, CancellationToken cancellationToken)
@@ -383,7 +379,7 @@ namespace SqlLense.Analyzers.CSharp
                 return null;
             }
 
-            return new SqlStringCandidate(owner.Anchor!, sql, map, known && mode != SqlDetectionMode.Lenient, TextSpan.FromBounds(start, end));
+            return new SqlStringCandidate(owner.Anchor!, sql, map, TextSpan.FromBounds(start, end));
         }
 
         /// <summary>
@@ -451,8 +447,6 @@ namespace SqlLense.Analyzers.CSharp
 
             return outer;
         }
-
-        private static bool IsStringShapedOuter(ExpressionSyntax outer) => SqlStringFlow.IsStringShaped(outer);
 
         internal static void CollectLeaves(ExpressionSyntax node, List<ExpressionSyntax> leaves)
         {

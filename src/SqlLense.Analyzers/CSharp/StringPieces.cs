@@ -51,9 +51,6 @@ namespace SqlLense.Analyzers.CSharp
 
         public int Count => PieceIndexes.Count;
 
-        /// <summary>The piece index of placeholder <paramref name="number"/>.</summary>
-        public int PieceIndexOf(int number) => PieceIndexes[number];
-
         /// <summary>The placeholder number of a variable name such as <c>@__querysense_p0</c>, or -1.</summary>
         public static int ParseNumber(string? name)
         {

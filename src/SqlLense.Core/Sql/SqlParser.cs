@@ -139,7 +139,5 @@ namespace SqlLense.Sql
                 .SelectMany(name => new[] { name, Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", "_") })
                 .Where(word => Tokenize(word) is { Count: > 0 } tokens && tokens[0].Text == word && tokens[0].IsKeyword()),
             StringComparer.OrdinalIgnoreCase));
-
-        internal static void ClearCache() => s_cache.Clear();
     }
 }

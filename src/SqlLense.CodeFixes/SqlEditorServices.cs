@@ -212,13 +212,6 @@ namespace SqlLense.CodeFixes
             return new SqlQuickInfo(candidate.Map.MapSpan(symbol.Start, symbol.Length), symbol);
         }
 
-        public static async Task<SqlQuickInfo?> GetQuickInfoAsync(Document document, int position, CancellationToken cancellationToken)
-        {
-            var schema = WorkspaceSchema.GetSchema(document);
-            var root = schema == null ? null : await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            return root == null ? null : GetQuickInfo(ComputeRegions(root, cancellationToken), position, schema!);
-        }
-
         public static string Describe(SqlSymbol symbol)
         {
             var obj = symbol.Object;

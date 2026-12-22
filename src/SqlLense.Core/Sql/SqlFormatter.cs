@@ -139,9 +139,6 @@ namespace SqlLense.Sql
             return new SqlFormatResult(text, CountComments(text) < CountComments(sql));
         }
 
-        /// <summary>True when the SQL contains <c>--</c> or <c>/* */</c> comments.</summary>
-        public static bool HasComments(string sql) => CountComments(sql) > 0;
-
         private static int CountTokens(string sql, TSqlTokenType type)
         {
             var count = 0;

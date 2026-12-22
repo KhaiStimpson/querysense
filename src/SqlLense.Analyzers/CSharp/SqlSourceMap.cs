@@ -36,10 +36,6 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>The smallest span covering every piece of source the SQL comes from (inlined locals included).</summary>
         public TextSpan Bounds { get; }
 
-        /// <summary>The source span covering all SQL text.</summary>
-        public TextSpan FullSpan =>
-            _segments.Count == 0 ? default : TextSpan.FromBounds(_segments[0].SourceSpan.Start, _segments[_segments.Count - 1].SourceSpan.End);
-
         /// <summary>
         /// Maps a SQL range to a source span. Ranges that cross segments of one expression cover everything
         /// in between; ranges that run into another statement's fragment are clipped to the first one.
@@ -162,20 +158,6 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             return -1;
-        }
-
-        /// <summary>True when the SQL range maps to one literal segment whose source text is identical.</summary>
-        public bool IsVerbatim(int sqlStart, int sqlLength, string sql, SourceText source)
-        {
-            var segment = FindSegment(sqlStart);
-            if (segment == null || !segment.IsLiteral || sqlStart + sqlLength > segment.SqlStart + segment.SqlLength)
-            {
-                return false;
-            }
-
-            var span = MapSpan(sqlStart, sqlLength);
-            return span.Length == sqlLength && span.End <= source.Length &&
-                string.CompareOrdinal(source.ToString(span), sql.Substring(sqlStart, sqlLength)) == 0;
         }
 
         private int MapPosition(int sqlOffset, bool isEnd)

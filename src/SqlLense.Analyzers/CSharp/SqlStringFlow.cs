@@ -987,7 +987,7 @@ namespace SqlLense.Analyzers.CSharp
                     return;
                 }
 
-                foreach (var identifier in References(statement, all: true))
+                foreach (var identifier in FindReferences(statement))
                 {
                     if (!IsRead(identifier))
                     {
@@ -1051,7 +1051,7 @@ namespace SqlLense.Analyzers.CSharp
             /// <summary>Every use of the variable in <paramref name="node"/> appends to it or reads it in a condition.</summary>
             private bool OnlyAppends(SyntaxNode node)
             {
-                foreach (var identifier in References(node, all: true))
+                foreach (var identifier in FindReferences(node))
                 {
                     var parent = SkipParenthesesUp(identifier).Parent;
                     switch (parent)
@@ -1140,7 +1140,7 @@ namespace SqlLense.Analyzers.CSharp
                 !(identifier.Parent is NameColonSyntax) && !(identifier.Parent is MemberBindingExpressionSyntax);
 
             /// <summary>Uses of the variable in <paramref name="node"/>, found through the occurrence index.</summary>
-            private IEnumerable<IdentifierNameSyntax> References(SyntaxNode node, bool all)
+            private IEnumerable<IdentifierNameSyntax> FindReferences(SyntaxNode node)
             {
                 var span = node.Span;
                 for (var i = LowerBound(_occurrences, span.Start); i < _occurrences.Count && _occurrences[i] < span.End; i++)
@@ -1148,10 +1148,6 @@ namespace SqlLense.Analyzers.CSharp
                     if (IsReferenceAt(node, _occurrences[i]))
                     {
                         yield return (IdentifierNameSyntax)node.FindToken(_occurrences[i]).Parent!;
-                        if (!all)
-                        {
-                            yield break;
-                        }
                     }
                 }
             }
