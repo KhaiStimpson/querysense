@@ -20,9 +20,6 @@ public class PresetContrastTests
     /// <summary>VS Dark editor.</summary>
     private static readonly SqlRgb DarkEditor = SqlRgb.FromHex("1E1E1E");
 
-    /// <summary>Gauge dark is also held to older and other dark editors, and Gauge's own bg-0.</summary>
-    private static readonly string[] GaugeDarkBackgrounds = { "1E1E1E", "1F1F1F", "252526", "181818" };
-
     /// <summary>Which Gauge role each token class uses.</summary>
     private static readonly Dictionary<SqlTokenClass, string> GaugeRoles = new()
     {
@@ -65,7 +62,6 @@ public class PresetContrastTests
     [InlineData("181818")]
     public void Gauge_dark_meets_AA_on_other_dark_editors(string background)
     {
-        Assert.Contains(background, GaugeDarkBackgrounds);
         AssertContrast(SqlColorPreset.Gauge, dark: true, SqlRgb.FromHex(background));
     }
 

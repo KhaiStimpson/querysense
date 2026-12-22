@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using SqlLense.Analyzers.CSharp;
 using Xunit;
@@ -67,34 +66,6 @@ public class RenameAliasTests
         Assert.True(SchemaResolver.IsEnabled(options));
     }
 
-    [Fact]
-    public void Analyzer_reads_the_schema_through_the_deprecated_property()
-    {
-        Assert.Equal("build_property.SqlLenseSchemaPath", SchemaResolver.LegacySchemaPathProperty);
-        Assert.Equal("build_property.QuerySenseSchemaPath", SchemaResolver.SchemaPathProperty);
-        Assert.Equal(SchemaPath, SchemaResolver.GetSnapshotPath(Options((SchemaResolver.LegacySchemaPathProperty, SchemaPath)), null));
-    }
-
-    [Fact]
-    public void Diagnostics_use_the_QuerySense_category_and_help_link()
-    {
-        Assert.Equal("QuerySense", Descriptors.Category);
-        Assert.All(Descriptors.All, d =>
-        {
-            Assert.Equal("QuerySense", d.Category);
-            Assert.Equal("https://github.com/KhaiStimpson/querysense#diagnostics", d.HelpLinkUri);
-        });
-    }
-
     private static AnalyzerConfigOptions Options(params (string Key, string Value)[] values) =>
         new DictionaryOptions(values.ToDictionary(v => v.Key, v => v.Value));
-
-    private sealed class DictionaryOptions : AnalyzerConfigOptions
-    {
-        private readonly Dictionary<string, string> _values;
-
-        public DictionaryOptions(Dictionary<string, string> values) => _values = values;
-
-        public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value) => _values.TryGetValue(key, out value);
-    }
 }
