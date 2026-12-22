@@ -20,7 +20,7 @@ public class IdeFeatureTests
             .Add(typeof(SqlCompletionProvider).Assembly)
             .Distinct());
 
-    private static Document CreateDocument(string source)
+    private static Document CreateDocument(string source, string schemaProperty = SchemaResolver.SchemaPathProperty)
     {
         var workspace = new AdhocWorkspace(s_host);
         var project = workspace.AddProject(ProjectInfo.Create(
@@ -30,10 +30,16 @@ public class IdeFeatureTests
                 parseOptions: new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Latest)));
         project = project.AddAnalyzerConfigDocument(
             ".globalconfig",
-            SourceText.From($"is_global = true\n{SchemaResolver.SchemaPathProperty} = {AnalyzerHarness.SchemaPath}\n"),
+            SourceText.From($"is_global = true\n{schemaProperty} = {AnalyzerHarness.SchemaPath}\n"),
             filePath: "/test/.globalconfig").Project;
         return project.AddDocument("Test.cs", SourceText.From(source), filePath: "/test/Test.cs");
     }
+
+    [Theory]
+    [InlineData(SchemaResolver.SchemaPathProperty)]
+    [InlineData(SchemaResolver.LegacySchemaPathProperty)]
+    public void Snapshot_IsFoundThroughThePropertyAndItsAlias(string property) =>
+        Assert.Equal(AnalyzerHarness.SchemaPath, WorkspaceSchema.GetSnapshotPath(CreateDocument("class C { }", property)));
 
     private static async Task<string> ApplyFixAsync(string source, string title)
     {
