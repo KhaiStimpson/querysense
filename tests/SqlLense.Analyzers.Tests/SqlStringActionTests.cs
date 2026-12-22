@@ -157,6 +157,14 @@ public class SqlStringActionTests
     // ------------------------------------------------------------------ format
 
     [Fact]
+    public async Task Conversion_KeepsTheMeaningOfAnEscapedHoleFormat()
+    {
+        const string source = "class C { string M(System.TimeSpan t) => $\"SELECT Id FROM Customers WHERE Name = '{t:hh\\\\:mm}'\"; }";
+        Assert.Contains(@"{t:hh\:mm}", await ApplyAsync(source, "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
+        Assert.Contains(@"{t:hh\:mm}", await ApplyAsync(source, "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle));
+    }
+
+    [Fact]
     public async Task Format_KeepsHolesAndWritesRaw()
     {
         var result = await ApplyAsync(

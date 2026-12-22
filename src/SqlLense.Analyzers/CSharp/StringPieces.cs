@@ -218,7 +218,7 @@ namespace SqlLense.Analyzers.CSharp
                             pieces.Add(StringPiece.Hole(
                                 hole.Expression,
                                 hole.AlignmentClause?.Value.ToString(),
-                                hole.FormatClause?.FormatStringToken.Text));
+                                hole.FormatClause?.FormatStringToken.ValueText));
                         }
                     }
 
