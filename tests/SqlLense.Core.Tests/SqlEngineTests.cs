@@ -80,6 +80,8 @@ public class SqlEngineTests
     [InlineData("INSERT INTO Customers (Name) OUTPUT inserted.* VALUES (@n)")]
     [InlineData("SELECT dbo.Customers.* FROM dbo.Customers")]
     [InlineData("SELECT __querysense_p0.* FROM Customers c")]
+    [InlineData("SELECT Id FROM Customers WHERE Id IN @ids")]
+    [InlineData("SELECT Id FROM Customers WHERE Id NOT IN /* all */ @ids AND Name = 'x'")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
@@ -204,6 +206,24 @@ public class SqlEngineTests
     {
         var d = AssertSingle("SELECT x.* FROM Customers c", SqlDiagnosticKind.UnboundIdentifier, "x");
         Assert.Equal("The multi-part identifier 'x.*' could not be bound.", d.Message);
+    }
+
+    [Theory]
+    [InlineData("SELECT Id FROM Customers WHERE Id IN @ids AND Bogus = 1", SqlDiagnosticKind.InvalidColumn, "Bogus")]
+    [InlineData("SELECT Id FROM Customers WHERE Id IN @ids AND AND 1 = 1", SqlDiagnosticKind.SyntaxError, "AND")]
+    [InlineData("SELECT Id FROM Customers WHERE Id = IN @ids", SqlDiagnosticKind.SyntaxError, "IN")]
+    public void DapperList_DoesNotHideOtherErrors(string sql, SqlDiagnosticKind kind, string marked) => AssertSingle(sql, kind, marked);
+
+    [Fact]
+    public void DapperList_IsTypedButNotFormatted()
+    {
+        const string sql = "SELECT Id FROM Customers WHERE Id IN @ids";
+        var usage = Assert.Single(SqlParameterInference.Infer(sql, TestSchema.Shop));
+        Assert.Equal(("@ids", "int"), (usage.Name, usage.SqlType));
+
+        // The generator would write IN (@ids), which Dapper turns into IN ((@ids1, @ids2)).
+        Assert.Null(SqlFormatter.Format(sql));
+        Assert.Equal(sql, string.Concat(SqlParser.Parse(sql).Tokens.Select(t => t.Text)));
     }
 
     [Fact]
