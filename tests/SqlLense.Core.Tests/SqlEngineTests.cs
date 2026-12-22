@@ -82,7 +82,29 @@ public class SqlEngineTests
     [InlineData("SELECT __querysense_p0.* FROM Customers c")]
     [InlineData("SELECT Id FROM Customers WHERE Id IN @ids")]
     [InlineData("SELECT Id FROM Customers WHERE Id NOT IN /* all */ @ids AND Name = 'x'")]
+    [InlineData("CREATE TABLE sales.Staging (X int); CREATE TABLE dbo.Staging (Y int); SELECT X FROM sales.Staging")]
+    [InlineData("CREATE TABLE sales.Staging (X int); CREATE TABLE dbo.Staging (Y int); SELECT Y FROM Staging")]
+    [InlineData("CREATE TABLE Staging (X int); SELECT X FROM dbo.Staging")]
+    [InlineData("CREATE TABLE dbo.Staging (X int); ALTER TABLE Staging ADD Y int; SELECT Y FROM Staging")]
+    [InlineData("SELECT Id INTO sales.Copy FROM Customers; SELECT Id FROM sales.Copy")]
+    [InlineData("SELECT Id AS K FROM Customers UNION SELECT Id FROM Orders ORDER BY Id")]
+    [InlineData("SELECT Id AS K FROM Customers UNION SELECT Id FROM Orders UNION SELECT OrderId FROM OrderLines ORDER BY K")]
+    [InlineData("SELECT * FROM Customers UNION SELECT * FROM Customers ORDER BY Name")]
+    [InlineData("SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY __querysense_p0")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
+
+    [Fact]
+    public void Table_created_in_another_schema_is_not_found() =>
+        AssertSingle("CREATE TABLE sales.Staging (X int); SELECT X FROM dbo.Staging", SqlDiagnosticKind.InvalidObject, "Staging");
+
+    [Fact]
+    public void Column_of_a_same_named_table_in_another_schema_is_unknown() =>
+        AssertSingle("CREATE TABLE sales.Staging (X int); CREATE TABLE dbo.Staging (Y int); SELECT Y FROM sales.Staging", SqlDiagnosticKind.InvalidColumn, "Y");
+
+    [Theory]
+    [InlineData("SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY Missing")]
+    [InlineData("INSERT INTO Customers (Id) SELECT Id FROM Orders UNION SELECT Id FROM Orders ORDER BY Missing")]
+    public void Order_by_after_union_must_name_a_selected_column(string sql) => AssertSingle(sql, SqlDiagnosticKind.InvalidColumn, "Missing");
 
     [Fact]
     public void UnknownTable_IsReportedOnName_WithSuggestion()

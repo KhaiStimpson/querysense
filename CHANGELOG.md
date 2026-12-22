@@ -9,7 +9,7 @@
   CTE name in two statements; `inserted` and `deleted` in triggers; synonyms for procedures and table
   functions; `UPDATE T ... FROM T alias`; `ORDER BY` after `UNION` in an `INSERT`; XML `nodes()` calls; and
   subqueries whose select list has an interpolation hole.
-- `x.*` reports an unknown alias `x`.
+- `x.*` reports an unknown alias `x`, and `ORDER BY` after `UNION` reports a column no `SELECT` has.
 - Dapper's `WHERE Id IN @ids` is no longer a syntax error, and the rest of such a query is checked.
 - A snapshot that is locked on the first read is read again, not ignored until it changes.
 - Completion after `EXEC [dbo].` offers procedures, and completing inside `[brackets]` replaces the `]`.
@@ -32,6 +32,7 @@
 
 - Colors you change under *Fonts and Colors* are kept when Visual Studio restarts. The Gauge preset is only
   applied again when the theme has switched between light and dark.
+- SQL is colored in files that Visual Studio reopens with a solution, not only after the first edit.
 - Editor settings apply to files that are already open, and to files opened without a solution.
 - Opening another solution during a schema refresh no longer skips the new solution's refresh on open.
 - `querysense` rejects unknown options, so a typo such as `--databse` no longer overwrites the default

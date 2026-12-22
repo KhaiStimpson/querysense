@@ -43,7 +43,7 @@ namespace SqlLense.Sql
 
         public static void Validate(TSqlFragment fragment, DatabaseSchema schema, List<SqlDiagnostic> diagnostics, List<SqlSymbol> symbols)
         {
-            var declarations = new DeclarationCollector(schema.Comparer);
+            var declarations = new DeclarationCollector(schema);
             fragment.Accept(declarations);
 
             var validator = new SqlSemanticValidator(schema, declarations);
@@ -132,12 +132,58 @@ namespace SqlLense.Sql
         public override void ExplicitVisit(BinaryQueryExpression node)
         {
             // ORDER BY after UNION names output columns, which no table in an enclosing scope provides.
-            foreach (var element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
+            if (node.OrderByClause != null)
             {
-                _handled.Add(element.Expression);
+                var selected = new HashSet<string>(_cmp);
+                var allKnown = AddSelectedNames(node, selected);
+                foreach (var element in node.OrderByClause.OrderByElements)
+                {
+                    _handled.Add(element.Expression);
+                    if (allKnown && GetUnqualifiedName(element.Expression) is { } name && !SqlEngine.IsPlaceholder(name) && !selected.Contains(name))
+                    {
+                        ReportInvalidColumn(((ColumnReferenceExpression)element.Expression).MultiPartIdentifier.Identifiers[0], selected);
+                    }
+                }
             }
 
             base.ExplicitVisit(node);
+        }
+
+        /// <summary>
+        /// Adds the aliases and the column names a query selects. SQL Server accepts both: after
+        /// <c>SELECT Id AS K ... UNION ...</c>, <c>ORDER BY Id</c> and <c>ORDER BY K</c> are valid. Returns false when some are not known.
+        /// </summary>
+        private static bool AddSelectedNames(QueryExpression? query, HashSet<string> names)
+        {
+            switch (query)
+            {
+                case QuerySpecification specification:
+                    foreach (var element in specification.SelectElements)
+                    {
+                        if (element is not SelectScalarExpression scalar || IsPlaceholder(scalar.Expression))
+                        {
+                            return false;
+                        }
+
+                        if (scalar.ColumnName?.Value is { } alias)
+                        {
+                            names.Add(alias);
+                        }
+
+                        if ((scalar.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value is { } column)
+                        {
+                            names.Add(column);
+                        }
+                    }
+
+                    return true;
+                case BinaryQueryExpression binary:
+                    return AddSelectedNames(binary.FirstQueryExpression, names) && AddSelectedNames(binary.SecondQueryExpression, names);
+                case QueryParenthesisExpression parenthesis:
+                    return AddSelectedNames(parenthesis.QueryExpression, names);
+                default:
+                    return false;
+            }
         }
 
         public override void ExplicitVisit(UpdateSpecification node)
@@ -368,7 +414,7 @@ namespace SqlLense.Sql
             if (baseName.StartsWith("#", StringComparison.Ordinal))
             {
                 return new RowSource(alias, baseName, null,
-                    _declarations.CreatedTables.TryGetValue(baseName, out var tempColumns) ? tempColumns : null);
+                    _declarations.TryGetCreatedTable(name, out var tempColumns) ? tempColumns : null);
             }
 
             if (name.SchemaIdentifier == null && _ctes.TryGetValue(baseName, out var cte))
@@ -385,7 +431,7 @@ namespace SqlLense.Sql
             }
 
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
-            if (obj == null && _declarations.CreatedTables.TryGetValue(baseName, out var createdColumns))
+            if (obj == null && _declarations.TryGetCreatedTable(name, out var createdColumns))
             {
                 return new RowSource(alias, baseName, null, createdColumns);
             }
@@ -947,25 +993,39 @@ namespace SqlLense.Sql
         private sealed class DeclarationCollector : TSqlFragmentVisitor
         {
             private readonly StringComparer _cmp;
+            private readonly string _defaultSchema;
+            private readonly Dictionary<string, HashSet<string>?> _createdTables;
 
-            public DeclarationCollector(StringComparer comparer)
+            public DeclarationCollector(DatabaseSchema schema)
             {
-                _cmp = comparer;
-                CreatedTables = new Dictionary<string, HashSet<string>?>(comparer);
-                TableVariables = new Dictionary<string, HashSet<string>?>(comparer);
+                _cmp = schema.Comparer;
+                _defaultSchema = schema.DefaultSchema;
+                _createdTables = new Dictionary<string, HashSet<string>?>(_cmp);
+                TableVariables = new Dictionary<string, HashSet<string>?>(_cmp);
             }
 
-            /// <summary>Temp and permanent tables by name without schema; null columns when they are not known.</summary>
-            public Dictionary<string, HashSet<string>?> CreatedTables { get; }
+            /// <summary>Finds a temp or permanent table the script creates; null columns when they are not known.</summary>
+            public bool TryGetCreatedTable(SchemaObjectName name, out HashSet<string>? columns) =>
+                _createdTables.TryGetValue(Key(name), out columns);
+
+            /// <summary>The schema and name. Temp tables ignore the schema, and <c>dbo</c> stands in for the default one, as in <see cref="DatabaseSchema.Find"/>.</summary>
+            private string Key(SchemaObjectName name)
+            {
+                var table = name.BaseIdentifier.Value;
+                var schema = name.SchemaIdentifier?.Value;
+                return table.StartsWith("#", StringComparison.Ordinal) || string.IsNullOrEmpty(schema) || _cmp.Equals(schema, "dbo") || _cmp.Equals(schema, _defaultSchema)
+                    ? table
+                    : schema + "." + table;
+            }
 
             public Dictionary<string, HashSet<string>?> TableVariables { get; }
 
             public override void Visit(CreateTableStatement node) =>
-                CreatedTables[node.SchemaObjectName.BaseIdentifier.Value] = Columns(node.Definition);
+                _createdTables[Key(node.SchemaObjectName)] = Columns(node.Definition);
 
             public override void Visit(AlterTableAddTableElementStatement node)
             {
-                if (CreatedTables.TryGetValue(node.SchemaObjectName.BaseIdentifier.Value, out var columns))
+                if (TryGetCreatedTable(node.SchemaObjectName, out var columns))
                 {
                     columns?.UnionWith(node.Definition.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value));
                 }
@@ -977,10 +1037,9 @@ namespace SqlLense.Sql
             public override void Visit(SelectStatement node)
             {
                 // SELECT ... INTO t: columns depend on the query, treat as unknown.
-                var into = node.Into?.BaseIdentifier.Value;
-                if (into != null && !CreatedTables.ContainsKey(into))
+                if (node.Into != null && !_createdTables.ContainsKey(Key(node.Into)))
                 {
-                    CreatedTables[into] = null;
+                    _createdTables[Key(node.Into)] = null;
                 }
             }
 

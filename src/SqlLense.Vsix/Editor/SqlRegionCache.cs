@@ -25,6 +25,9 @@ namespace SqlLense.Vsix.Editor
         {
             _buffer = buffer;
             _buffer.Changed += (_, _) => Schedule(s_debounce);
+
+            // Files that Visual Studio reopens with a solution exist before Roslyn has a document for them.
+            Workspace.GetWorkspaceRegistration(buffer.AsTextContainer()).WorkspaceChanged += (_, _) => Schedule(s_debounce);
             Schedule(TimeSpan.Zero);
         }
 
