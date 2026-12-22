@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Fixed: SQL checks and completion
+
+- No more false errors for: `ORDER BY` on a selected column that several joined tables have; tables the
+  script creates (`CREATE TABLE`, `SELECT INTO`, `ALTER TABLE #t ADD`); `OUTPUT ... INTO` columns; the same
+  CTE name in two statements; `inserted` and `deleted` in triggers; synonyms for procedures and table
+  functions; `UPDATE T ... FROM T alias`; `ORDER BY` after `UNION` in an `INSERT`; XML `nodes()` calls; and
+  subqueries whose select list has an interpolation hole.
+- `x.*` reports an unknown alias `x`.
+- A snapshot that is locked on the first read is read again, not ignored until it changes.
+- Completion after `EXEC [dbo].` offers procedures, and completing inside `[brackets]` replaces the `]`.
+- Alias coloring: `ORDER BY` inside `OVER (...)` is no longer colored as a select alias, and aliases named
+  `target` or `source` are colored while the SQL is incomplete.
+
 ## 0.3.1 - 2026-12-16
 
 - Sagaro QuerySense is now MIT licensed. `LICENSE` and `THIRD-PARTY-NOTICES.md` ship in the `.vsix`
