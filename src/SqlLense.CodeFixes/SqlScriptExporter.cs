@@ -545,7 +545,12 @@ namespace SqlLense.CodeFixes
 
             if (value != null)
             {
-                parameter.ClrType ??= SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out var isList);
+                if (parameter.ClrType == null)
+                {
+                    parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out var isList);
+                    parameter.IsList = isList;
+                }
+
                 parameter.ClrSource ??= parameter.ClrType == null ? null : "C# " + OneLine(value);
                 parameter.Value ??= ConstantLiteral(value, semanticModel, cancellationToken);
             }

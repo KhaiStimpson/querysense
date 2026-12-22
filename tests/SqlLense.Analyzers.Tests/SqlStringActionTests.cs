@@ -450,6 +450,17 @@ public class SqlStringActionTests
     }
 
     [Fact]
+    public async Task Copy_DeclaresAListAddedToDynamicParameters()
+    {
+        var text = await CopyAsync(
+            """
+            class C { void M(object conn, DynamicParameters parameters, int[] ids) { parameters.Add("ids", ids); conn.Query("SELECT 1 WHERE 1 IN @ids", parameters); } }
+            class DynamicParameters { public void Add(string name, object value) { } }
+            """ + Db, "SELECT");
+        Assert.StartsWith("DECLARE @ids TABLE (Value int);", text);
+    }
+
+    [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {
         const string source = "class C { string s = \"SELECT Id FROM Customers WHERE Id = @id\"; }";
