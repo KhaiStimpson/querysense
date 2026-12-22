@@ -126,7 +126,7 @@ namespace SqlLense.Vsix.Commands
                 // Gauge loading: the label appears only after GaugeMotion.LoadingDelay (300 ms) and, once
                 // shown, stays for at least GaugeMotion.LoadingMin (400 ms) before the result replaces it.
                 // No status bar animation: Gauge has no spinners.
-                loading = DelayedIndicator.Start(() => SetStatusAsync(LoadingLabel, cancellationToken));
+                loading = DelayedIndicator.Start(() => _package.SetStatusAsync(LoadingLabel, cancellationToken));
 
                 // Leave the UI thread for all I/O.
                 await TaskScheduler.Default;
@@ -182,7 +182,7 @@ namespace SqlLense.Vsix.Commands
         private async Task ReportAsync(string message, bool error, bool interactive, CancellationToken cancellationToken)
         {
             await _package.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            await SetStatusAsync("QuerySense: " + message, cancellationToken);
+            await _package.SetStatusAsync("QuerySense: " + message, cancellationToken);
 
             if (await _package.GetServiceAsync(typeof(SVsOutputWindow)) is IVsOutputWindow output)
             {
@@ -204,15 +204,6 @@ namespace SqlLense.Vsix.Commands
             {
                 VsShellUtilities.ShowMessageBox(_package, message, "QuerySense", OLEMSGICON.OLEMSGICON_WARNING,
                     OLEMSGBUTTON.OLEMSGBUTTON_OK, OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST);
-            }
-        }
-
-        private async Task SetStatusAsync(string text, CancellationToken cancellationToken)
-        {
-            await _package.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-            if (await _package.GetServiceAsync(typeof(SVsStatusbar)) is IVsStatusbar statusBar)
-            {
-                statusBar.SetText(text);
             }
         }
     }

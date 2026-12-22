@@ -528,13 +528,13 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             var arguments = invocation.ArgumentList.Arguments;
-            if (arguments.Count >= 2 && !SqlStringFlow.IsStringShaped(arguments[0].Expression) && SqlStringFlow.IsStringShaped(arguments[1].Expression))
-            {
-                formatIndex = 1;
-            }
-
+            formatIndex = FormatIndex(arguments);
             return arguments.Count > 0;
         }
+
+        /// <summary>Which argument is the format string: the second when an <c>IFormatProvider</c> comes first.</summary>
+        internal static int FormatIndex(SeparatedSyntaxList<ArgumentSyntax> arguments) =>
+            arguments.Count >= 2 && !SqlStringFlow.IsStringShaped(arguments[0].Expression) && SqlStringFlow.IsStringShaped(arguments[1].Expression) ? 1 : 0;
 
         internal static bool IsStringConcat(InvocationExpressionSyntax invocation) =>
             invocation.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.ValueText == "Concat" &&
@@ -788,7 +788,7 @@ namespace SqlLense.Analyzers.CSharp
             _ => null,
         };
 
-        private static string TypeName(TypeSyntax type) => type switch
+        internal static string TypeName(TypeSyntax type) => type switch
         {
             QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
             SimpleNameSyntax simple => simple.Identifier.ValueText,
@@ -806,7 +806,7 @@ namespace SqlLense.Analyzers.CSharp
             return node;
         }
 
-        private static SyntaxNode SkipParenthesesUp(SyntaxNode node)
+        internal static SyntaxNode SkipParenthesesUp(SyntaxNode node)
         {
             while (node.Parent is ParenthesizedExpressionSyntax parenthesized)
             {

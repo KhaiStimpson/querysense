@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace SqlLense.Sql
@@ -129,7 +130,7 @@ namespace SqlLense.Sql
                 return null;
             }
 
-            if (CountTokens(sql, TSqlTokenType.Semicolon) == 0)
+            if (SqlParser.Tokenize(sql).All(t => t.TokenType != TSqlTokenType.Semicolon))
             {
                 // The generator ends every statement with one; SQL that EF Core composes as a subquery breaks on it.
                 script = RemoveSemicolons(script);
@@ -137,20 +138,6 @@ namespace SqlLense.Sql
 
             var text = NormalizeNewLines(script.Trim(), newLine);
             return new SqlFormatResult(text, CountComments(text) < CountComments(sql));
-        }
-
-        private static int CountTokens(string sql, TSqlTokenType type)
-        {
-            var count = 0;
-            foreach (var token in SqlParser.Tokenize(sql))
-            {
-                if (token.TokenType == type)
-                {
-                    count++;
-                }
-            }
-
-            return count;
         }
 
         private static string RemoveSemicolons(string script)
@@ -167,21 +154,11 @@ namespace SqlLense.Sql
             return sb.ToString();
         }
 
-        private static int CountComments(string sql)
-        {
-            var count = 0;
-            foreach (var token in SqlParser.Tokenize(sql))
-            {
-                if (token.TokenType == TSqlTokenType.SingleLineComment || token.TokenType == TSqlTokenType.MultilineComment)
-                {
-                    count++;
-                }
-            }
+        private static int CountComments(string sql) =>
+            SqlParser.Tokenize(sql).Count(t => t.TokenType is TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment);
 
-            return count;
-        }
-
-        private static string NormalizeNewLines(string text, string newLine)
+        /// <summary>The text with every line break written as <paramref name="newLine"/>.</summary>
+        public static string NormalizeNewLines(string text, string newLine)
         {
             // Not trimming line ends: a line can end inside a multi-line SQL string literal.
             var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');

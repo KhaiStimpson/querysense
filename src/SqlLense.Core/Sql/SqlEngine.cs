@@ -157,7 +157,7 @@ namespace SqlLense.Sql
         {
             for (var i = index - 1; i >= 0; i--)
             {
-                if (IsSignificant(tokens[i]))
+                if (tokens[i].IsSignificant())
                 {
                     return i;
                 }
@@ -170,7 +170,7 @@ namespace SqlLense.Sql
         {
             for (var i = index + 1; i < tokens.Count; i++)
             {
-                if (IsSignificant(tokens[i]))
+                if (tokens[i].IsSignificant())
                 {
                     return i;
                 }
@@ -178,9 +178,5 @@ namespace SqlLense.Sql
 
             return -1;
         }
-
-        private static bool IsSignificant(TSqlParserToken token) =>
-            token.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment
-                or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile);
     }
 }

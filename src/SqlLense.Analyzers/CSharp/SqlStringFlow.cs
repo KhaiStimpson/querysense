@@ -100,7 +100,7 @@ namespace SqlLense.Analyzers.CSharp
             name = string.Empty;
             statement = null!;
             isDefinition = false;
-            var node = SkipParenthesesUp(outer);
+            var node = SqlStringExtractor.SkipParenthesesUp(outer);
             switch (node.Parent)
             {
                 case EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator } equals
@@ -120,7 +120,7 @@ namespace SqlLense.Analyzers.CSharp
 
                 case ArgumentSyntax { Parent: ArgumentListSyntax list } argument:
                     if (list.Parent is BaseObjectCreationExpressionSyntax creation && list.Arguments.IndexOf(argument) == 0 &&
-                        SkipParenthesesUp(creation).Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax builder } &&
+                        SqlStringExtractor.SkipParenthesesUp(creation).Parent is EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax builder } &&
                         builder.Parent?.Parent is LocalDeclarationStatementSyntax builderLocal && IsStringBuilderCreation(creation, builder))
                     {
                         name = builder.Identifier.ValueText;
@@ -470,7 +470,7 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                var node = SkipParenthesesUp(identifier);
+                var node = SqlStringExtractor.SkipParenthesesUp(identifier);
                 switch (node.Parent)
                 {
                     case AssignmentExpressionSyntax assignment when assignment.Left == node:
@@ -487,23 +487,15 @@ namespace SqlLense.Analyzers.CSharp
 
         // ------------------------------------------------------------------ builder calls
 
-        private static bool IsStringBuilderCreation(BaseObjectCreationExpressionSyntax creation, VariableDeclaratorSyntax declarator)
+        private static bool IsStringBuilderCreation(BaseObjectCreationExpressionSyntax creation, VariableDeclaratorSyntax? declarator)
         {
             if (creation is ObjectCreationExpressionSyntax explicitCreation)
             {
-                return TypeName(explicitCreation.Type) == "StringBuilder";
+                return SqlStringExtractor.TypeName(explicitCreation.Type) == "StringBuilder";
             }
 
-            return declarator.Parent is VariableDeclarationSyntax declaration && TypeName(declaration.Type) == "StringBuilder";
+            return declarator?.Parent is VariableDeclarationSyntax declaration && SqlStringExtractor.TypeName(declaration.Type) == "StringBuilder";
         }
-
-        private static string TypeName(TypeSyntax type) => type switch
-        {
-            QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
-            SimpleNameSyntax simple => simple.Identifier.ValueText,
-            AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
-            _ => string.Empty,
-        };
 
         private static bool IsAppendName(string name) => name == "Append" || name == "AppendLine" || name == "AppendFormat";
 
@@ -558,16 +550,6 @@ namespace SqlLense.Analyzers.CSharp
             calls.Reverse();
             receiver = identifier.Identifier.ValueText;
             return true;
-        }
-
-        private static SyntaxNode SkipParenthesesUp(SyntaxNode node)
-        {
-            while (node.Parent is ParenthesizedExpressionSyntax parenthesized)
-            {
-                node = parenthesized;
-            }
-
-            return node;
         }
 
         // ------------------------------------------------------------------ walking
@@ -884,8 +866,7 @@ namespace SqlLense.Analyzers.CSharp
                         return true;
 
                     case "AppendFormat" when arguments.Count >= 1:
-                        var formatIndex = arguments.Count >= 2 && !SqlStringFlow.IsStringShaped(arguments[0].Expression) &&
-                                          SqlStringFlow.IsStringShaped(arguments[1].Expression) ? 1 : 0;
+                        var formatIndex = SqlStringExtractor.FormatIndex(arguments);
                         var format = SqlStringExtractor.SkipParentheses(arguments[formatIndex].Expression);
                         Add(new Fragment(FragmentKind.Format, format, call, formatIndex, null, format.Span));
                         return true;
@@ -904,10 +885,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
 
                 var value = SqlStringExtractor.SkipParentheses(initializer);
-                if (value is BaseObjectCreationExpressionSyntax creation &&
-                    (creation is ObjectCreationExpressionSyntax explicitCreation
-                        ? TypeName(explicitCreation.Type) == "StringBuilder"
-                        : declarator?.Parent is VariableDeclarationSyntax declaration && TypeName(declaration.Type) == "StringBuilder"))
+                if (value is BaseObjectCreationExpressionSyntax creation && IsStringBuilderCreation(creation, declarator))
                 {
                     _current = new Chain(_name, isBuilder: true);
                     var arguments = creation.ArgumentList?.Arguments ?? default;
@@ -1005,7 +983,7 @@ namespace SqlLense.Analyzers.CSharp
             /// </summary>
             private bool IsRead(IdentifierNameSyntax identifier)
             {
-                var node = SkipParenthesesUp(identifier);
+                var node = SqlStringExtractor.SkipParenthesesUp(identifier);
                 switch (node.Parent)
                 {
                     case AssignmentExpressionSyntax assignment when assignment.Left == node:
@@ -1053,7 +1031,7 @@ namespace SqlLense.Analyzers.CSharp
             {
                 foreach (var identifier in FindReferences(node))
                 {
-                    var parent = SkipParenthesesUp(identifier).Parent;
+                    var parent = SqlStringExtractor.SkipParenthesesUp(identifier).Parent;
                     switch (parent)
                     {
                         case AssignmentExpressionSyntax assignment when assignment.Left == identifier:
@@ -1099,10 +1077,10 @@ namespace SqlLense.Analyzers.CSharp
             /// <summary>The <c>x</c> on the right of <c>x = x + ...</c>.</summary>
             private bool IsSelfAppendLeaf(IdentifierNameSyntax identifier)
             {
-                SyntaxNode node = SkipParenthesesUp(identifier);
-                while (node.Parent is BinaryExpressionSyntax binary && binary.IsKind(SyntaxKind.AddExpression) && SkipParenthesesUp(binary.Left) == SkipParenthesesUp(node))
+                SyntaxNode node = SqlStringExtractor.SkipParenthesesUp(identifier);
+                while (node.Parent is BinaryExpressionSyntax binary && binary.IsKind(SyntaxKind.AddExpression) && SqlStringExtractor.SkipParenthesesUp(binary.Left) == SqlStringExtractor.SkipParenthesesUp(node))
                 {
-                    node = SkipParenthesesUp(binary);
+                    node = SqlStringExtractor.SkipParenthesesUp(binary);
                 }
 
                 return node.Parent is AssignmentExpressionSyntax assignment && assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) &&

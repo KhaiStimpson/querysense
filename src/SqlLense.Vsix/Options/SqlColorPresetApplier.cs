@@ -64,7 +64,7 @@ namespace SqlLense.Vsix.Options
 
                     var color = entry.Value.Foreground;
                     item[0].bForegroundValid = 1;
-                    item[0].crForeground = (uint)(color.R | (color.G << 8) | (color.B << 16));
+                    item[0].crForeground = ToColorRef(color);
                     item[0].bFontFlagsValid = 1;
                     item[0].dwFontFlags = entry.Value.Bold
                         ? item[0].dwFontFlags | (uint)FONTFLAGS.FF_BOLD
@@ -109,7 +109,7 @@ namespace SqlLense.Vsix.Options
                     var original = SqlRgb.FromHex(s_originalDefaults[i]);
                     var stored = item[0].crForeground;
                     if ((stored & 0xFF000000) != 0 ||
-                        (stored & 0x00FFFFFF) != (uint)(original.R | (original.G << 8) | (original.B << 16)))
+                        (stored & 0x00FFFFFF) != ToColorRef(original))
                     {
                         return false;
                     }
@@ -122,5 +122,8 @@ namespace SqlLense.Vsix.Options
                 storage.CloseCategory();
             }
         }
+
+        /// <summary>The Win32 COLORREF (0x00BBGGRR) that Fonts and Colors stores.</summary>
+        private static uint ToColorRef(SqlRgb color) => (uint)(color.R | (color.G << 8) | (color.B << 16));
     }
 }

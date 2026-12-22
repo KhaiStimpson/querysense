@@ -662,8 +662,7 @@ namespace SqlLense.Sql
             public static Resolution Collect(IList<TSqlParserToken> tokens)
             {
                 var result = new Resolution();
-                var t = tokens.Where(x => x.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment
-                    or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile)).ToList();
+                var t = tokens.Where(x => x.IsSignificant()).ToList();
 
                 var tables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 var ctes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

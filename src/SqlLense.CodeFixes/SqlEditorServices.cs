@@ -219,8 +219,7 @@ namespace SqlLense.CodeFixes
             switch (symbol.Kind)
             {
                 case SqlSymbolKind.Column when symbol.Column != null:
-                    sb.Append("(column) ").Append(obj.QualifiedName).Append('.').Append(symbol.Column.Name)
-                      .Append(' ').Append(symbol.Column.DataType).Append(symbol.Column.IsNullable ? " NULL" : " NOT NULL");
+                    sb.Append("(column) ").Append(obj.QualifiedName).Append('.').Append(symbol.Column);
                     return sb.ToString();
 
                 case SqlSymbolKind.Procedure:
@@ -237,8 +236,7 @@ namespace SqlLense.CodeFixes
                     sb.Append('(').Append(KindName(obj.Kind)).Append(") ").Append(obj.QualifiedName);
                     foreach (var column in obj.Columns.Take(MaxListedMembers))
                     {
-                        sb.Append('\n').Append("  ").Append(column.Name).Append(' ').Append(column.DataType)
-                          .Append(column.IsNullable ? " NULL" : " NOT NULL");
+                        sb.Append('\n').Append("  ").Append(column);
                     }
 
                     break;
