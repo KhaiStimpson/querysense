@@ -357,6 +357,17 @@ public class BuiltUpStringTests
         Assert.DoesNotContain(spans, s => s.Contains('{'));
     }
 
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("string.Empty")]
+    public void Classify_FirstTextAfterAnEmptyStart(string start)
+    {
+        var source = "class C { string M() { var sql = " + start + "; sql += \"SELECT Id FROM Customers\"; return sql; } }";
+        var spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
+            .Select(s => source.Substring(s.Span.Start, s.Span.Length)).ToList();
+        Assert.Equal(new[] { "SELECT", "Id", "FROM", "Customers" }, spans);
+    }
+
     [Fact]
     public void Classify_InlinedLocal_WhenOnlyItIsVisible()
     {
