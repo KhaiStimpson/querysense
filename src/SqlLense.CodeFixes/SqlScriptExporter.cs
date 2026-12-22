@@ -123,7 +123,7 @@ namespace SqlLense.CodeFixes
 
                 if (!isVariable)
                 {
-                    var holeText = "{" + hole + "}";
+                    var holeText = "{" + OneLine(hole) + "}";
                     replacements[number] = holeText;
                     todos.Add("-- TODO: fill in " + holeText + ", which the C# code inserts into the SQL text");
                     continue;
@@ -134,7 +134,7 @@ namespace SqlLense.CodeFixes
                 replacements[number] = name;
                 variableHoles.Add(number);
                 var clrType = SqlTypeMapper.FromClrType(semanticModel?.GetTypeInfo(hole, cancellationToken).Type, out var isList);
-                holeVariables[name] = new Declare(name, clrType, "NULL", clrType == null ? null : "C# " + hole, false, isList);
+                holeVariables[name] = new Declare(name, clrType, "NULL", clrType == null ? null : "C# " + OneLine(hole), false, isList);
             }
 
             // Values in place, so the schema can type them too; text holes stay placeholders so the SQL still parses.
@@ -406,7 +406,7 @@ namespace SqlLense.CodeFixes
 
                     var parameter = Get(result, name);
                     parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(member.Expression, cancellationToken).Type, out var isList);
-                    parameter.ClrSource = parameter.ClrType == null ? null : "C# " + member.Expression;
+                    parameter.ClrSource = parameter.ClrType == null ? null : "C# " + OneLine(member.Expression);
                     parameter.IsList = isList;
                     parameter.Value = ConstantLiteral(member.Expression, semanticModel, cancellationToken);
                 }
@@ -534,7 +534,7 @@ namespace SqlLense.CodeFixes
             if (value != null)
             {
                 parameter.ClrType ??= SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out var isList);
-                parameter.ClrSource ??= parameter.ClrType == null ? null : "C# " + value;
+                parameter.ClrSource ??= parameter.ClrType == null ? null : "C# " + OneLine(value);
                 parameter.Value ??= ConstantLiteral(value, semanticModel, cancellationToken);
             }
         }
@@ -556,6 +556,9 @@ namespace SqlLense.CodeFixes
 
             return parameter;
         }
+
+        /// <summary>C# source for a <c>--</c> comment, which ends at the first line break.</summary>
+        private static string OneLine(ExpressionSyntax expression) => Regex.Replace(expression.ToString(), @"\s+", " ");
 
         private static string Bare(string name) => name.TrimStart('@', ':', '?');
 

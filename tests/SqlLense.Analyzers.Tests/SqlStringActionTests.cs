@@ -420,6 +420,23 @@ public class SqlStringActionTests
     }
 
     [Fact]
+    public async Task Copy_WritesMultiLineCSharpOnOneCommentLine()
+    {
+        var text = await CopyAsync(
+            """
+            class C
+            {
+                void M(object conn, string name, string table) =>
+                    conn.Query("SELECT Id FROM " + table
+                        .Trim() + " WHERE @n IS NULL", new { n = name
+                        .Trim() });
+            }
+            """ + Db, "SELECT");
+        Assert.Contains("-- C# name .Trim()\n", text);
+        Assert.Contains("-- TODO: fill in {table .Trim()}, which", text);
+    }
+
+    [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {
         const string source = "class C { string s = \"SELECT Id FROM Customers WHERE Id = @id\"; }";
