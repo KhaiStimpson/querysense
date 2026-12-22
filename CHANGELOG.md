@@ -10,10 +10,23 @@
   functions; `UPDATE T ... FROM T alias`; `ORDER BY` after `UNION` in an `INSERT`; XML `nodes()` calls; and
   subqueries whose select list has an interpolation hole.
 - `x.*` reports an unknown alias `x`.
+- Dapper's `WHERE Id IN @ids` is no longer a syntax error, and the rest of such a query is checked.
 - A snapshot that is locked on the first read is read again, not ignored until it changes.
 - Completion after `EXEC [dbo].` offers procedures, and completing inside `[brackets]` replaces the `]`.
 - Alias coloring: `ORDER BY` inside `OVER (...)` is no longer colored as a select alias, and aliases named
   `target` or `source` are colored while the SQL is incomplete.
+
+### Fixed: string conversion, fixes and Copy SQL
+
+- Converting or formatting a string keeps its value when a hole has an escaped format (`{t:hh\\:mm}`), when
+  the text has lines of only spaces, and when it uses `string.Concat(list)`. `string.Format` is not converted
+  when its arguments are an array variable, or when it repeats an argument that is a call.
+- Completion and *Change to* put names that need it in brackets: `[Order Details]`, `[Order]`.
+- Text appended to an empty string (`var sql = ""; sql += ...`) is colored from its first word.
+- Completion, Quick Info and Copy SQL read the deprecated `SqlLenseSchemaPath` and `SqlLenseDatabase` too.
+- Copy SQL finds parameters in top-level programs, inherited properties and lists in `DynamicParameters`. It
+  no longer takes a source column for the value, breaks on multi-line C#, rounds decimal constants, or
+  declares types that SQL Server does not allow for variables.
 
 ## 0.3.1 - 2026-12-16
 
