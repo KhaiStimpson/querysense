@@ -95,9 +95,9 @@ namespace SqlLense.CodeFixes
                 case "Xml": return "xml";
                 case "Variant": return "sql_variant";
                 case "Timestamp": return "rowversion";
-                case "Text": return "text";
-                case "NText": return "ntext";
-                case "Image": return "image";
+                case "Text": return "varchar(max)"; // text, ntext and image are not allowed for variables
+                case "NText": return "nvarchar(max)";
+                case "Image": return "varbinary(max)";
                 case "Char": return Sized("char", size, 1);
                 case "NChar": return Sized("nchar", size, 1);
                 case "VarChar": return Sized("varchar", size, 8000);
@@ -156,8 +156,17 @@ namespace SqlLense.CodeFixes
             }
         }
 
-        private static string Sized(string type, int? size, int defaultSize) =>
-            type + "(" + (size == -1 ? "max" : (size is > 0 ? size.Value : defaultSize).ToString(CultureInfo.InvariantCulture)) + ")";
+        private static string Sized(string type, int? size, int defaultSize)
+        {
+            var longest = type[0] == 'n' ? 4000 : 8000;
+            if (size == -1 || size > longest)
+            {
+                // Only the var types have a max.
+                return type.Replace("var", string.Empty).Replace("char", "varchar").Replace("binary", "varbinary") + "(max)";
+            }
+
+            return type + "(" + (size is > 0 ? size.Value : defaultSize).ToString(CultureInfo.InvariantCulture) + ")";
+        }
 
         private static ITypeSymbol? ElementTypeOf(ITypeSymbol type)
         {

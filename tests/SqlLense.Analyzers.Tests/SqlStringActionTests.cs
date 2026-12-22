@@ -394,6 +394,19 @@ public class SqlStringActionTests
     public async Task Copy_ReadsTheValueNotTheSourceColumn(string add, string declare) =>
         Assert.StartsWith(declare, await CopyWithParameterAsync(add));
 
+    [Theory]
+    [InlineData("SqlDbType.Text", "varchar(max)")]
+    [InlineData("SqlDbType.NText", "nvarchar(max)")]
+    [InlineData("SqlDbType.Image", "varbinary(max)")]
+    [InlineData("SqlDbType.NVarChar, 4000", "nvarchar(4000)")]
+    [InlineData("SqlDbType.NVarChar, 5000", "nvarchar(max)")]
+    [InlineData("SqlDbType.VarChar, 8000", "varchar(8000)")]
+    [InlineData("SqlDbType.VarBinary, 8001", "varbinary(max)")]
+    [InlineData("SqlDbType.NVarChar, -1", "nvarchar(max)")]
+    [InlineData("SqlDbType.Char, 9000", "varchar(max)")]
+    public async Task Copy_DeclaresTypesAllowedForVariables(string type, string declared) =>
+        Assert.StartsWith("DECLARE @p " + declared + " = NULL;", await CopyWithParameterAsync("\"@p\", " + type));
+
     [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {
