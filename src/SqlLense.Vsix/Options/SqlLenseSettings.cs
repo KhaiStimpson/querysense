@@ -195,6 +195,27 @@ namespace SqlLense.Vsix.Options
             }
         }
 
+        /// <summary>Whether Gauge was last applied for a dark theme; null when that was never recorded.</summary>
+        public static bool? GaugeAppliedDark
+        {
+            get
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                var store = GetStore();
+                return store.CollectionExists(EditorCollection) && store.PropertyExists(EditorCollection, "GaugeAppliedDark")
+                    ? store.GetBoolean(EditorCollection, "GaugeAppliedDark")
+                    : null;
+            }
+
+            set
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                var store = GetStore();
+                EnsureCollection(store, EditorCollection);
+                store.SetBoolean(EditorCollection, "GaugeAppliedDark", value == true);
+            }
+        }
+
         public static SolutionSettings Load(string solutionDir)
         {
             ThreadHelper.ThrowIfNotOnUIThread();

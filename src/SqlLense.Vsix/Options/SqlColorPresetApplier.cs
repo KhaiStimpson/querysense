@@ -76,6 +76,11 @@ namespace SqlLense.Vsix.Options
             {
                 storage.CloseCategory();
             }
+
+            if (preset == SqlColorPreset.Gauge)
+            {
+                SqlLenseSettings.GaugeAppliedDark = darkBackground;
+            }
         }
 
         /// <summary>
