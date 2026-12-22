@@ -420,9 +420,12 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            foreach (var property in type.GetMembers().OfType<IPropertySymbol>())
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var properties = BaseTypes(type).SelectMany(t => t.GetMembers()).OfType<IPropertySymbol>();
+            foreach (var property in properties)
             {
-                if (property.IsStatic || property.IsIndexer || property.GetMethod == null || property.DeclaredAccessibility != Accessibility.Public)
+                // A derived property hides the one it overrides or replaces.
+                if (!seen.Add(property.Name) || property.IsStatic || property.IsIndexer || property.GetMethod == null || property.DeclaredAccessibility != Accessibility.Public)
                 {
                     continue;
                 }
@@ -431,6 +434,15 @@ namespace SqlLense.CodeFixes
                 parameter.ClrType = SqlTypeMapper.FromClrType(property.Type, out var isList);
                 parameter.ClrSource = parameter.ClrType == null ? null : "C# " + type.Name + "." + property.Name;
                 parameter.IsList = isList;
+            }
+        }
+
+        /// <summary>The type and its base types, most derived first.</summary>
+        private static IEnumerable<ITypeSymbol> BaseTypes(ITypeSymbol type)
+        {
+            for (ITypeSymbol? current = type; current != null; current = current.BaseType)
+            {
+                yield return current;
             }
         }
 

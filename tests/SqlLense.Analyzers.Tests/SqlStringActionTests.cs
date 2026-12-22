@@ -437,6 +437,19 @@ public class SqlStringActionTests
     }
 
     [Fact]
+    public async Task Copy_ReadsInheritedProperties()
+    {
+        var text = await CopyAsync(
+            """
+            class C { void M(object conn, Filter filter) => conn.Query("SELECT Id FROM Customers WHERE @Page IS NULL AND @Tag IS NULL", filter); }
+            class Paged { public int Page { get; set; } public object Tag { get; set; } }
+            class Filter : Paged { public new System.Guid Tag { get; set; } }
+            """ + Db, "SELECT");
+        Assert.Contains("DECLARE @Page int = NULL;", text);
+        Assert.Contains("DECLARE @Tag uniqueidentifier = NULL;", text);
+    }
+
+    [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {
         const string source = "class C { string s = \"SELECT Id FROM Customers WHERE Id = @id\"; }";
