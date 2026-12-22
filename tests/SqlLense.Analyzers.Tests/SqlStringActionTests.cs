@@ -460,6 +460,15 @@ public class SqlStringActionTests
         Assert.StartsWith("DECLARE @ids TABLE (Value int);", text);
     }
 
+    [Theory]
+    [InlineData("0.12345m", "decimal(38,5) = 0.12345;")]
+    [InlineData("123456789012345678m", "decimal(38,0) = 123456789012345678;")]
+    [InlineData("1.5m", "decimal(18,4) = 1.5;")]
+    public async Task Copy_DeclaresADecimalThatHoldsTheConstant(string value, string declared) =>
+        Assert.StartsWith(
+            "DECLARE @x " + declared,
+            await CopyAsync("class C { void M(object conn) => conn.Query(\"SELECT 1 WHERE @x IS NULL\", new { x = " + value + " }); }" + Db, "SELECT"));
+
     [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {

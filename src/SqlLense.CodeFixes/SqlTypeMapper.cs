@@ -70,6 +70,13 @@ namespace SqlLense.CodeFixes
             return null;
         }
 
+        /// <summary>The usual <c>decimal(18,4)</c>, or a wider type when that would round or overflow.</summary>
+        public static string FromDecimal(decimal value)
+        {
+            var scale = (decimal.GetBits(value)[3] >> 16) & 0xFF;
+            return scale <= 4 && Math.Abs(value) < 1e14m ? "decimal(18,4)" : "decimal(38," + scale.ToString(CultureInfo.InvariantCulture) + ")";
+        }
+
         /// <summary><c>SqlDbType.NVarChar</c> with size 50 becomes <c>nvarchar(50)</c>; a size of -1 means max.</summary>
         public static string? FromSqlDbType(string name, int? size)
         {

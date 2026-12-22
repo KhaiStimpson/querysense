@@ -408,7 +408,7 @@ namespace SqlLense.CodeFixes
                     parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(member.Expression, cancellationToken).Type, out var isList);
                     parameter.ClrSource = parameter.ClrType == null ? null : "C# " + OneLine(member.Expression);
                     parameter.IsList = isList;
-                    parameter.Value = ConstantLiteral(member.Expression, semanticModel, cancellationToken);
+                    SetConstant(parameter, member.Expression, semanticModel, cancellationToken);
                 }
 
                 return;
@@ -552,14 +552,26 @@ namespace SqlLense.CodeFixes
                 }
 
                 parameter.ClrSource ??= parameter.ClrType == null ? null : "C# " + OneLine(value);
-                parameter.Value ??= ConstantLiteral(value, semanticModel, cancellationToken);
+                if (parameter.Value == null)
+                {
+                    SetConstant(parameter, value, semanticModel, cancellationToken);
+                }
             }
         }
 
-        private static string? ConstantLiteral(ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
+        private static void SetConstant(CSharpParameter parameter, ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
         {
             var constant = semanticModel.GetConstantValue(expression, cancellationToken);
-            return constant.HasValue ? SqlTypeMapper.ToSqlLiteral(constant.Value) : null;
+            if (!constant.HasValue)
+            {
+                return;
+            }
+
+            parameter.Value = SqlTypeMapper.ToSqlLiteral(constant.Value);
+            if (constant.Value is decimal number)
+            {
+                parameter.ClrType = SqlTypeMapper.FromDecimal(number);
+            }
         }
 
         private static CSharpParameter Get(Dictionary<string, CSharpParameter> result, string name)
