@@ -95,10 +95,13 @@ namespace SqlLense.Vsix.Editor
             return grown[index];
         }
 
+        /// <summary>The editor format map entry that holds the background color.</summary>
+        internal const string BackgroundItem = "TextView Background";
+
         /// <summary>The editor background for the current theme.</summary>
         public static SqlRgb GetBackground(IEditorFormatMap editorFormatMap)
         {
-            var properties = editorFormatMap.GetProperties("TextView Background");
+            var properties = editorFormatMap.GetProperties(BackgroundItem);
             var color = properties[EditorFormatDefinition.BackgroundColorId] as Color? ??
                 (properties[EditorFormatDefinition.BackgroundBrushId] as SolidColorBrush)?.Color ??
                 Colors.White;
@@ -117,7 +120,7 @@ namespace SqlLense.Vsix.Editor
             _background = GetBackground(_editorFormatMap);
             _editorFormatMap.FormatMappingChanged += (_, e) =>
             {
-                if (e.ChangedItems.Contains("TextView Background"))
+                if (e.ChangedItems.Contains(BackgroundItem))
                 {
                     ScheduleRecolor();
                 }

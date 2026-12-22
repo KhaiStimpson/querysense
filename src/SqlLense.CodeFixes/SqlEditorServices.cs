@@ -212,13 +212,6 @@ namespace SqlLense.CodeFixes
             return new SqlQuickInfo(candidate.Map.MapSpan(symbol.Start, symbol.Length), symbol);
         }
 
-        public static async Task<SqlQuickInfo?> GetQuickInfoAsync(Document document, int position, CancellationToken cancellationToken)
-        {
-            var schema = WorkspaceSchema.GetSchema(document);
-            var root = schema == null ? null : await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
-            return root == null ? null : GetQuickInfo(ComputeRegions(root, cancellationToken), position, schema!);
-        }
-
         public static string Describe(SqlSymbol symbol)
         {
             var obj = symbol.Object;
@@ -226,8 +219,7 @@ namespace SqlLense.CodeFixes
             switch (symbol.Kind)
             {
                 case SqlSymbolKind.Column when symbol.Column != null:
-                    sb.Append("(column) ").Append(obj.QualifiedName).Append('.').Append(symbol.Column.Name)
-                      .Append(' ').Append(symbol.Column.DataType).Append(symbol.Column.IsNullable ? " NULL" : " NOT NULL");
+                    sb.Append("(column) ").Append(obj.QualifiedName).Append('.').Append(symbol.Column);
                     return sb.ToString();
 
                 case SqlSymbolKind.Procedure:
@@ -244,8 +236,7 @@ namespace SqlLense.CodeFixes
                     sb.Append('(').Append(KindName(obj.Kind)).Append(") ").Append(obj.QualifiedName);
                     foreach (var column in obj.Columns.Take(MaxListedMembers))
                     {
-                        sb.Append('\n').Append("  ").Append(column.Name).Append(' ').Append(column.DataType)
-                          .Append(column.IsNullable ? " NULL" : " NOT NULL");
+                        sb.Append('\n').Append("  ").Append(column);
                     }
 
                     break;

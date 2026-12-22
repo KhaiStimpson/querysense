@@ -21,8 +21,6 @@ namespace SqlLense
             _items = new ConcurrentDictionary<TKey, TValue>(comparer ?? EqualityComparer<TKey>.Default);
         }
 
-        public int Count => _items.Count;
-
         public TValue GetOrAdd(TKey key, Func<TKey, TValue> factory)
         {
             if (_items.TryGetValue(key, out var existing))
@@ -38,7 +36,5 @@ namespace SqlLense
 
             return _items.GetOrAdd(key, value);
         }
-
-        public void Clear() => _items.Clear();
     }
 }

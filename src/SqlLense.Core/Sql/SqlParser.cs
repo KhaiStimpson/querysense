@@ -130,6 +130,11 @@ namespace SqlLense.Sql
             return Parser.GetTokenStream(reader, out _) ?? Array.Empty<TSqlParserToken>();
         }
 
+        /// <summary>False for whitespace, comments and the end of the file.</summary>
+        internal static bool IsSignificant(this TSqlParserToken token) =>
+            token.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment
+                or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile);
+
         /// <summary>True for T-SQL reserved words, which are only valid as names in brackets.</summary>
         public static bool IsReservedWord(string name) => s_reservedWords.Value.Contains(name);
 
@@ -139,7 +144,5 @@ namespace SqlLense.Sql
                 .SelectMany(name => new[] { name, Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", "_") })
                 .Where(word => Tokenize(word) is { Count: > 0 } tokens && tokens[0].Text == word && tokens[0].IsKeyword()),
             StringComparer.OrdinalIgnoreCase));
-
-        internal static void ClearCache() => s_cache.Clear();
     }
 }

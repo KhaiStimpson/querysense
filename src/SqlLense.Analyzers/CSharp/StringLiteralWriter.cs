@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using SqlLense.Sql;
 
 namespace SqlLense.Analyzers.CSharp
 {
@@ -51,7 +52,7 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                foreach (var c in NormalizeNewLines(piece.Text!, newLine))
+                foreach (var c in SqlFormatter.NormalizeNewLines(piece.Text!, newLine))
                 {
                     switch (c)
                     {
@@ -89,7 +90,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
                 else
                 {
-                    content.Append(NormalizeNewLines(piece.Text!, "\n"));
+                    content.Append(SqlFormatter.NormalizeNewLines(piece.Text!, "\n"));
                 }
             }
 
@@ -161,17 +162,6 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             return longest;
-        }
-
-        private static string NormalizeNewLines(string text, string newLine)
-        {
-            if (text.IndexOf('\r') < 0 && (newLine == "\n" || text.IndexOf('\n') < 0))
-            {
-                return text;
-            }
-
-            var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
-            return newLine == "\n" ? normalized : normalized.Replace("\n", newLine);
         }
 
         private static bool HasControlCharacters(string text)

@@ -17,8 +17,6 @@ namespace SqlLense.Vsix.Editor
     /// </summary>
     internal sealed class GaugePresetThemeFollower
     {
-        private const string BackgroundItem = "TextView Background";
-
         private readonly IEditorFormatMap _editorFormatMap;
         private bool _dark;
 
@@ -98,7 +96,7 @@ namespace SqlLense.Vsix.Editor
 
         private void OnFormatMappingChanged(object sender, FormatItemsEventArgs e)
         {
-            if (!e.ChangedItems.Contains(BackgroundItem))
+            if (!e.ChangedItems.Contains(SqlAliasClassifications.BackgroundItem))
             {
                 return;
             }

@@ -127,12 +127,12 @@ namespace SqlLense.Sql
                 var previous = PreviousKeyword(tokens, wordStart);
                 if (previous == "EXEC" || previous == "EXECUTE")
                 {
-                    AddObjects(items, schema, o => o.Kind == SchemaObjectKind.Procedure, qualify: false);
+                    AddObjects(items, schema, o => o.Kind == SchemaObjectKind.Procedure);
                     AddSchemas(items, schema);
                 }
                 else if (previous != null && s_tableContextKeywords.Contains(previous))
                 {
-                    AddObjects(items, schema, o => o.IsRowSource, qualify: false);
+                    AddObjects(items, schema, o => o.IsRowSource);
                     AddSchemas(items, schema);
                 }
                 else
@@ -265,19 +265,19 @@ namespace SqlLense.Sql
         {
             foreach (var column in obj.Columns)
             {
-                var detail = (includeTable ? obj.Name + "." : string.Empty) + column.Name + " " + column.DataType + (column.IsNullable ? " NULL" : " NOT NULL");
+                var detail = (includeTable ? obj.Name + "." : string.Empty) + column;
                 items.Add(new SqlCompletionItem(column.Name, Quote(column.Name), SqlCompletionKind.Column, detail, "0"));
             }
         }
 
-        private static void AddObjects(List<SqlCompletionItem> items, DatabaseSchema schema, Func<SchemaObject, bool> filter, bool qualify)
+        private static void AddObjects(List<SqlCompletionItem> items, DatabaseSchema schema, Func<SchemaObject, bool> filter)
         {
             foreach (var obj in schema.Objects)
             {
                 if (filter(obj))
                 {
                     var inDefault = schema.Comparer.Equals(obj.Schema, schema.DefaultSchema) || schema.Comparer.Equals(obj.Schema, "dbo");
-                    items.Add(ObjectItem(obj, qualify || !inDefault));
+                    items.Add(ObjectItem(obj, qualify: !inDefault));
                 }
             }
         }
@@ -358,8 +358,7 @@ namespace SqlLense.Sql
             for (var i = tokens.Count - 1; i >= 0; i--)
             {
                 var token = tokens[i];
-                if (token.Offset >= qualifierStart || token.TokenType is TSqlTokenType.WhiteSpace or TSqlTokenType.EndOfFile
-                    or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                if (token.Offset >= qualifierStart || !token.IsSignificant())
                 {
                     continue;
                 }
@@ -436,8 +435,7 @@ namespace SqlLense.Sql
         private static References CollectReferences(IList<TSqlParserToken> tokens, DatabaseSchema schema)
         {
             var result = new References(schema.Comparer);
-            var significant = tokens.Where(t => t.TokenType is not (TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment
-                or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile)).ToList();
+            var significant = tokens.Where(t => t.IsSignificant()).ToList();
             var inFrom = false;
 
             for (var i = 0; i < significant.Count; i++)

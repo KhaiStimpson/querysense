@@ -51,20 +51,20 @@ namespace SqlLense.Vsix.Commands
             var document = caret.Snapshot.GetOpenDocumentInCurrentContextWithChanges();
             if (document == null)
             {
-                await SetStatusAsync("QuerySense: this file is not part of a C# project.");
+                await _package.SetStatusAsync("QuerySense: this file is not part of a C# project.", _package.DisposalToken);
                 return;
             }
 
             var script = await SqlScriptExporter.ExportAsync(document, caret.Position, SqlFormatOptions.Current, _package.DisposalToken).ConfigureAwait(true);
             if (script == null)
             {
-                await SetStatusAsync("QuerySense: put the caret in a SQL string to copy it.");
+                await _package.SetStatusAsync("QuerySense: put the caret in a SQL string to copy it.", _package.DisposalToken);
                 return;
             }
 
             if (!SqlClipboard.TrySetText(script.Text))
             {
-                await SetStatusAsync("QuerySense: the clipboard is in use by another program. Try again.");
+                await _package.SetStatusAsync("QuerySense: the clipboard is in use by another program. Try again.", _package.DisposalToken);
                 return;
             }
 
@@ -72,7 +72,7 @@ namespace SqlLense.Vsix.Commands
                 ? "QuerySense: copied the SQL."
                 : string.Format(CultureInfo.CurrentCulture, "QuerySense: copied the SQL with {0} parameter{1}", script.ParameterCount, script.ParameterCount == 1 ? string.Empty : "s") +
                   (script.UntypedCount == 0 ? "." : string.Format(CultureInfo.CurrentCulture, " ({0} with an unknown type, marked TODO).", script.UntypedCount));
-            await SetStatusAsync(message);
+            await _package.SetStatusAsync(message, _package.DisposalToken);
         }
 
         private IWpfTextView? GetActiveView()
@@ -86,15 +86,6 @@ namespace SqlLense.Vsix.Commands
             }
 
             return componentModel.GetService<IVsEditorAdaptersFactoryService>().GetWpfTextView(vsView);
-        }
-
-        private async Task SetStatusAsync(string text)
-        {
-            await _package.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
-            if (await _package.GetServiceAsync(typeof(SVsStatusbar)) is IVsStatusbar statusBar)
-            {
-                statusBar.SetText(text);
-            }
         }
     }
 }
