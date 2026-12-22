@@ -28,6 +28,16 @@
   no longer takes a source column for the value, breaks on multi-line C#, rounds decimal constants, or
   declares types that SQL Server does not allow for variables.
 
+### Fixed: Visual Studio and the CLI
+
+- Colors you change under *Fonts and Colors* are kept when Visual Studio restarts. The Gauge preset is only
+  applied again when the theme has switched between light and dark.
+- Editor settings apply to files that are already open, and to files opened without a solution.
+- Opening another solution during a schema refresh no longer skips the new solution's refresh on open.
+- `querysense` rejects unknown options, so a typo such as `--databse` no longer overwrites the default
+  snapshot. `--solution` also takes the solution file, and `--help` works after a command.
+- Refreshing the schema reads CLR aggregates, which were reported as unknown functions.
+
 ## 0.3.1 - 2026-12-16
 
 - Sagaro QuerySense is now MIT licensed. `LICENSE` and `THIRD-PARTY-NOTICES.md` ship in the `.vsix`
