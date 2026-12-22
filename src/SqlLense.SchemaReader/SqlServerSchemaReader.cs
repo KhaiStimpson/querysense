@@ -25,7 +25,7 @@ namespace SqlLense.SchemaReader
             FROM sys.objects AS o
             JOIN sys.schemas AS s ON s.schema_id = o.schema_id
             LEFT JOIN sys.columns AS c ON c.object_id = o.object_id AND o.type IN ('U', 'V', 'IF', 'TF', 'FT')
-            WHERE o.type IN ('U', 'V', 'P', 'PC', 'FN', 'FS', 'IF', 'TF', 'FT', 'SN') AND o.is_ms_shipped = 0
+            WHERE o.type IN ('U', 'V', 'P', 'PC', 'FN', 'FS', 'AF', 'IF', 'TF', 'FT', 'SN') AND o.is_ms_shipped = 0
             ORDER BY s.name, o.name, c.column_id
             """;
 
@@ -144,7 +144,7 @@ namespace SqlLense.SchemaReader
         {
             "V" => SchemaObjectKind.View,
             "P" or "PC" => SchemaObjectKind.Procedure,
-            "FN" or "FS" => SchemaObjectKind.ScalarFunction,
+            "FN" or "FS" or "AF" => SchemaObjectKind.ScalarFunction,
             "IF" or "TF" or "FT" => SchemaObjectKind.TableFunction,
             "SN" => SchemaObjectKind.Synonym,
             _ => SchemaObjectKind.Table,

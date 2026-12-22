@@ -36,7 +36,11 @@ public class SchemaReaderTests
     [InlineData("PC", SchemaObjectKind.Procedure)]
     [InlineData("IF", SchemaObjectKind.TableFunction)]
     [InlineData("FN", SchemaObjectKind.ScalarFunction)]
+    [InlineData("AF", SchemaObjectKind.ScalarFunction)]
     [InlineData("SN", SchemaObjectKind.Synonym)]
-    public void MapKind(string code, SchemaObjectKind expected) =>
+    public void MapKind(string code, SchemaObjectKind expected)
+    {
         Assert.Equal(expected, SqlServerSchemaReader.MapKind(code));
+        Assert.Contains($"'{code}'", SqlServerSchemaReader.ObjectsQuery);
+    }
 }

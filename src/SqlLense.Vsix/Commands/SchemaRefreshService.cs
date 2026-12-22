@@ -29,29 +29,84 @@ namespace SqlLense.Vsix.Commands
         private static readonly Guid s_outputPaneGuid = new Guid("0d4e3b3a-1f7e-4d55-9a0c-5a1b1c2d9e77");
 
         private readonly AsyncPackage _package;
-        private int _running;
+        private readonly object _gate = new object();
+        private bool _running;
+        private bool _requestedAgain;
 
         public SchemaRefreshService(AsyncPackage package) => _package = package;
 
-        public bool IsRunning => Volatile.Read(ref _running) != 0;
+        public bool IsRunning
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _running;
+                }
+            }
+        }
 
-        /// <summary>Refreshes the snapshot for the open solution. Safe to call from any thread.</summary>
+        /// <summary>
+        /// Refreshes the snapshot for the open solution. Safe to call from any thread. When another solution
+        /// is opened during a refresh, that one is refreshed next.
+        /// </summary>
         public async Task RefreshAsync(bool interactive, CancellationToken cancellationToken)
         {
-            if (Interlocked.Exchange(ref _running, 1) != 0)
+            lock (_gate)
             {
-                return;
+                if (_running)
+                {
+                    _requestedAgain = true;
+                    return;
+                }
+
+                _running = true;
             }
 
+            string? refreshed = null;
+            var again = true;
+            try
+            {
+                while (again)
+                {
+                    refreshed = await RefreshOpenSolutionAsync(interactive, refreshed, cancellationToken).ConfigureAwait(false);
+                    interactive = false;
+                    lock (_gate)
+                    {
+                        again = _running = _requestedAgain;
+                        _requestedAgain = false;
+                    }
+                }
+            }
+            catch
+            {
+                lock (_gate)
+                {
+                    _running = _requestedAgain = false;
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>Returns the solution folder, which is skipped when it is <paramref name="alreadyRefreshed"/>.</summary>
+        private async Task<string?> RefreshOpenSolutionAsync(bool interactive, string? alreadyRefreshed, CancellationToken cancellationToken)
+        {
             DelayedIndicator? loading = null;
+            string? solutionDir = null;
             try
             {
                 await _package.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
-                var solutionDir = SolutionInfo.GetSolutionDirectory();
+                solutionDir = SolutionInfo.GetSolutionDirectory();
+                if (alreadyRefreshed != null && (solutionDir == null || solutionDir == alreadyRefreshed))
+                {
+                    return solutionDir;
+                }
+
                 if (solutionDir == null)
                 {
                     await ReportAsync("Open a solution before refreshing the database schema.", error: true, interactive, cancellationToken);
-                    return;
+                    return null;
                 }
 
                 var settings = SqlLenseSettings.Load(solutionDir);
@@ -63,7 +118,7 @@ namespace SqlLense.Vsix.Commands
                         _package.ShowOptionPage(typeof(SqlLenseOptionsPage));
                     }
 
-                    return;
+                    return solutionDir;
                 }
 
                 var path = SchemaLocator.GetSnapshotPath(null, solutionDir, settings.DatabaseProfile)!;
@@ -104,10 +159,8 @@ namespace SqlLense.Vsix.Commands
 
                 await ReportAsync("Schema refresh failed: " + ex.Message, error: true, interactive, CancellationToken.None);
             }
-            finally
-            {
-                Volatile.Write(ref _running, 0);
-            }
+
+            return solutionDir;
         }
 
         internal static string BuildConnectionString(SolutionSettings settings)

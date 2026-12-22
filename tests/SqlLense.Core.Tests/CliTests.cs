@@ -14,6 +14,8 @@ public sealed class CliTests : IDisposable
     [InlineData(0, "--help")]
     [InlineData(0, "-h")]
     [InlineData(0, "help")]
+    [InlineData(0, "refresh", "--help")]
+    [InlineData(0, "where", "--solution", ".", "-h")]
     [InlineData(1)]
     public void Usage_goes_to_stdout(int exitCode, params string[] args)
     {
@@ -40,6 +42,14 @@ public sealed class CliTests : IDisposable
         Assert.Equal(Run("where", "--solution", _temp), Run("where"));
     }
 
+    [Fact]
+    public void Solution_may_be_the_solution_file()
+    {
+        var file = Path.Combine(_temp, "App.sln");
+        File.WriteAllText(file, "");
+        Assert.Equal(Run("where", "--solution", _temp), Run("where", "--solution", file));
+    }
+
     [Theory]
     [InlineData("No solution found; pass --solution.", "where")]
     [InlineData("Missing --connection (or QUERYSENSE_CONNECTION).", "refresh")]
@@ -47,6 +57,7 @@ public sealed class CliTests : IDisposable
     [InlineData("Unknown command 'fetch'.", "fetch")]
     [InlineData("Unexpected argument 'x'.", "where", "x")]
     [InlineData("Unexpected argument '--solution'.", "where", "--solution")]
+    [InlineData("Unknown option '--databse'.", "where", "--databse", "Reporting")]
     public void Bad_usage_is_exit_code_1(string error, params string[] args)
     {
         var result = Run(args);

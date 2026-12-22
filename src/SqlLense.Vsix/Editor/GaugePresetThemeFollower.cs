@@ -37,7 +37,7 @@ namespace SqlLense.Vsix.Editor
             ThreadHelper.ThrowIfNotOnUIThread();
             var follower = new GaugePresetThemeFollower(editorFormatMaps.GetEditorFormatMap("text"));
             follower.SeedGaugeDefault();
-            follower.ReapplyIfGauge();
+            follower.ReapplyIfThemeChanged();
             follower._editorFormatMap.FormatMappingChanged += follower.OnFormatMappingChanged;
             return follower;
         }
@@ -68,6 +68,23 @@ namespace SqlLense.Vsix.Editor
             finally
             {
                 SqlLenseSettings.GaugeDefaultSeeded = true;
+            }
+        }
+
+        /// <summary>
+        /// Applying Gauge again would undo colors the user changed since, so it only happens when the last
+        /// time was for the other theme.
+        /// </summary>
+        private void ReapplyIfThemeChanged()
+        {
+            if (SqlLenseSettings.GaugeAppliedDark is not { } appliedDark)
+            {
+                // Applied by a version that did not record the theme.
+                SqlLenseSettings.GaugeAppliedDark = _dark;
+            }
+            else if (appliedDark != _dark)
+            {
+                ReapplyIfGauge();
             }
         }
 
