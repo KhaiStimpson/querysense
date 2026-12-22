@@ -28,15 +28,14 @@ public class DelayedIndicatorTests
     public async Task Slow_work_shows_the_indicator_after_the_delay_and_keeps_it_for_the_minimum()
     {
         var clock = Stopwatch.StartNew();
-        TimeSpan? shownAt = null;
-        var indicator = DelayedIndicator.Start(() => { shownAt = clock.Elapsed; return Task.CompletedTask; });
+        var shown = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var indicator = DelayedIndicator.Start(() => { shown.SetResult(clock.Elapsed); return Task.CompletedTask; });
 
         // The work ends just after the label appears.
-        await Task.Delay(Delay + TimeSpan.FromMilliseconds(50));
+        var shownAt = await shown.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await indicator.CompleteAsync();
 
         Assert.True(indicator.WasShown);
-        Assert.NotNull(shownAt);
         Assert.True(shownAt >= Delay - TimeSpan.FromMilliseconds(15), $"Shown at {shownAt}");
         Assert.True(clock.Elapsed - shownAt >= Minimum - TimeSpan.FromMilliseconds(15), $"Shown for only {clock.Elapsed - shownAt}");
     }

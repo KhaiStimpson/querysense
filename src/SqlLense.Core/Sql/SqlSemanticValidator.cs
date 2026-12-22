@@ -28,7 +28,9 @@ namespace SqlLense.Sql
         private readonly HashSet<TSqlFragment> _handled = new HashSet<TSqlFragment>(ReferenceComparer.Instance);
         private readonly Dictionary<TableReference, RowSource> _sources = new Dictionary<TableReference, RowSource>(ReferenceComparer.Instance);
         private readonly DeclarationCollector _declarations;
+        private readonly Dictionary<string, CommonTableExpression> _ctes;
         private Scope? _scope;
+        private TriggerStatementBody? _trigger;
         private int _suppressColumns;
 
         private SqlSemanticValidator(DatabaseSchema schema, DeclarationCollector declarations)
@@ -36,6 +38,7 @@ namespace SqlLense.Sql
             _schema = schema;
             _cmp = schema.Comparer;
             _declarations = declarations;
+            _ctes = new Dictionary<string, CommonTableExpression>(_cmp);
         }
 
         public static void Validate(TSqlFragment fragment, DatabaseSchema schema, List<SqlDiagnostic> diagnostics, List<SqlSymbol> symbols)
@@ -51,6 +54,28 @@ namespace SqlLense.Sql
         }
 
         // ---------------------------------------------------------------- scopes
+
+        public override void ExplicitVisit(SelectStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(InsertStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(UpdateStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(DeleteStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(MergeStatement node) => WithCtes(node, () => base.ExplicitVisit(node));
+
+        private void WithCtes(StatementWithCtesAndXmlNamespaces statement, Action visit)
+        {
+            _ctes.Clear();
+            foreach (var cte in statement.WithCtesAndXmlNamespaces?.CommonTableExpressions ?? Enumerable.Empty<CommonTableExpression>())
+            {
+                _ctes[cte.ExpressionName.Value] = cte;
+            }
+
+            visit();
+            _ctes.Clear();
+        }
 
         public override void ExplicitVisit(QuerySpecification node)
         {
@@ -71,7 +96,48 @@ namespace SqlLense.Sql
                 }
             }
 
+            foreach (var element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
+            {
+                // A bare name in ORDER BY means the output column first, even when several tables have it.
+                if (GetUnqualifiedName(element.Expression) is { } name && node.SelectElements.Sum(e => CountOutputs(e, name, scope)) == 1)
+                {
+                    scope.OrderByOutputs.Add(element.Expression);
+                }
+            }
+
             WithScope(scope, () => base.ExplicitVisit(node));
+        }
+
+        private static string? GetUnqualifiedName(ScalarExpression expression) =>
+            expression is ColumnReferenceExpression { ColumnType: ColumnType.Regular, MultiPartIdentifier: { Count: 1 } name }
+                ? name.Identifiers[0].Value
+                : null;
+
+        /// <summary>How many output columns called <paramref name="name"/> a select element produces.</summary>
+        private int CountOutputs(SelectElement element, string name, Scope scope)
+        {
+            if (element is SelectStarExpression star)
+            {
+                var qualifier = star.Qualifier?.Identifiers.Select(i => i.Value).ToList();
+                return scope.Sources.Count(s => (qualifier == null || s.MatchesQualifier(qualifier, _cmp)) && s.HasColumn(name, _cmp) == true);
+            }
+
+            return element is SelectScalarExpression scalar && OutputName(scalar) is { } output && _cmp.Equals(output, name) ? 1 : 0;
+        }
+
+        private static string? OutputName(SelectScalarExpression scalar) =>
+            scalar.ColumnName?.Value
+            ?? (scalar.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value;
+
+        public override void ExplicitVisit(BinaryQueryExpression node)
+        {
+            // ORDER BY after UNION names output columns, which no table in an enclosing scope provides.
+            foreach (var element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
+            {
+                _handled.Add(element.Expression);
+            }
+
+            base.ExplicitVisit(node);
         }
 
         public override void ExplicitVisit(UpdateSpecification node)
@@ -152,6 +218,30 @@ namespace SqlLense.Sql
             WithScope(scope, () => base.ExplicitVisit(node));
         }
 
+        public override void ExplicitVisit(OutputIntoClause node)
+        {
+            var target = BuildSource(node.IntoTable);
+            foreach (var column in node.IntoTableColumns)
+            {
+                ValidateTargetColumn(column, target);
+            }
+
+            base.ExplicitVisit(node);
+        }
+
+        public override void ExplicitVisit(CreateTriggerStatement node) => WithTrigger(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(AlterTriggerStatement node) => WithTrigger(node, () => base.ExplicitVisit(node));
+
+        public override void ExplicitVisit(CreateOrAlterTriggerStatement node) => WithTrigger(node, () => base.ExplicitVisit(node));
+
+        private void WithTrigger(TriggerStatementBody node, Action visit)
+        {
+            _trigger = node;
+            visit();
+            _trigger = null;
+        }
+
         private void WithScope(Scope scope, Action visit)
         {
             var saved = _scope;
@@ -192,7 +282,11 @@ namespace SqlLense.Sql
             if (resolved == null)
             {
                 resolved = BuildSource(target);
-                scope.Sources.Add(resolved);
+
+                // "UPDATE Users SET ... FROM Users u": both are the same rows, so the target adds no second source.
+                var sameTable = resolved.Name != null &&
+                    scope.Sources.Count(s => s.Object == resolved.Object && s.Name != null && _cmp.Equals(s.Name, resolved.Name)) == 1;
+                scope.Sources.Add(sameTable ? resolved.QualifiedOnly() : resolved);
             }
 
             AddPseudoSources(scope, resolved);
@@ -274,16 +368,28 @@ namespace SqlLense.Sql
             if (baseName.StartsWith("#", StringComparison.Ordinal))
             {
                 return new RowSource(alias, baseName, null,
-                    _declarations.TempTables.TryGetValue(baseName, out var tempColumns) ? tempColumns : null);
+                    _declarations.CreatedTables.TryGetValue(baseName, out var tempColumns) ? tempColumns : null);
             }
 
-            if (name.SchemaIdentifier == null && _declarations.Ctes.TryGetValue(baseName, out var cte))
+            if (name.SchemaIdentifier == null && _ctes.TryGetValue(baseName, out var cte))
             {
                 var columns = cte.Columns.Count > 0 ? ToSet(cte.Columns.Select(c => c.Value)) : OutputColumns(cte.QueryExpression);
                 return new RowSource(alias, baseName, null, columns);
             }
 
+            if (_trigger != null && name.SchemaIdentifier == null &&
+                (baseName.Equals("inserted", StringComparison.OrdinalIgnoreCase) || baseName.Equals("deleted", StringComparison.OrdinalIgnoreCase)))
+            {
+                var table = _trigger.TriggerObject?.Name;
+                return new RowSource(alias, baseName, table == null || IsExternal(table) ? null : _schema.Find(table.SchemaIdentifier?.Value, table.BaseIdentifier.Value), null);
+            }
+
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
+            if (obj == null && _declarations.CreatedTables.TryGetValue(baseName, out var createdColumns))
+            {
+                return new RowSource(alias, baseName, null, createdColumns);
+            }
+
             if (obj == null || !obj.IsRowSource)
             {
                 ReportInvalidObject(name, o => o.IsRowSource);
@@ -303,8 +409,13 @@ namespace SqlLense.Sql
                 return new RowSource(alias, baseName, null, null);
             }
 
+            if (baseName == "nodes" && name.SchemaIdentifier is { } xmlColumn && !_schema.HasSchema(xmlColumn.Value))
+            {
+                return new RowSource(alias, baseName, null, node.Columns.Count > 0 ? ToSet(node.Columns.Select(c => c.Value)) : null);
+            }
+
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
-            if (obj == null || obj.Kind != SchemaObjectKind.TableFunction)
+            if (obj == null || obj.Kind is not (SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym))
             {
                 ReportInvalidObject(name, o => o.Kind == SchemaObjectKind.TableFunction);
                 return new RowSource(alias, baseName, null, null);
@@ -338,10 +449,10 @@ namespace SqlLense.Sql
                         {
                             case SelectStarExpression:
                                 return null;
+                            case SelectScalarExpression { ColumnName: null } hole when IsPlaceholder(hole.Expression):
+                                return null; // the C# value can add any number of columns
                             case SelectScalarExpression scalar:
-                                var name = scalar.ColumnName?.Value
-                                    ?? (scalar.Expression as ColumnReferenceExpression)?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value;
-                                if (name != null)
+                                if (OutputName(scalar) is { } name)
                                 {
                                     result.Add(name);
                                 }
@@ -359,6 +470,13 @@ namespace SqlLense.Sql
                     return null;
             }
         }
+
+        private static bool IsPlaceholder(ScalarExpression expression) => expression switch
+        {
+            VariableReference variable => SqlEngine.IsPlaceholder(variable.Name),
+            ColumnReferenceExpression column => SqlEngine.IsPlaceholder(column.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value),
+            _ => false,
+        };
 
         private HashSet<string> ToSet(IEnumerable<string> names) => new HashSet<string>(names, _cmp);
 
@@ -405,6 +523,17 @@ namespace SqlLense.Sql
             base.ExplicitVisit(node);
         }
 
+        public override void ExplicitVisit(SelectStarExpression node)
+        {
+            if (_scope != null && _suppressColumns == 0 && node.Qualifier?.Identifiers is { Count: > 0 } qualifier &&
+                !qualifier.Any(i => SqlEngine.IsPlaceholder(i.Value)))
+            {
+                FindSource(qualifier, "*");
+            }
+
+            base.ExplicitVisit(node);
+        }
+
         private void ValidateTargetColumn(ColumnReferenceExpression column, RowSource target)
         {
             var identifiers = column.MultiPartIdentifier?.Identifiers;
@@ -439,7 +568,7 @@ namespace SqlLense.Sql
                 return;
             }
 
-            if (node.ColumnType != ColumnType.Regular && node.ColumnType != ColumnType.Wildcard)
+            if (node.ColumnType != ColumnType.Regular)
             {
                 return;
             }
@@ -450,51 +579,15 @@ namespace SqlLense.Sql
                 return;
             }
 
-            var isWildcard = node.ColumnType == ColumnType.Wildcard;
-            var qualifierCount = isWildcard ? identifiers.Count : identifiers.Count - 1;
-            var column = isWildcard ? null : identifiers[identifiers.Count - 1];
-
-            if (qualifierCount == 0)
+            var column = identifiers[identifiers.Count - 1];
+            if (identifiers.Count == 1)
             {
-                ResolveUnqualified(column!);
+                ResolveUnqualified(node, column);
                 return;
             }
 
-            var qualifier = new List<string>(qualifierCount);
-            for (var i = 0; i < qualifierCount; i++)
-            {
-                qualifier.Add(identifiers[i].Value);
-            }
-
-            RowSource? source = null;
-            for (var scope = _scope; scope != null && source == null; scope = scope.Parent)
-            {
-                source = scope.Sources.FirstOrDefault(s => s.MatchesQualifier(qualifier, _cmp));
-            }
-
+            var source = FindSource(identifiers.Take(identifiers.Count - 1).ToList(), column.Value);
             if (source == null)
-            {
-                if (qualifier.Count == 1 &&
-                    (_cmp.Equals(qualifier[0], "inserted") || _cmp.Equals(qualifier[0], "deleted")))
-                {
-                    return; // trigger bodies and OUTPUT clauses outside a DML scope
-                }
-
-                var text = string.Join(".", identifiers.Take(qualifierCount).Select(i => i.Value)) + (column == null ? string.Empty : "." + column.Value);
-                var first = identifiers[0];
-                var last = identifiers[qualifierCount - 1];
-                var suggestions = NameSuggester.Suggest(qualifier[qualifier.Count - 1], AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).Select(s => s.ExposedName).Where(n => n != null)!);
-                _diagnostics.Add(new SqlDiagnostic(
-                    SqlDiagnosticKind.UnboundIdentifier,
-                    first.StartOffset,
-                    last.StartOffset + last.FragmentLength - first.StartOffset,
-                    $"The multi-part identifier '{text}' could not be bound.",
-                    qualifier[qualifier.Count - 1],
-                    suggestions));
-                return;
-            }
-
-            if (column == null)
             {
                 return;
             }
@@ -510,7 +603,41 @@ namespace SqlLense.Sql
             }
         }
 
-        private void ResolveUnqualified(Identifier column)
+        /// <summary>The row source a qualifier names, or null after reporting that there is none.</summary>
+        private RowSource? FindSource(IList<Identifier> identifiers, string columnText)
+        {
+            var qualifier = identifiers.Select(i => i.Value).ToList();
+            RowSource? source = null;
+            for (var scope = _scope; scope != null && source == null; scope = scope.Parent)
+            {
+                source = scope.Sources.FirstOrDefault(s => s.MatchesQualifier(qualifier, _cmp));
+            }
+
+            if (source == null)
+            {
+                if (qualifier.Count == 1 &&
+                    (_cmp.Equals(qualifier[0], "inserted") || _cmp.Equals(qualifier[0], "deleted")))
+                {
+                    return null; // trigger bodies and OUTPUT clauses outside a DML scope
+                }
+
+                var text = string.Join(".", qualifier) + "." + columnText;
+                var first = identifiers[0];
+                var last = identifiers[identifiers.Count - 1];
+                var suggestions = NameSuggester.Suggest(qualifier[qualifier.Count - 1], AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).Select(s => s.ExposedName).Where(n => n != null)!);
+                _diagnostics.Add(new SqlDiagnostic(
+                    SqlDiagnosticKind.UnboundIdentifier,
+                    first.StartOffset,
+                    last.StartOffset + last.FragmentLength - first.StartOffset,
+                    $"The multi-part identifier '{text}' could not be bound.",
+                    qualifier[qualifier.Count - 1],
+                    suggestions));
+            }
+
+            return source;
+        }
+
+        private void ResolveUnqualified(ColumnReferenceExpression node, Identifier column)
         {
             var name = column.Value;
             for (var scope = _scope; scope != null; scope = scope.Parent)
@@ -549,7 +676,7 @@ namespace SqlLense.Sql
 
                 if (matchCount > 1)
                 {
-                    if (!anyUnknown)
+                    if (!anyUnknown && !scope.OrderByOutputs.Contains(node))
                     {
                         _diagnostics.Add(new SqlDiagnostic(
                             SqlDiagnosticKind.AmbiguousColumn, column.StartOffset, column.FragmentLength,
@@ -589,7 +716,7 @@ namespace SqlLense.Sql
 
             var baseName = name.BaseIdentifier.Value;
             var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
-            if (obj == null || obj.Kind != SchemaObjectKind.Procedure)
+            if (obj == null || obj.Kind is not (SchemaObjectKind.Procedure or SchemaObjectKind.Synonym))
             {
                 // System procedures (sp_executesql, sp_rename, xp_...) live in master/sys and are not captured.
                 if (baseName.StartsWith("sp_", StringComparison.OrdinalIgnoreCase) ||
@@ -742,6 +869,9 @@ namespace SqlLense.Sql
 
             public List<RowSource> Sources { get; } = new List<RowSource>();
 
+            /// <summary>ORDER BY expressions that name exactly one output column of this query.</summary>
+            public HashSet<TSqlFragment> OrderByOutputs { get; } = new HashSet<TSqlFragment>(ReferenceComparer.Instance);
+
             public void AddSelectAlias(string alias, StringComparer comparer) =>
                 (_selectAliases ??= new HashSet<string>(comparer)).Add(alias);
 
@@ -770,7 +900,7 @@ namespace SqlLense.Sql
             /// <summary>Explicitly known column names (derived tables, CTEs, temp tables); null when unknown.</summary>
             public HashSet<string>? Columns { get; }
 
-            /// <summary>The <c>inserted</c>/<c>deleted</c> pseudo tables: only reachable by qualified names.</summary>
+            /// <summary>Only reachable by qualified names, such as the <c>inserted</c>/<c>deleted</c> pseudo tables.</summary>
             public bool IsPseudo { get; }
 
             public string? ExposedName => Alias ?? Name;
@@ -779,6 +909,8 @@ namespace SqlLense.Sql
                 Object != null ? Object.Columns.Select(c => c.Name) : (IEnumerable<string>?)Columns ?? Array.Empty<string>();
 
             public RowSource WithAlias(string alias) => new RowSource(alias, Name, Object, Columns, IsPseudo);
+
+            public RowSource QualifiedOnly() => new RowSource(Alias, Name, Object, Columns, isPseudo: true);
 
             public RowSource AsPseudo(string name) => new RowSource(name, null, Object, Columns, isPseudo: true);
 
@@ -811,7 +943,7 @@ namespace SqlLense.Sql
             }
         }
 
-        /// <summary>Pre-pass collecting names declared anywhere in the script (CTEs, temp tables, table variables).</summary>
+        /// <summary>Pre-pass collecting names declared anywhere in the script (created tables and table variables).</summary>
         private sealed class DeclarationCollector : TSqlFragmentVisitor
         {
             private readonly StringComparer _cmp;
@@ -819,25 +951,23 @@ namespace SqlLense.Sql
             public DeclarationCollector(StringComparer comparer)
             {
                 _cmp = comparer;
-                Ctes = new Dictionary<string, CommonTableExpression>(comparer);
-                TempTables = new Dictionary<string, HashSet<string>?>(comparer);
+                CreatedTables = new Dictionary<string, HashSet<string>?>(comparer);
                 TableVariables = new Dictionary<string, HashSet<string>?>(comparer);
             }
 
-            public Dictionary<string, CommonTableExpression> Ctes { get; }
-
-            public Dictionary<string, HashSet<string>?> TempTables { get; }
+            /// <summary>Temp and permanent tables by name without schema; null columns when they are not known.</summary>
+            public Dictionary<string, HashSet<string>?> CreatedTables { get; }
 
             public Dictionary<string, HashSet<string>?> TableVariables { get; }
 
-            public override void Visit(CommonTableExpression node) => Ctes[node.ExpressionName.Value] = node;
+            public override void Visit(CreateTableStatement node) =>
+                CreatedTables[node.SchemaObjectName.BaseIdentifier.Value] = Columns(node.Definition);
 
-            public override void Visit(CreateTableStatement node)
+            public override void Visit(AlterTableAddTableElementStatement node)
             {
-                var name = node.SchemaObjectName.BaseIdentifier.Value;
-                if (name.StartsWith("#", StringComparison.Ordinal))
+                if (CreatedTables.TryGetValue(node.SchemaObjectName.BaseIdentifier.Value, out var columns))
                 {
-                    TempTables[name] = Columns(node.Definition);
+                    columns?.UnionWith(node.Definition.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value));
                 }
             }
 
@@ -846,11 +976,11 @@ namespace SqlLense.Sql
 
             public override void Visit(SelectStatement node)
             {
-                // SELECT ... INTO #t: columns depend on the query, treat as unknown.
+                // SELECT ... INTO t: columns depend on the query, treat as unknown.
                 var into = node.Into?.BaseIdentifier.Value;
-                if (into != null && into.StartsWith("#", StringComparison.Ordinal) && !TempTables.ContainsKey(into))
+                if (into != null && !CreatedTables.ContainsKey(into))
                 {
-                    TempTables[into] = null;
+                    CreatedTables[into] = null;
                 }
             }
 

@@ -55,6 +55,22 @@ public class AliasColoringTests
     }
 
     [Fact]
+    public void SelectAlias_IsNotAReference_InsideOver()
+    {
+        const string sql = "SELECT Total * 2 AS Total, ROW_NUMBER() OVER (ORDER BY Total) AS Rn FROM Orders ORDER BY Total";
+        Assert.Equal(new[] { "Total=0d", "Rn=1d", "Total=0r" }, Render(sql));
+    }
+
+    [Fact]
+    public void AliasAfterAs_MayBeASoftKeyword_InUnparsableSql()
+    {
+        const string sql = "MERGE INTO Customers AS target USING Orders AS source ON target.Id = source.";
+        Assert.Equal(
+            new[] { "Customers=0a", "target=0d", "Orders=1a", "source=1d", "target=0r", "source=1r" },
+            Render(sql));
+    }
+
+    [Fact]
     public void OrderByAfterUnion_SeesFirstQueryAliases()
     {
         const string sql = "SELECT Id AS Key1 FROM Customers UNION SELECT Id FROM Orders ORDER BY Key1";

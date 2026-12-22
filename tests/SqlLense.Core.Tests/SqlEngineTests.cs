@@ -1,3 +1,4 @@
+using SqlLense.Schema;
 using SqlLense.Sql;
 using Xunit;
 
@@ -57,6 +58,28 @@ public class SqlEngineTests
     [InlineData("SELECT __querysense_p0 FROM Customers")]
     [InlineData("SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY Id")]
     [InlineData("SELECT Id FROM CUSTOMERS WHERE name = 'a'")]
+    [InlineData("SELECT c.Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    [InlineData("SELECT c.Id AS Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id DESC")]
+    [InlineData("SELECT c.* FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    [InlineData("SELECT x.Name FROM (SELECT @__querysense_p0 FROM Customers) x")]
+    [InlineData("SELECT x.Name FROM (SELECT Id, __querysense_p0 FROM Customers) x")]
+    [InlineData("WITH t AS (SELECT __querysense_p0 FROM Customers) SELECT Name FROM t")]
+    [InlineData("DECLARE @ids TABLE (CustomerId int); INSERT INTO Customers (Name) OUTPUT inserted.Id INTO @ids (CustomerId) VALUES (@n)")]
+    [InlineData("DECLARE @ids TABLE (OldId int); DELETE FROM Customers OUTPUT deleted.Id INTO @ids (OldId) WHERE Id = 1")]
+    [InlineData("WITH t AS (SELECT Id FROM Customers) SELECT Id FROM t; WITH t AS (SELECT Total FROM Orders) SELECT Total FROM t")]
+    [InlineData("CREATE TABLE Foo (A int); SELECT A FROM Foo")]
+    [InlineData("SELECT * INTO Foo FROM Customers; SELECT Id FROM Foo")]
+    [InlineData("CREATE TABLE #t (A int); ALTER TABLE #t ADD B int; SELECT A, B FROM #t")]
+    [InlineData("CREATE TRIGGER trg ON Customers AFTER INSERT AS SELECT Id FROM inserted")]
+    [InlineData("ALTER TRIGGER trg ON Customers AFTER UPDATE AS UPDATE c SET Name = d.Name FROM Customers c JOIN deleted d ON d.Id = c.Id")]
+    [InlineData("UPDATE Customers SET Name = 'x' FROM Customers c WHERE Id = 1")]
+    [InlineData("DELETE FROM Customers FROM Customers c WHERE Id = 1")]
+    [InlineData("INSERT INTO OrderLines (OrderId) SELECT Id FROM Customers UNION SELECT Id FROM Orders ORDER BY Id")]
+    [InlineData("INSERT INTO Orders (Total) SELECT Id AS N FROM Customers UNION SELECT Id FROM Orders ORDER BY N")]
+    [InlineData("SELECT n.x.value('.', 'int') FROM Customers CROSS APPLY Data.nodes('/a') n(x)")]
+    [InlineData("INSERT INTO Customers (Name) OUTPUT inserted.* VALUES (@n)")]
+    [InlineData("SELECT dbo.Customers.* FROM dbo.Customers")]
+    [InlineData("SELECT __querysense_p0.* FROM Customers c")]
     public void ValidSql_ProducesNoDiagnostics(string sql) => AssertClean(sql);
 
     [Fact]
@@ -139,6 +162,49 @@ public class SqlEngineTests
     [Fact]
     public void SyntaxError_NextToPlaceholder_IsSuppressed() =>
         Assert.Empty(Analyze("SELECT * FROM Customers ORDER BY @__querysense_p0 @__querysense_p1"));
+
+    [Theory]
+    [InlineData("SELECT c.Id, o.Id FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    [InlineData("SELECT c.Name FROM Customers c JOIN Orders o ON o.CustomerId = c.Id ORDER BY Id")]
+    public void AmbiguousColumn_InOrderBy(string sql) => AssertSingle(sql, SqlDiagnosticKind.AmbiguousColumn, "Id");
+
+    [Fact]
+    public void UnknownColumn_InOutputInto() =>
+        AssertSingle("DECLARE @t TABLE (A int); DELETE FROM Customers OUTPUT deleted.Id INTO @t (B)", SqlDiagnosticKind.InvalidColumn, "B");
+
+    [Fact]
+    public void Cte_IsNotVisibleToTheNextStatement() =>
+        AssertSingle("WITH t AS (SELECT Id FROM Customers) SELECT Id FROM t; SELECT Id FROM t", SqlDiagnosticKind.InvalidObject, "t");
+
+    [Fact]
+    public void UnknownColumn_OfATableTheScriptCreates() =>
+        AssertSingle("CREATE TABLE Foo (A int); SELECT B FROM Foo", SqlDiagnosticKind.InvalidColumn, "B");
+
+    [Fact]
+    public void UnknownColumn_InTriggerTable() =>
+        AssertSingle("CREATE TRIGGER trg ON Customers AFTER INSERT AS SELECT Total FROM inserted", SqlDiagnosticKind.InvalidColumn, "Total");
+
+    [Fact]
+    public void InsertedTable_OutsideATrigger() =>
+        AssertSingle("SELECT Id FROM inserted", SqlDiagnosticKind.InvalidObject, "inserted");
+
+    [Theory]
+    [InlineData("EXEC Syn @anything = 1")]
+    [InlineData("SELECT Anything FROM Syn(1)")]
+    [InlineData("SELECT Anything FROM Syn")]
+    [InlineData("SELECT dbo.Syn(1)")]
+    public void Synonym_CanStandForAnyObject(string sql)
+    {
+        var schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
+        Assert.Empty(SqlEngine.Analyze(sql, schema).Diagnostics);
+    }
+
+    [Fact]
+    public void UnknownAlias_WithStar()
+    {
+        var d = AssertSingle("SELECT x.* FROM Customers c", SqlDiagnosticKind.UnboundIdentifier, "x");
+        Assert.Equal("The multi-part identifier 'x.*' could not be bound.", d.Message);
+    }
 
     [Fact]
     public void WithoutSchema_OnlySyntaxIsChecked()

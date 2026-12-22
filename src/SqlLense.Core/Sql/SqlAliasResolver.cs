@@ -337,6 +337,15 @@ namespace SqlLense.Sql
                 _orderBy--;
             }
 
+            /// <summary>ORDER BY in a window sorts input rows, so it cannot see select-list aliases.</summary>
+            public override void ExplicitVisit(OverClause node)
+            {
+                var saved = _orderBy;
+                _orderBy = -1;
+                base.ExplicitVisit(node);
+                _orderBy = saved;
+            }
+
             /// <summary>UPDATE c SET ... FROM Customers c: the target names an alias from the FROM clause.</summary>
             private void VisitDml(TableReference? target, FromClause? from, Action visitChildren)
             {
@@ -839,12 +848,13 @@ namespace SqlLense.Sql
 
             private static int? AliasAt(List<TSqlParserToken> t, int index)
             {
-                if (index < t.Count && t[index].TokenType == TSqlTokenType.As)
+                var afterAs = index < t.Count && t[index].TokenType == TSqlTokenType.As;
+                if (afterAs)
                 {
                     index++;
                 }
 
-                return IsName(t, index) && !SqlClassifier.IsSoftKeyword(t[index].Text) &&
+                return IsName(t, index) && (afterAs || !SqlClassifier.IsSoftKeyword(t[index].Text)) &&
                     !(index + 1 < t.Count && t[index + 1].TokenType is TSqlTokenType.Dot or TSqlTokenType.LeftParenthesis)
                     ? index
                     : null;

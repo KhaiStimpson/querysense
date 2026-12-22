@@ -59,6 +59,22 @@ public class CompletionAndClassificationTests
     public void AfterExec_OffersProcedures() =>
         Assert.Contains("GetCustomer", Labels(Complete("EXEC |")));
 
+    [Theory]
+    [InlineData("EXEC dbo.|")]
+    [InlineData("EXEC [dbo].|")]
+    public void AfterExecSchemaDot_OffersOnlyProcedures(string markup) =>
+        Assert.Equal(new[] { "GetCustomer" }, Labels(Complete(markup)));
+
+    [Theory]
+    [InlineData("SELECT * FROM [Cu|]", "[Cu]")]
+    [InlineData("SELECT * FROM [Cu|", "[Cu")]
+    [InlineData("SELECT * FROM Cu|]", "Cu")]
+    public void BracketedName_IsReplacedWhole(string markup, string replaced)
+    {
+        var result = Complete(markup);
+        Assert.Equal(replaced, markup.Replace("|", "").Substring(result.ReplaceStart, result.ReplaceLength));
+    }
+
     [Fact]
     public void InsideSqlStringLiteral_OffersNothing() =>
         Assert.Null(SqlCompletionEngine.GetCompletions("SELECT * FROM Customers WHERE Name = 'ab'", 40, TestSchema.Shop));
@@ -69,6 +85,27 @@ public class CompletionAndClassificationTests
         const string sql = "SELECT c.Email FROM Customers c WHERE";
         var symbol = SqlCompletionEngine.FindSymbol(sql, sql.IndexOf("Email", StringComparison.Ordinal), TestSchema.Shop);
         Assert.Equal("Email", symbol!.Column!.Name);
+    }
+
+    [Fact]
+    public async Task Snapshot_LockedOnFirstRead_IsRetried()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "qs-locked-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            SchemaSnapshotSerializer.Save(TestSchema.Shop, path);
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Assert.Null(SchemaCache.TryGet(path));
+            }
+
+            await Task.Delay(SchemaCache.RecheckInterval + TimeSpan.FromMilliseconds(100));
+            Assert.NotNull(SchemaCache.TryGet(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
