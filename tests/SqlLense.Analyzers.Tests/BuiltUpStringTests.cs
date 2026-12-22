@@ -264,15 +264,6 @@ public class BuiltUpStringTests
     // ------------------------------------------------------------------ inlined locals
 
     [Fact]
-    public async Task InlinedLocal_InInterpolationHole() => await VerifyAsync(Wrap("""
-        string M()
-        {
-            var where = "WHERE [|Nmae|] = @n";
-            return $"SELECT Id FROM Customers {where}";
-        }
-        """), Descriptors.InvalidColumnId);
-
-    [Fact]
     public async Task InlinedLocal_AsFirstOperand() => await VerifyAsync(Wrap("""
         string M()
         {

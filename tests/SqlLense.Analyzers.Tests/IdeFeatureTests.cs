@@ -4,46 +4,24 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Completion;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Host.Mef;
 using Microsoft.CodeAnalysis.Text;
 using SqlLense.CodeFixes;
 using Xunit;
+using static SqlLense.Analyzers.Tests.AnalyzerHarness;
 
 namespace SqlLense.Analyzers.Tests;
 
 public class IdeFeatureTests
 {
-    private static readonly MefHostServices s_host = MefHostServices.Create(
-        MefHostServices.DefaultAssemblies
-            .Add(typeof(Microsoft.CodeAnalysis.Completion.CompletionService).Assembly)
-            .Add(System.Reflection.Assembly.Load("Microsoft.CodeAnalysis.CSharp.Features"))
-            .Add(typeof(SqlCompletionProvider).Assembly)
-            .Distinct());
-
-    private static Document CreateDocument(string source, string schemaProperty = SchemaResolver.SchemaPathProperty)
-    {
-        var workspace = new AdhocWorkspace(s_host);
-        var project = workspace.AddProject(ProjectInfo.Create(
-                ProjectId.CreateNewId(), VersionStamp.Create(), "Test", "Test", LanguageNames.CSharp,
-                filePath: "/test/Test.csproj",
-                metadataReferences: AnalyzerHarness.References,
-                parseOptions: new Microsoft.CodeAnalysis.CSharp.CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Latest)));
-        project = project.AddAnalyzerConfigDocument(
-            ".globalconfig",
-            SourceText.From($"is_global = true\n{schemaProperty} = {AnalyzerHarness.SchemaPath}\n"),
-            filePath: "/test/.globalconfig").Project;
-        return project.AddDocument("Test.cs", SourceText.From(source), filePath: "/test/Test.cs");
-    }
-
     [Theory]
     [InlineData(SchemaResolver.SchemaPathProperty)]
     [InlineData(SchemaResolver.LegacySchemaPathProperty)]
     public void Snapshot_IsFoundThroughThePropertyAndItsAlias(string property) =>
-        Assert.Equal(AnalyzerHarness.SchemaPath, WorkspaceSchema.GetSnapshotPath(CreateDocument("class C { }", property)));
+        Assert.Equal(SchemaPath, WorkspaceSchema.GetSnapshotPath(CreateDocument("class C { }", property)));
 
     private static async Task<string> ApplyFixAsync(string source, string title)
     {
-        var diagnostics = await AnalyzerHarness.GetDiagnosticsAsync(source);
+        var diagnostics = await GetDiagnosticsAsync(source);
         return await ApplyFixAsync(source, Assert.Single(diagnostics), title);
     }
 
@@ -182,6 +160,6 @@ public class IdeFeatureTests
             """;
         var fixedSource = await ApplyFixAsync(source, "Ignore SQL in this string");
         Assert.Contains("sql += /* querysense:ignore */ \" WHERE", fixedSource);
-        Assert.Empty(await AnalyzerHarness.GetDiagnosticsAsync(fixedSource));
+        Assert.Empty(await GetDiagnosticsAsync(fixedSource));
     }
 }

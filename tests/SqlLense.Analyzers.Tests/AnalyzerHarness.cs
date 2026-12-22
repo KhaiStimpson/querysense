@@ -3,7 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Host.Mef;
 using Microsoft.CodeAnalysis.Text;
+using SqlLense.CodeFixes;
 using SqlLense.Core.Tests;
 using SqlLense.Schema;
 using Xunit;
@@ -36,6 +38,31 @@ internal static class AnalyzerHarness
             new[] { CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Latest), path: "/test/Test.cs") },
             References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+    private static readonly MefHostServices s_host = MefHostServices.Create(
+        MefHostServices.DefaultAssemblies
+            .Add(typeof(Microsoft.CodeAnalysis.Completion.CompletionService).Assembly)
+            .Add(System.Reflection.Assembly.Load("Microsoft.CodeAnalysis.CSharp.Features"))
+            .Add(typeof(SqlCompletionProvider).Assembly)
+            .Distinct());
+
+    /// <summary>A workspace document for IDE features, whose project names the test schema in <paramref name="schemaProperty"/>.</summary>
+    public static Document CreateDocument(
+        string source, string schemaProperty = SchemaResolver.SchemaPathProperty, LanguageVersion version = LanguageVersion.Latest)
+    {
+        var workspace = new AdhocWorkspace(s_host);
+        var project = workspace.AddProject(ProjectInfo.Create(
+                ProjectId.CreateNewId(), VersionStamp.Create(), "Test", "Test", LanguageNames.CSharp,
+                filePath: "/test/Test.csproj",
+                metadataReferences: References,
+                compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary),
+                parseOptions: new CSharpParseOptions(version)));
+        project = project.AddAnalyzerConfigDocument(
+            ".globalconfig",
+            SourceText.From($"is_global = true\n{schemaProperty} = {SchemaPath}\n"),
+            filePath: "/test/.globalconfig").Project;
+        return project.AddDocument("Test.cs", SourceText.From(source), filePath: "/test/Test.cs");
+    }
 
     public static AnalyzerOptions Options(bool withSchema) =>
         new(ImmutableArray<AdditionalText>.Empty, new TestOptionsProvider(withSchema
@@ -123,7 +150,7 @@ internal static class AnalyzerHarness
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => DictionaryOptions.Empty;
     }
 
-    private sealed class DictionaryOptions : AnalyzerConfigOptions
+    public sealed class DictionaryOptions : AnalyzerConfigOptions
     {
         public static readonly DictionaryOptions Empty = new(new Dictionary<string, string>());
 

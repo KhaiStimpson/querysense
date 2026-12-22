@@ -2,7 +2,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Host.Mef;
 using Microsoft.CodeAnalysis.Text;
 using SqlLense.CodeFixes;
 using SqlLense.Sql;
@@ -22,21 +21,8 @@ public class SqlStringActionTests
         }
         """;
 
-    private static Document CreateDocument(string source, LanguageVersion version = LanguageVersion.Latest)
-    {
-        var workspace = new AdhocWorkspace(MefHostServices.DefaultHost);
-        var project = workspace.AddProject(ProjectInfo.Create(
-                ProjectId.CreateNewId(), VersionStamp.Create(), "Test", "Test", LanguageNames.CSharp,
-                filePath: "/test/Test.csproj",
-                metadataReferences: AnalyzerHarness.References,
-                compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary),
-                parseOptions: new CSharpParseOptions(version)));
-        project = project.AddAnalyzerConfigDocument(
-            ".globalconfig",
-            SourceText.From($"is_global = true\n{SchemaResolver.SchemaPathProperty} = {AnalyzerHarness.SchemaPath}\n"),
-            filePath: "/test/.globalconfig").Project;
-        return project.AddDocument("Test.cs", SourceText.From(source.Replace("\r\n", "\n")), filePath: "/test/Test.cs");
-    }
+    private static Document CreateDocument(string source, LanguageVersion version = LanguageVersion.Latest) =>
+        AnalyzerHarness.CreateDocument(source.Replace("\r\n", "\n"), version: version);
 
     private static async Task<List<CodeAction>> GetActionsAsync(Document document, string source, string at)
     {

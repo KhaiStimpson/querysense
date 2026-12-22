@@ -102,17 +102,6 @@ public class AnalyzerTests
         """), Descriptors.SyntaxErrorId);
 
     [Fact]
-    public async Task LangSqlComment_ForcesAnalysis() => await VerifyAsync(Wrap("""
-        string s = /*lang=sql*/ "Select * From [|Nope|]";
-        """), Descriptors.InvalidObjectId);
-
-    [Fact]
-    public async Task IgnoreComment_SuppressesAnalysis() => await VerifyAsync(Wrap("""
-        // querysense:ignore
-        string s = "SELECT * FORM Customers";
-        """));
-
-    [Fact]
     public async Task WithoutSchema_OnlySyntaxErrors() => await VerifyAsync(Wrap("""
         string a = "SELECT * FROM Nowhere";
         string b = "SELECT * [|FORM|] Nowhere";

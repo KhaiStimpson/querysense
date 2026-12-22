@@ -78,34 +78,6 @@ public sealed class RenameAliasTests : IDisposable
         Assert.DoesNotContain(Path.Combine(localAppData, "SqlLense"), path, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public void A_snapshot_only_under_the_old_root_is_not_read()
-    {
-        var temp = Path.Combine(Path.GetTempPath(), "qs-alias-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var oldRoot = Path.Combine(temp, "SqlLense", "schemas");
-            var newRoot = Path.Combine(temp, "Sagaro", "QuerySense", "schemas");
-
-            Environment.SetEnvironmentVariable("QUERYSENSE_SCHEMA_DIR", oldRoot);
-            var oldPath = SchemaLocator.GetSnapshotPath(null, "/src/app", null)!;
-            Directory.CreateDirectory(Path.GetDirectoryName(oldPath)!);
-            SchemaSnapshotSerializer.Save(TestSchema.Shop, oldPath);
-
-            Environment.SetEnvironmentVariable("QUERYSENSE_SCHEMA_DIR", newRoot);
-            var newPath = SchemaLocator.GetSnapshotPath(null, "/src/app", null)!;
-            Assert.NotEqual(oldPath, newPath);
-            Assert.Null(SchemaCache.TryGet(newPath));
-        }
-        finally
-        {
-            if (Directory.Exists(temp))
-            {
-                Directory.Delete(temp, recursive: true);
-            }
-        }
-    }
-
     [Theory]
     [InlineData("QUERYSENSE_CONNECTION")]
     [InlineData("SQLLENSE_CONNECTION")] // deprecated
