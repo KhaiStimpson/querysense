@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -54,38 +53,8 @@ namespace SqlLense.Analyzers.CSharp
     /// <c>StringBuilder</c>. Everything is syntactic except resolving constants, which uses the semantic
     /// model only when one is supplied.
     /// </summary>
-    public static class SqlStringExtractor
+    public static partial class SqlStringExtractor
     {
-        private static readonly HashSet<string> s_sqlMethodNames = new HashSet<string>(StringComparer.Ordinal)
-        {
-            // Dapper
-            "Query", "QueryAsync", "QueryFirst", "QueryFirstAsync", "QueryFirstOrDefault", "QueryFirstOrDefaultAsync",
-            "QuerySingle", "QuerySingleAsync", "QuerySingleOrDefault", "QuerySingleOrDefaultAsync", "QueryMultiple",
-            "QueryMultipleAsync", "QueryUnbufferedAsync", "Execute", "ExecuteAsync", "ExecuteScalar", "ExecuteScalarAsync",
-            "ExecuteReader", "ExecuteReaderAsync",
-
-            // Entity Framework Core / EF6
-            "FromSqlRaw", "FromSqlInterpolated", "FromSql", "ExecuteSqlRaw", "ExecuteSqlRawAsync", "ExecuteSqlInterpolated",
-            "ExecuteSqlInterpolatedAsync", "ExecuteSql", "ExecuteSqlAsync", "SqlQuery", "SqlQueryRaw", "ExecuteSqlCommand",
-            "ExecuteSqlCommandAsync",
-        };
-
-        /// <summary>APIs whose SQL string uses <c>{0}</c> items as parameters (never substituted as text).</summary>
-        private static readonly HashSet<string> s_formatParameterMethodNames = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "FromSqlRaw", "ExecuteSqlRaw", "ExecuteSqlRawAsync", "SqlQueryRaw", "SqlQuery", "ExecuteSqlCommand", "ExecuteSqlCommandAsync",
-        };
-
-        private static readonly HashSet<string> s_sqlCommandTypes = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "SqlCommand", "SqlDataAdapter", "OleDbCommand", "OdbcCommand", "DbCommand", "CommandDefinition",
-        };
-
-        private static readonly HashSet<string> s_sqlParameterNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "sql", "sqlText", "commandText", "cmdText", "query", "sqlQuery", "selectCommandText",
-        };
-
         /// <summary>
         /// True for the outermost node of a string expression: a literal or interpolated string that is
         /// not an operand of a concatenation, the top of a concatenation chain, or the first string
@@ -171,15 +140,6 @@ namespace SqlLense.Analyzers.CSharp
             var node = SkipParenthesesUp(outer);
             return node.Parent is ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } } ? invocation : null;
         }
-
-        /// <summary>APIs whose <c>{0}</c> format items (or interpolation holes) are sent as SQL parameters.</summary>
-        public static bool IsParameterizingMethod(string name) =>
-            s_formatParameterMethodNames.Contains(name) || s_interpolatedParameterMethodNames.Contains(name);
-
-        private static readonly HashSet<string> s_interpolatedParameterMethodNames = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "FromSqlInterpolated", "FromSql", "ExecuteSqlInterpolated", "ExecuteSqlInterpolatedAsync", "ExecuteSql", "ExecuteSqlAsync", "SqlQuery",
-        };
 
         /// <summary>
         /// Extracts the SQL of a root string expression. A piece of a string built up over several
@@ -712,66 +672,7 @@ namespace SqlLense.Analyzers.CSharp
             }
         }
 
-        // ------------------------------------------------------------------ context
-
-        /// <summary>Syntactic check for "this string flows into a SQL API" (no semantic model needed).</summary>
-        internal static bool IsSqlContext(ExpressionSyntax root)
-        {
-            var node = SkipParenthesesUp(root);
-            switch (node.Parent)
-            {
-                case ArgumentSyntax argument:
-                    if (argument.NameColon != null)
-                    {
-                        return s_sqlParameterNames.Contains(argument.NameColon.Name.Identifier.ValueText);
-                    }
-
-                    if (argument.Parent is not BaseArgumentListSyntax list)
-                    {
-                        return false;
-                    }
-
-                    var index = list.Arguments.IndexOf(argument);
-                    switch (list.Parent)
-                    {
-                        case InvocationExpressionSyntax invocation:
-                            var name = MethodName(invocation.Expression);
-                            return name != null && index <= 1 && s_sqlMethodNames.Contains(name);
-                        case ObjectCreationExpressionSyntax creation:
-                            return index == 0 && s_sqlCommandTypes.Contains(TypeName(creation.Type));
-                        default:
-                            return false;
-                    }
-
-                case AssignmentExpressionSyntax assignment when assignment.Right == node:
-                    return MemberName(assignment.Left) is "CommandText" || IsSqlName(MemberName(assignment.Left));
-
-                case EqualsValueClauseSyntax equals:
-                    return equals.Parent switch
-                    {
-                        VariableDeclaratorSyntax declarator => IsSqlName(declarator.Identifier.ValueText),
-                        PropertyDeclarationSyntax property => IsSqlName(property.Identifier.ValueText),
-                        ParameterSyntax parameter => IsSqlName(parameter.Identifier.ValueText),
-                        _ => false,
-                    };
-
-                case ArrowExpressionClauseSyntax arrow:
-                    return arrow.Parent switch
-                    {
-                        PropertyDeclarationSyntax property => IsSqlName(property.Identifier.ValueText),
-                        MethodDeclarationSyntax method => IsSqlName(method.Identifier.ValueText),
-                        _ => false,
-                    };
-
-                default:
-                    return false;
-            }
-        }
-
-        /// <summary>Names such as <c>sql</c>, <c>GetUsersSql</c>, <c>selectQuery</c>.</summary>
-        private static bool IsSqlName(string? name) =>
-            name != null &&
-            (name.EndsWith("sql", StringComparison.OrdinalIgnoreCase) || name.EndsWith("query", StringComparison.OrdinalIgnoreCase));
+        // ------------------------------------------------------------------ syntax helpers
 
         private static string? MethodName(ExpressionSyntax expression) => expression switch
         {
@@ -814,146 +715,6 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             return node;
-        }
-
-        // ------------------------------------------------------------------ comment directives
-
-        [Flags]
-        private enum Directive
-        {
-            None = 0,
-            LangSql = 1,
-            Ignore = 2,
-        }
-
-        /// <summary>
-        /// Comments that turn SQL analysis off for a string. <c>querysense:ignore</c> is canonical (the quick fix
-        /// inserts it); <c>sqllense:ignore</c> and <c>sqllense-ignore</c> are deprecated aliases that still work.
-        /// </summary>
-        public static readonly string[] IgnoreDirectives = { "querysense:ignore", "querysense-ignore", "sqllense:ignore", "sqllense-ignore" };
-
-        /// <summary>True when the text contains any ignore directive, in any case.</summary>
-        public static bool ContainsIgnoreDirective(string text)
-        {
-            foreach (var directive in IgnoreDirectives)
-            {
-                if (text.IndexOf(directive, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>True when a <c>querysense:ignore</c> comment applies to the expression.</summary>
-        internal static bool IsIgnored(ExpressionSyntax expression) => (GetDirectives(expression) & Directive.Ignore) != 0;
-
-        private static bool HasDirective(ExpressionSyntax node, ExpressionSyntax outer, Directive directive) =>
-            (GetDirectives(node, outer) & directive) != 0;
-
-        private static Directive GetDirectives(ExpressionSyntax node, ExpressionSyntax outer) =>
-            node == outer ? GetDirectives(outer) : GetDirectives(outer) | GetDirectives(node);
-
-        /// <summary>
-        /// Looks for <c>/*lang=sql*/</c> or <c>// querysense:ignore</c> style comments immediately before the
-        /// string, or on the line above the containing statement or member.
-        /// </summary>
-        private static Directive GetDirectives(ExpressionSyntax root)
-        {
-            var first = root.GetFirstToken();
-            var found = Scan(first.LeadingTrivia);
-
-            // Finding the previous token is a tree walk; only do it when a comment can be there.
-            if (MayEndWithComment(first))
-            {
-                found |= Scan(first.GetPreviousToken().TrailingTrivia);
-            }
-
-            for (SyntaxNode? node = root.Parent; node != null; node = node.Parent)
-            {
-                if (node is StatementSyntax || node is MemberDeclarationSyntax)
-                {
-                    found |= Scan(node.GetFirstToken().LeadingTrivia);
-                    break;
-                }
-            }
-
-            return found;
-        }
-
-        /// <summary>
-        /// The previous token's trailing trivia is the rest of its line. Checks that line (the current one,
-        /// or the one above when <paramref name="token"/>'s trivia starts a line) for <c>//</c> or <c>*/</c>.
-        /// </summary>
-        private static bool MayEndWithComment(SyntaxToken token)
-        {
-            if (token.SyntaxTree == null || !token.SyntaxTree.TryGetText(out var text))
-            {
-                return true;
-            }
-
-            var i = Math.Min(token.FullSpan.Start, text.Length) - 1;
-            if (i >= 0 && text[i] == '\n')
-            {
-                i--;
-            }
-
-            if (i >= 0 && text[i] == '\r')
-            {
-                i--;
-            }
-
-            for (; i > 0 && text[i] != '\n'; i--)
-            {
-                // The end of a /* */ comment, or a // comment.
-                if (text[i] == '/' && (text[i - 1] == '*' || text[i - 1] == '/'))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static Directive Scan(SyntaxTriviaList trivia)
-        {
-            var found = Directive.None;
-            foreach (var t in trivia)
-            {
-                if (t.IsKind(SyntaxKind.SingleLineCommentTrivia) || t.IsKind(SyntaxKind.MultiLineCommentTrivia))
-                {
-                    found |= Matches(t);
-                }
-            }
-
-            return found;
-        }
-
-        private static Directive Matches(SyntaxTrivia comment)
-        {
-            var text = comment.ToString();
-            if (ContainsIgnoreDirective(text))
-            {
-                return Directive.Ignore;
-            }
-
-            return IsLangSqlComment(text) ? Directive.LangSql : Directive.None;
-        }
-
-        private static bool IsLangSqlComment(string comment)
-        {
-            var compact = new StringBuilder(comment.Length);
-            foreach (var c in comment)
-            {
-                if (!char.IsWhiteSpace(c))
-                {
-                    compact.Append(char.ToLowerInvariant(c));
-                }
-            }
-
-            var text = compact.ToString();
-            return text.Contains("lang=sql") || text.Contains("language=sql") || text.Contains("lang=tsql") || text.Contains("language=tsql");
         }
     }
 }
