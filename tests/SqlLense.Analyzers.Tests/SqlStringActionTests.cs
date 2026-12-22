@@ -408,6 +408,18 @@ public class SqlStringActionTests
         Assert.StartsWith("DECLARE @p " + declared + " = NULL;", await CopyWithParameterAsync("\"@p\", " + type));
 
     [Fact]
+    public async Task Copy_FindsParametersInTopLevelStatements()
+    {
+        var text = await CopyAsync(
+            """
+            object conn = null;
+            var sql = "SELECT Id FROM Customers WHERE @x IS NULL";
+            conn.Query(sql, new { x = 1 });
+            """ + Db, "SELECT");
+        Assert.StartsWith("DECLARE @x int = 1;", text);
+    }
+
+    [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {
         const string source = "class C { string s = \"SELECT Id FROM Customers WHERE Id = @id\"; }";

@@ -294,7 +294,7 @@ namespace SqlLense.CodeFixes
                 return null;
             }
 
-            foreach (var invocation in body.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            foreach (var invocation in Invocations(body))
             {
                 if ((invocation.SpanStart > outer.SpanStart || !outer.Span.IntersectsWith(body.Span) || body is TypeDeclarationSyntax) &&
                     invocation.ArgumentList.Arguments.Any(a => a.Expression is IdentifierNameSyntax id && id.Identifier.ValueText == variable) &&
@@ -307,10 +307,14 @@ namespace SqlLense.CodeFixes
             return null;
         }
 
+        /// <summary>The calls in a member. Top-level statements are one member: the file without its types.</summary>
+        private static IEnumerable<InvocationExpressionSyntax> Invocations(SyntaxNode body) =>
+            body.DescendantNodes(n => !(body is CompilationUnitSyntax && n is BaseTypeDeclarationSyntax)).OfType<InvocationExpressionSyntax>();
+
         private static SyntaxNode Body(SyntaxNode node) =>
             node.FirstAncestorOrSelf<SyntaxNode>(n => n is BaseMethodDeclarationSyntax || n is LocalFunctionStatementSyntax ||
                                                      n is AccessorDeclarationSyntax || n is AnonymousFunctionExpressionSyntax ||
-                                                     n is GlobalStatementSyntax || n is PropertyDeclarationSyntax || n is FieldDeclarationSyntax)
+                                                     n is PropertyDeclarationSyntax || n is FieldDeclarationSyntax)
             ?? node.SyntaxTree.GetRoot();
 
         private static string MethodName(InvocationExpressionSyntax invocation) => invocation.Expression switch
@@ -356,7 +360,7 @@ namespace SqlLense.CodeFixes
             }
 
             var body = Body(consumer ?? expression);
-            foreach (var invocation in body.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            foreach (var invocation in Invocations(body))
             {
                 if (IsParametersAdd(invocation))
                 {
