@@ -157,6 +157,47 @@ public class SqlStringActionTests
     // ------------------------------------------------------------------ format
 
     [Fact]
+    public async Task Conversion_KeepsTheMeaningOfAnEscapedHoleFormat()
+    {
+        const string source = "class C { string M(System.TimeSpan t) => $\"SELECT Id FROM Customers WHERE Name = '{t:hh\\\\:mm}'\"; }";
+        Assert.Contains(@"{t:hh\:mm}", await ApplyAsync(source, "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
+        Assert.Contains(@"{t:hh\:mm}", await ApplyAsync(source, "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle));
+    }
+
+    [Theory]
+    [InlineData("string[]")]
+    [InlineData("System.Collections.Generic.List<string>")]
+    public async Task Conversion_KeepsConcatOfACollection(string type) =>
+        Assert.Contains(
+            "IN ({string.Concat(parts)})",
+            await ApplyAsync("class C { string M(" + type + " parts) => \"SELECT Id FROM Customers WHERE Id IN (\" + string.Concat(parts) + \")\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
+
+    [Theory]
+    [InlineData("object[] args", "\"SELECT Id FROM Customers WHERE Id = {0}\", args")]
+    [InlineData("string[] args", "\"SELECT Id FROM Customers WHERE Id = {0}\", args")]
+    [InlineData("int a", "\"SELECT Id FROM Customers WHERE Name = '{0}' OR Email = '{0}'\", System.Guid.NewGuid()")]
+    public async Task Conversion_NotOfferedWhenFormatArgumentsCannotBeInlined(string parameters, string arguments)
+    {
+        var titles = await TitlesAsync("class C { string M(" + parameters + ") => string.Format(" + arguments + "); }", "SELECT");
+        Assert.DoesNotContain(SqlStringRefactoringProvider.ConvertToVerbatimTitle, titles);
+        Assert.DoesNotContain(SqlStringRefactoringProvider.ConvertToRawTitle, titles);
+    }
+
+    [Fact]
+    public async Task Conversion_RepeatsAPlainFormatArgument() =>
+        Assert.Contains(
+            "Id = {c.Length} OR Id = {c.Length}",
+            await ApplyAsync("class C { string M(string c) => string.Format(\"SELECT Id FROM Customers WHERE Id = {0} OR Id = {0}\", c.Length); }", "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
+
+    [Fact]
+    public async Task Raw_KeepsWhitespaceOnlyLines()
+    {
+        var result = await ApplyAsync("class C { string s = \"SELECT 'a\\n   \\nb' FROM Customers\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle);
+        var literal = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantTokens().Single(t => t.IsKind(SyntaxKind.MultiLineRawStringLiteralToken));
+        Assert.Equal("SELECT 'a\n   \nb' FROM Customers", literal.ValueText.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public async Task Format_KeepsHolesAndWritesRaw()
     {
         var result = await ApplyAsync(
@@ -326,6 +367,107 @@ public class SqlStringActionTests
         Assert.Contains("WHERE t.Id = @Id", text);
         Assert.Contains("c.Id = @Id2", text);
     }
+
+    private const string AdoNet = """
+
+        enum SqlDbType { NVarChar, VarChar, Char, Text, NText, Image, VarBinary }
+        enum Direction { Input }
+        static class Ext
+        {
+            public static void Add(this System.Data.Common.DbParameterCollection p, string name, SqlDbType type, int size = 0, string sourceColumn = null) { }
+            public static void Add(this System.Data.Common.DbParameterCollection p, SqlParameter parameter) { }
+        }
+        class SqlParameter
+        {
+            public SqlParameter(string name, SqlDbType type, int size, Direction direction, bool isNullable, byte precision, byte scale, string sourceColumn, int version, object value) { }
+        }
+        """;
+
+    private static Task<string> CopyWithParameterAsync(string add) =>
+        CopyAsync(
+            "class C { void M(System.Data.Common.DbCommand cmd) { cmd.CommandText = \"SELECT Id FROM Customers WHERE @p IS NULL\"; cmd.Parameters.Add(" + add + "); } }" + AdoNet,
+            "SELECT");
+
+    [Theory]
+    [InlineData("\"@p\", SqlDbType.NVarChar, 50, \"Name\"", "DECLARE @p nvarchar(50) = NULL;")]
+    [InlineData("new SqlParameter(\"@p\", SqlDbType.NVarChar, 50, Direction.Input, false, 0, 0, \"Name\", 0, \"x\")", "DECLARE @p nvarchar(50) = N'x';")]
+    public async Task Copy_ReadsTheValueNotTheSourceColumn(string add, string declare) =>
+        Assert.StartsWith(declare, await CopyWithParameterAsync(add));
+
+    [Theory]
+    [InlineData("SqlDbType.Text", "varchar(max)")]
+    [InlineData("SqlDbType.NText", "nvarchar(max)")]
+    [InlineData("SqlDbType.Image", "varbinary(max)")]
+    [InlineData("SqlDbType.NVarChar, 4000", "nvarchar(4000)")]
+    [InlineData("SqlDbType.NVarChar, 5000", "nvarchar(max)")]
+    [InlineData("SqlDbType.VarChar, 8000", "varchar(8000)")]
+    [InlineData("SqlDbType.VarBinary, 8001", "varbinary(max)")]
+    [InlineData("SqlDbType.NVarChar, -1", "nvarchar(max)")]
+    [InlineData("SqlDbType.Char, 9000", "varchar(max)")]
+    public async Task Copy_DeclaresTypesAllowedForVariables(string type, string declared) =>
+        Assert.StartsWith("DECLARE @p " + declared + " = NULL;", await CopyWithParameterAsync("\"@p\", " + type));
+
+    [Fact]
+    public async Task Copy_FindsParametersInTopLevelStatements()
+    {
+        var text = await CopyAsync(
+            """
+            object conn = null;
+            var sql = "SELECT Id FROM Customers WHERE @x IS NULL";
+            conn.Query(sql, new { x = 1 });
+            """ + Db, "SELECT");
+        Assert.StartsWith("DECLARE @x int = 1;", text);
+    }
+
+    [Fact]
+    public async Task Copy_WritesMultiLineCSharpOnOneCommentLine()
+    {
+        var text = await CopyAsync(
+            """
+            class C
+            {
+                void M(object conn, string name, string table) =>
+                    conn.Query("SELECT Id FROM " + table
+                        .Trim() + " WHERE @n IS NULL", new { n = name
+                        .Trim() });
+            }
+            """ + Db, "SELECT");
+        Assert.Contains("-- C# name .Trim()\n", text);
+        Assert.Contains("-- TODO: fill in {table .Trim()}, which", text);
+    }
+
+    [Fact]
+    public async Task Copy_ReadsInheritedProperties()
+    {
+        var text = await CopyAsync(
+            """
+            class C { void M(object conn, Filter filter) => conn.Query("SELECT Id FROM Customers WHERE @Page IS NULL AND @Tag IS NULL", filter); }
+            class Paged { public int Page { get; set; } public object Tag { get; set; } }
+            class Filter : Paged { public new System.Guid Tag { get; set; } }
+            """ + Db, "SELECT");
+        Assert.Contains("DECLARE @Page int = NULL;", text);
+        Assert.Contains("DECLARE @Tag uniqueidentifier = NULL;", text);
+    }
+
+    [Fact]
+    public async Task Copy_DeclaresAListAddedToDynamicParameters()
+    {
+        var text = await CopyAsync(
+            """
+            class C { void M(object conn, DynamicParameters parameters, int[] ids) { parameters.Add("ids", ids); conn.Query("SELECT 1 WHERE 1 IN @ids", parameters); } }
+            class DynamicParameters { public void Add(string name, object value) { } }
+            """ + Db, "SELECT");
+        Assert.StartsWith("DECLARE @ids TABLE (Value int);", text);
+    }
+
+    [Theory]
+    [InlineData("0.12345m", "decimal(38,5) = 0.12345;")]
+    [InlineData("123456789012345678m", "decimal(38,0) = 123456789012345678;")]
+    [InlineData("1.5m", "decimal(18,4) = 1.5;")]
+    public async Task Copy_DeclaresADecimalThatHoldsTheConstant(string value, string declared) =>
+        Assert.StartsWith(
+            "DECLARE @x " + declared,
+            await CopyAsync("class C { void M(object conn) => conn.Query(\"SELECT 1 WHERE @x IS NULL\", new { x = " + value + " }); }" + Db, "SELECT"));
 
     [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()

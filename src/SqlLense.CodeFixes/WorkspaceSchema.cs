@@ -11,8 +11,6 @@ namespace SqlLense.CodeFixes
         public static string? GetSnapshotPath(Document document)
         {
             var globalOptions = document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GlobalOptions;
-            globalOptions.TryGetValue(SchemaResolver.SchemaPathProperty, out var explicitPath);
-            globalOptions.TryGetValue(SchemaResolver.DatabaseProperty, out var database);
 
             // In the IDE the solution file is authoritative; fall back to walking up from the document.
             var solutionPath = document.Project.Solution.FilePath;
@@ -20,7 +18,7 @@ namespace SqlLense.CodeFixes
                 ? Path.GetDirectoryName(solutionPath)
                 : SchemaLocator.FindSolutionDirectory(document.FilePath);
 
-            return SchemaLocator.GetSnapshotPath(explicitPath, solutionDir, database);
+            return SchemaLocator.GetSnapshotPath(SchemaResolver.GetExplicitPath(globalOptions), solutionDir, SchemaResolver.GetDatabase(globalOptions));
         }
 
         public static DatabaseSchema? GetSchema(Document document) => SchemaCache.TryGet(GetSnapshotPath(document));

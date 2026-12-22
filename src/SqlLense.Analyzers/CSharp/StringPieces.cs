@@ -218,7 +218,7 @@ namespace SqlLense.Analyzers.CSharp
                             pieces.Add(StringPiece.Hole(
                                 hole.Expression,
                                 hole.AlignmentClause?.Value.ToString(),
-                                hole.FormatClause?.FormatStringToken.Text));
+                                hole.FormatClause?.FormatStringToken.ValueText));
                         }
                     }
 
@@ -228,7 +228,9 @@ namespace SqlLense.Analyzers.CSharp
                     return AddOperand(binary.Left, semanticModel, pieces, cancellationToken) &&
                            AddOperand(binary.Right, semanticModel, pieces, cancellationToken);
 
-                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringConcat(invocation):
+                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringConcat(invocation) &&
+                    (invocation.ArgumentList.Arguments.Count > 1 || SqlStringFlow.IsStringShaped(invocation.ArgumentList.Arguments[0].Expression)):
+                    // One argument that is not text may be a collection, which only Concat joins; it stays one hole.
                     foreach (var argument in invocation.ArgumentList.Arguments)
                     {
                         if (!AddOperand(argument.Expression, semanticModel, pieces, cancellationToken))
@@ -240,7 +242,7 @@ namespace SqlLense.Analyzers.CSharp
                     return true;
 
                 case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringFormat(invocation, out var formatIndex):
-                    return formatIndex == 0 && AddFormat(invocation, pieces);
+                    return formatIndex == 0 && AddFormat(invocation, semanticModel, pieces, cancellationToken);
 
                 default:
                     pieces.Add(StringPiece.Hole(node));
@@ -276,7 +278,7 @@ namespace SqlLense.Analyzers.CSharp
             return SqlStringExtractor.ContainsStringLeaf(binary);
         }
 
-        private static bool AddFormat(InvocationExpressionSyntax invocation, List<StringPiece> pieces)
+        private static bool AddFormat(InvocationExpressionSyntax invocation, SemanticModel? semanticModel, List<StringPiece> pieces, CancellationToken cancellationToken)
         {
             var arguments = invocation.ArgumentList.Arguments;
             if (!(SqlStringExtractor.SkipParentheses(arguments[0].Expression) is LiteralExpressionSyntax format) ||
@@ -286,7 +288,9 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             // string.Format(string, object[]) with an array argument cannot be expanded item by item.
-            if (arguments.Count == 2 && arguments[1].Expression is ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax)
+            if (arguments.Count == 2 &&
+                (arguments[1].Expression is ArrayCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax ||
+                 semanticModel?.GetTypeInfo(arguments[1].Expression, cancellationToken).Type is IArrayTypeSymbol))
             {
                 return false;
             }
@@ -298,6 +302,7 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
+            var used = new HashSet<int>();
             foreach (var item in items)
             {
                 if (!item.IsHole)
@@ -312,12 +317,26 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
+                // {0} twice evaluates its argument once; two holes would evaluate it twice.
+                if (!used.Add(argumentIndex) && !IsRepeatable(arguments[argumentIndex].Expression))
+                {
+                    return false;
+                }
+
                 SplitHoleSpec(value.Substring(item.Start, item.End - item.Start), out var alignment, out var holeFormat);
                 pieces.Add(StringPiece.Hole(SqlStringExtractor.SkipParentheses(arguments[argumentIndex].Expression), alignment, holeFormat));
             }
 
             return true;
         }
+
+        /// <summary>True for names, member access and constants: evaluating them twice gives the same value.</summary>
+        private static bool IsRepeatable(ExpressionSyntax expression) => SqlStringExtractor.SkipParentheses(expression) switch
+        {
+            IdentifierNameSyntax or LiteralExpressionSyntax or ThisExpressionSyntax or PredefinedTypeSyntax => true,
+            MemberAccessExpressionSyntax member => IsRepeatable(member.Expression),
+            _ => false,
+        };
 
         /// <summary>Splits <c>{0,5:N2}</c> into its alignment (<c>5</c>) and format (<c>N2</c>).</summary>
         private static void SplitHoleSpec(string hole, out string? alignment, out string? format)

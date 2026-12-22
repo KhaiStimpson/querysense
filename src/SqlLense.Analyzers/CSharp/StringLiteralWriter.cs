@@ -28,7 +28,7 @@ namespace SqlLense.Analyzers.CSharp
         {
             foreach (var piece in pieces)
             {
-                if (!piece.IsHole && HasControlCharacters(piece.Text!))
+                if (HasControlCharacters((piece.IsHole ? piece.Format : piece.Text) ?? string.Empty))
                 {
                     return null;
                 }
@@ -47,7 +47,7 @@ namespace SqlLense.Analyzers.CSharp
             {
                 if (piece.IsHole)
                 {
-                    AppendHole(sb, piece, 1);
+                    AppendHole(sb, piece, 1, piece.Format?.Replace("\"", "\"\""));
                     continue;
                 }
 
@@ -85,7 +85,7 @@ namespace SqlLense.Analyzers.CSharp
             {
                 if (piece.IsHole)
                 {
-                    AppendHole(content, piece, dollars);
+                    AppendHole(content, piece, dollars, piece.Format);
                 }
                 else
                 {
@@ -98,8 +98,7 @@ namespace SqlLense.Analyzers.CSharp
             sb.Append('$', dollars).Append(delimiter).Append(newLine);
             foreach (var line in content.ToString().Split('\n'))
             {
-                // Whitespace-only lines are written empty: the compiler reads them as empty anyway.
-                if (line.Trim().Length > 0)
+                if (line.Length > 0)
                 {
                     sb.Append(indentation).Append(line);
                 }
@@ -110,7 +109,7 @@ namespace SqlLense.Analyzers.CSharp
             return sb.Append(indentation).Append(delimiter).ToString();
         }
 
-        private static void AppendHole(StringBuilder sb, StringPiece piece, int braces)
+        private static void AppendHole(StringBuilder sb, StringPiece piece, int braces, string? format)
         {
             var expression = piece.Expression!;
             var text = expression.ToString();
@@ -132,9 +131,9 @@ namespace SqlLense.Analyzers.CSharp
                 sb.Append(',').Append(piece.Alignment);
             }
 
-            if (piece.Format != null)
+            if (format != null)
             {
-                sb.Append(':').Append(piece.Format);
+                sb.Append(':').Append(format);
             }
 
             sb.Append('}', braces);

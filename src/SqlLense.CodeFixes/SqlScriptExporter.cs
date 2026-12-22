@@ -123,7 +123,7 @@ namespace SqlLense.CodeFixes
 
                 if (!isVariable)
                 {
-                    var holeText = "{" + hole + "}";
+                    var holeText = "{" + OneLine(hole) + "}";
                     replacements[number] = holeText;
                     todos.Add("-- TODO: fill in " + holeText + ", which the C# code inserts into the SQL text");
                     continue;
@@ -134,7 +134,7 @@ namespace SqlLense.CodeFixes
                 replacements[number] = name;
                 variableHoles.Add(number);
                 var clrType = SqlTypeMapper.FromClrType(semanticModel?.GetTypeInfo(hole, cancellationToken).Type, out var isList);
-                holeVariables[name] = new Declare(name, clrType, "NULL", clrType == null ? null : "C# " + hole, false, isList);
+                holeVariables[name] = new Declare(name, clrType, "NULL", clrType == null ? null : "C# " + OneLine(hole), false, isList);
             }
 
             // Values in place, so the schema can type them too; text holes stay placeholders so the SQL still parses.
@@ -294,7 +294,7 @@ namespace SqlLense.CodeFixes
                 return null;
             }
 
-            foreach (var invocation in body.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            foreach (var invocation in Invocations(body))
             {
                 if ((invocation.SpanStart > outer.SpanStart || !outer.Span.IntersectsWith(body.Span) || body is TypeDeclarationSyntax) &&
                     invocation.ArgumentList.Arguments.Any(a => a.Expression is IdentifierNameSyntax id && id.Identifier.ValueText == variable) &&
@@ -307,10 +307,14 @@ namespace SqlLense.CodeFixes
             return null;
         }
 
+        /// <summary>The calls in a member. Top-level statements are one member: the file without its types.</summary>
+        private static IEnumerable<InvocationExpressionSyntax> Invocations(SyntaxNode body) =>
+            body.DescendantNodes(n => !(body is CompilationUnitSyntax && n is BaseTypeDeclarationSyntax)).OfType<InvocationExpressionSyntax>();
+
         private static SyntaxNode Body(SyntaxNode node) =>
             node.FirstAncestorOrSelf<SyntaxNode>(n => n is BaseMethodDeclarationSyntax || n is LocalFunctionStatementSyntax ||
                                                      n is AccessorDeclarationSyntax || n is AnonymousFunctionExpressionSyntax ||
-                                                     n is GlobalStatementSyntax || n is PropertyDeclarationSyntax || n is FieldDeclarationSyntax)
+                                                     n is PropertyDeclarationSyntax || n is FieldDeclarationSyntax)
             ?? node.SyntaxTree.GetRoot();
 
         private static string MethodName(InvocationExpressionSyntax invocation) => invocation.Expression switch
@@ -356,7 +360,7 @@ namespace SqlLense.CodeFixes
             }
 
             var body = Body(consumer ?? expression);
-            foreach (var invocation in body.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            foreach (var invocation in Invocations(body))
             {
                 if (IsParametersAdd(invocation))
                 {
@@ -402,9 +406,9 @@ namespace SqlLense.CodeFixes
 
                     var parameter = Get(result, name);
                     parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(member.Expression, cancellationToken).Type, out var isList);
-                    parameter.ClrSource = parameter.ClrType == null ? null : "C# " + member.Expression;
+                    parameter.ClrSource = parameter.ClrType == null ? null : "C# " + OneLine(member.Expression);
                     parameter.IsList = isList;
-                    parameter.Value = ConstantLiteral(member.Expression, semanticModel, cancellationToken);
+                    SetConstant(parameter, member.Expression, semanticModel, cancellationToken);
                 }
 
                 return;
@@ -416,9 +420,12 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            foreach (var property in type.GetMembers().OfType<IPropertySymbol>())
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var properties = BaseTypes(type).SelectMany(t => t.GetMembers()).OfType<IPropertySymbol>();
+            foreach (var property in properties)
             {
-                if (property.IsStatic || property.IsIndexer || property.GetMethod == null || property.DeclaredAccessibility != Accessibility.Public)
+                // A derived property hides the one it overrides or replaces.
+                if (!seen.Add(property.Name) || property.IsStatic || property.IsIndexer || property.GetMethod == null || property.DeclaredAccessibility != Accessibility.Public)
                 {
                     continue;
                 }
@@ -427,6 +434,15 @@ namespace SqlLense.CodeFixes
                 parameter.ClrType = SqlTypeMapper.FromClrType(property.Type, out var isList);
                 parameter.ClrSource = parameter.ClrType == null ? null : "C# " + type.Name + "." + property.Name;
                 parameter.IsList = isList;
+            }
+        }
+
+        /// <summary>The type and its base types, most derived first.</summary>
+        private static IEnumerable<ITypeSymbol> BaseTypes(ITypeSymbol type)
+        {
+            for (ITypeSymbol? current = type; current != null; current = current.BaseType)
+            {
+                yield return current;
             }
         }
 
@@ -483,6 +499,7 @@ namespace SqlLense.CodeFixes
             }
 
             var parameter = Get(result, nameLiteral.Token.ValueText);
+            var typeIsSecond = false;
             int? size = null;
             ExpressionSyntax? value = initializerValue;
             for (var i = 1; i < arguments.Count; i++)
@@ -493,6 +510,7 @@ namespace SqlLense.CodeFixes
                 if (expression is MemberAccessExpressionSyntax { Expression: var enumType, Name: var enumMember } &&
                     (enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal) || enumType.ToString().EndsWith("DbType", StringComparison.Ordinal)))
                 {
+                    typeIsSecond |= i == 1;
                     var isSqlDbType = enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal);
                     parameter.ExplicitSource = enumType + "." + enumMember;
                     parameter.ExplicitType = isSqlDbType ? enumMember.Identifier.ValueText : "db:" + enumMember.Identifier.ValueText;
@@ -510,7 +528,8 @@ namespace SqlLense.CodeFixes
                     continue;
                 }
 
-                if (argumentName == null || argumentName == "value")
+                // Add(name, SqlDbType, size, sourceColumn) has no value; the longest SqlParameter constructor has it last.
+                if (argumentName == "value" || (argumentName == null && (!typeIsSecond || i == 9)))
                 {
                     value ??= expression;
                 }
@@ -526,16 +545,33 @@ namespace SqlLense.CodeFixes
 
             if (value != null)
             {
-                parameter.ClrType ??= SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out var isList);
-                parameter.ClrSource ??= parameter.ClrType == null ? null : "C# " + value;
-                parameter.Value ??= ConstantLiteral(value, semanticModel, cancellationToken);
+                if (parameter.ClrType == null)
+                {
+                    parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out var isList);
+                    parameter.IsList = isList;
+                }
+
+                parameter.ClrSource ??= parameter.ClrType == null ? null : "C# " + OneLine(value);
+                if (parameter.Value == null)
+                {
+                    SetConstant(parameter, value, semanticModel, cancellationToken);
+                }
             }
         }
 
-        private static string? ConstantLiteral(ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
+        private static void SetConstant(CSharpParameter parameter, ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
         {
             var constant = semanticModel.GetConstantValue(expression, cancellationToken);
-            return constant.HasValue ? SqlTypeMapper.ToSqlLiteral(constant.Value) : null;
+            if (!constant.HasValue)
+            {
+                return;
+            }
+
+            parameter.Value = SqlTypeMapper.ToSqlLiteral(constant.Value);
+            if (constant.Value is decimal number)
+            {
+                parameter.ClrType = SqlTypeMapper.FromDecimal(number);
+            }
         }
 
         private static CSharpParameter Get(Dictionary<string, CSharpParameter> result, string name)
@@ -549,6 +585,9 @@ namespace SqlLense.CodeFixes
 
             return parameter;
         }
+
+        /// <summary>C# source for a <c>--</c> comment, which ends at the first line break.</summary>
+        private static string OneLine(ExpressionSyntax expression) => Regex.Replace(expression.ToString(), @"\s+", " ");
 
         private static string Bare(string name) => name.TrimStart('@', ':', '?');
 

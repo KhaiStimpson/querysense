@@ -24,10 +24,17 @@ namespace SqlLense.Analyzers
         public static bool IsEnabled(AnalyzerConfigOptions globalOptions) =>
             !string.Equals(Get(globalOptions, EnabledProperty, LegacyEnabledProperty)?.Trim(), "false", System.StringComparison.OrdinalIgnoreCase);
 
+        /// <summary>The snapshot file the project names, if any.</summary>
+        public static string? GetExplicitPath(AnalyzerConfigOptions globalOptions) =>
+            Get(globalOptions, SchemaPathProperty, LegacySchemaPathProperty);
+
+        /// <summary>The database the project names, if any.</summary>
+        public static string? GetDatabase(AnalyzerConfigOptions globalOptions) =>
+            Get(globalOptions, DatabaseProperty, LegacyDatabaseProperty);
+
         public static string? GetSnapshotPath(AnalyzerConfigOptions globalOptions, string? anySourceFilePath)
         {
-            var explicitPath = Get(globalOptions, SchemaPathProperty, LegacySchemaPathProperty);
-            var database = Get(globalOptions, DatabaseProperty, LegacyDatabaseProperty);
+            var explicitPath = GetExplicitPath(globalOptions);
             globalOptions.TryGetValue(SolutionDirProperty, out var solutionDir);
 
             if (string.IsNullOrWhiteSpace(explicitPath) &&
@@ -36,7 +43,7 @@ namespace SqlLense.Analyzers
                 solutionDir = SchemaLocator.FindSolutionDirectory(anySourceFilePath);
             }
 
-            return SchemaLocator.GetSnapshotPath(explicitPath, solutionDir, database);
+            return SchemaLocator.GetSnapshotPath(explicitPath, solutionDir, GetDatabase(globalOptions));
         }
 
         public static DatabaseSchema? GetSchema(AnalyzerConfigOptions globalOptions, Compilation compilation)

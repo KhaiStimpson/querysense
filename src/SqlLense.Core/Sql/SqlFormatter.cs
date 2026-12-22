@@ -113,11 +113,11 @@ namespace SqlLense.Sql
     /// </summary>
     public static class SqlFormatter
     {
-        /// <summary>Formats <paramref name="sql"/>, or returns null when it does not parse.</summary>
+        /// <summary>Formats <paramref name="sql"/>, or returns null when it does not parse or uses Dapper lists (<c>IN @ids</c>).</summary>
         public static SqlFormatResult? Format(string sql, SqlFormatOptions? options = null, string newLine = "\r\n")
         {
             var parse = SqlParser.Parse(sql);
-            if (parse.HasErrors || parse.Fragment == null)
+            if (parse.HasErrors || parse.HasListParameters || parse.Fragment == null)
             {
                 return null;
             }

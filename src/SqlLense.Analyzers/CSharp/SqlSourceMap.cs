@@ -204,7 +204,7 @@ namespace SqlLense.Analyzers.CSharp
                 {
                     hi = mid - 1;
                 }
-                else if (sqlOffset >= s.SqlStart + s.SqlLength && !(s.SqlLength == 0 && sqlOffset == s.SqlStart))
+                else if (sqlOffset >= s.SqlStart + s.SqlLength)
                 {
                     lo = mid + 1;
                 }

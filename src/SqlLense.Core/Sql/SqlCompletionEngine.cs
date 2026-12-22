@@ -307,7 +307,8 @@ namespace SqlLense.Sql
             return new SqlCompletionItem(display, insert, kind, detail, qualify ? "1" : "0");
         }
 
-        private static string Quote(string name) => s_regularIdentifier.IsMatch(name) ? name : "[" + name.Replace("]", "]]") + "]";
+        /// <summary>The name as it must be written in SQL: in brackets when it is a keyword or not a regular identifier.</summary>
+        public static string Quote(string name) => s_regularIdentifier.IsMatch(name) && !SqlParser.IsReservedWord(name) ? name : "[" + name.Replace("]", "]]") + "]";
 
         private static string Unquote(string text)
         {

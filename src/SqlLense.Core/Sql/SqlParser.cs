@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -10,12 +12,13 @@ namespace SqlLense.Sql
     {
         private IList<TSqlParserToken>? _tokens;
 
-        internal SqlParseResult(string text, TSqlFragment? fragment, IList<ParseError> errors)
+        internal SqlParseResult(string text, TSqlFragment? fragment, IList<ParseError> errors, bool hasListParameters = false)
         {
+            HasListParameters = hasListParameters;
             Text = text;
             Fragment = fragment;
             Errors = errors;
-            _tokens = fragment?.ScriptTokenStream;
+            _tokens = hasListParameters ? null : fragment?.ScriptTokenStream;
         }
 
         public string Text { get; }
@@ -25,6 +28,11 @@ namespace SqlLense.Sql
         public IList<ParseError> Errors { get; }
 
         public bool HasErrors => Errors.Count > 0;
+
+        /// <summary>
+        /// Uses Dapper's <c>IN @ids</c>. The tree reads it as <c>IN (@ids)</c>, so SQL must not be generated from it.
+        /// </summary>
+        public bool HasListParameters { get; }
 
         /// <summary>The lexical tokens. Available even when parsing failed.</summary>
         public IList<TSqlParserToken> Tokens
@@ -65,7 +73,55 @@ namespace SqlLense.Sql
         {
             using var reader = new StringReader(sql);
             var fragment = Parser.Parse(reader, out var errors);
+            if (errors is { Count: > 0 } && WithParenthesizedLists(sql) is { } tokens)
+            {
+                fragment = Parser.Parse(tokens, out errors);
+                return new SqlParseResult(sql, fragment, errors ?? Array.Empty<ParseError>(), hasListParameters: true);
+            }
+
             return new SqlParseResult(sql, fragment, errors ?? Array.Empty<ParseError>());
+        }
+
+        /// <summary>
+        /// The tokens with parentheses around each <c>IN @list</c>, or null when there is none. Dapper expands
+        /// the list before SQL Server sees it. The added tokens are empty, so all offsets stay those of the text.
+        /// </summary>
+        private static IList<TSqlParserToken>? WithParenthesizedLists(string sql)
+        {
+            using var reader = new StringReader(sql);
+            var tokens = Parser.GetTokenStream(reader, out var errors);
+            if (tokens == null || errors is { Count: > 0 })
+            {
+                return null;
+            }
+
+            var result = new List<TSqlParserToken>(tokens.Count + 2);
+            var afterIn = false;
+            var found = false;
+            foreach (var token in tokens)
+            {
+                if (token.TokenType is TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
+                {
+                    result.Add(token);
+                    continue;
+                }
+
+                if (afterIn && token.TokenType == TSqlTokenType.Variable)
+                {
+                    found = true;
+                    result.Add(new TSqlParserToken(TSqlTokenType.LeftParenthesis, token.Offset, string.Empty, token.Line, token.Column));
+                    result.Add(token);
+                    result.Add(new TSqlParserToken(TSqlTokenType.RightParenthesis, token.Offset + token.Text.Length, string.Empty, token.Line, token.Column + token.Text.Length));
+                }
+                else
+                {
+                    result.Add(token);
+                }
+
+                afterIn = token.TokenType == TSqlTokenType.In;
+            }
+
+            return found ? result : null;
         }
 
         public static IList<TSqlParserToken> Tokenize(string sql)
@@ -73,6 +129,16 @@ namespace SqlLense.Sql
             using var reader = new StringReader(sql);
             return Parser.GetTokenStream(reader, out _) ?? Array.Empty<TSqlParserToken>();
         }
+
+        /// <summary>True for T-SQL reserved words, which are only valid as names in brackets.</summary>
+        public static bool IsReservedWord(string name) => s_reservedWords.Value.Contains(name);
+
+        // ScriptDom has no list of its keywords, but each has a token type: Order, CurrentDate (CURRENT_DATE), ...
+        private static readonly Lazy<HashSet<string>> s_reservedWords = new Lazy<HashSet<string>>(() => new HashSet<string>(
+            Enum.GetNames(typeof(TSqlTokenType))
+                .SelectMany(name => new[] { name, Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", "_") })
+                .Where(word => Tokenize(word) is { Count: > 0 } tokens && tokens[0].Text == word && tokens[0].IsKeyword()),
+            StringComparer.OrdinalIgnoreCase));
 
         internal static void ClearCache() => s_cache.Clear();
     }
