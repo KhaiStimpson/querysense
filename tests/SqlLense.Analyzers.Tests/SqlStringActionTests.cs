@@ -368,6 +368,32 @@ public class SqlStringActionTests
         Assert.Contains("c.Id = @Id2", text);
     }
 
+    private const string AdoNet = """
+
+        enum SqlDbType { NVarChar, VarChar, Char, Text, NText, Image, VarBinary }
+        enum Direction { Input }
+        static class Ext
+        {
+            public static void Add(this System.Data.Common.DbParameterCollection p, string name, SqlDbType type, int size = 0, string sourceColumn = null) { }
+            public static void Add(this System.Data.Common.DbParameterCollection p, SqlParameter parameter) { }
+        }
+        class SqlParameter
+        {
+            public SqlParameter(string name, SqlDbType type, int size, Direction direction, bool isNullable, byte precision, byte scale, string sourceColumn, int version, object value) { }
+        }
+        """;
+
+    private static Task<string> CopyWithParameterAsync(string add) =>
+        CopyAsync(
+            "class C { void M(System.Data.Common.DbCommand cmd) { cmd.CommandText = \"SELECT Id FROM Customers WHERE @p IS NULL\"; cmd.Parameters.Add(" + add + "); } }" + AdoNet,
+            "SELECT");
+
+    [Theory]
+    [InlineData("\"@p\", SqlDbType.NVarChar, 50, \"Name\"", "DECLARE @p nvarchar(50) = NULL;")]
+    [InlineData("new SqlParameter(\"@p\", SqlDbType.NVarChar, 50, Direction.Input, false, 0, 0, \"Name\", 0, \"x\")", "DECLARE @p nvarchar(50) = N'x';")]
+    public async Task Copy_ReadsTheValueNotTheSourceColumn(string add, string declare) =>
+        Assert.StartsWith(declare, await CopyWithParameterAsync(add));
+
     [Fact]
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {

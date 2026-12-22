@@ -483,6 +483,7 @@ namespace SqlLense.CodeFixes
             }
 
             var parameter = Get(result, nameLiteral.Token.ValueText);
+            var typeIsSecond = false;
             int? size = null;
             ExpressionSyntax? value = initializerValue;
             for (var i = 1; i < arguments.Count; i++)
@@ -493,6 +494,7 @@ namespace SqlLense.CodeFixes
                 if (expression is MemberAccessExpressionSyntax { Expression: var enumType, Name: var enumMember } &&
                     (enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal) || enumType.ToString().EndsWith("DbType", StringComparison.Ordinal)))
                 {
+                    typeIsSecond |= i == 1;
                     var isSqlDbType = enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal);
                     parameter.ExplicitSource = enumType + "." + enumMember;
                     parameter.ExplicitType = isSqlDbType ? enumMember.Identifier.ValueText : "db:" + enumMember.Identifier.ValueText;
@@ -510,7 +512,8 @@ namespace SqlLense.CodeFixes
                     continue;
                 }
 
-                if (argumentName == null || argumentName == "value")
+                // Add(name, SqlDbType, size, sourceColumn) has no value; the longest SqlParameter constructor has it last.
+                if (argumentName == "value" || (argumentName == null && (!typeIsSecond || i == 9)))
                 {
                     value ??= expression;
                 }
