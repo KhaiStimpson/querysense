@@ -98,8 +98,7 @@ namespace SqlLense.Analyzers.CSharp
             sb.Append('$', dollars).Append(delimiter).Append(newLine);
             foreach (var line in content.ToString().Split('\n'))
             {
-                // Whitespace-only lines are written empty: the compiler reads them as empty anyway.
-                if (line.Trim().Length > 0)
+                if (line.Length > 0)
                 {
                     sb.Append(indentation).Append(line);
                 }

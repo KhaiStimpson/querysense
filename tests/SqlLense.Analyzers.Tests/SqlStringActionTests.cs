@@ -190,6 +190,14 @@ public class SqlStringActionTests
             await ApplyAsync("class C { string M(string c) => string.Format(\"SELECT Id FROM Customers WHERE Id = {0} OR Id = {0}\", c.Length); }", "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
 
     [Fact]
+    public async Task Raw_KeepsWhitespaceOnlyLines()
+    {
+        var result = await ApplyAsync("class C { string s = \"SELECT 'a\\n   \\nb' FROM Customers\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle);
+        var literal = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantTokens().Single(t => t.IsKind(SyntaxKind.MultiLineRawStringLiteralToken));
+        Assert.Equal("SELECT 'a\n   \nb' FROM Customers", literal.ValueText.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
     public async Task Format_KeepsHolesAndWritesRaw()
     {
         var result = await ApplyAsync(
