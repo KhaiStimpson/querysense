@@ -172,6 +172,23 @@ public class SqlStringActionTests
             "IN ({string.Concat(parts)})",
             await ApplyAsync("class C { string M(" + type + " parts) => \"SELECT Id FROM Customers WHERE Id IN (\" + string.Concat(parts) + \")\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
 
+    [Theory]
+    [InlineData("object[] args", "\"SELECT Id FROM Customers WHERE Id = {0}\", args")]
+    [InlineData("string[] args", "\"SELECT Id FROM Customers WHERE Id = {0}\", args")]
+    [InlineData("int a", "\"SELECT Id FROM Customers WHERE Name = '{0}' OR Email = '{0}'\", System.Guid.NewGuid()")]
+    public async Task Conversion_NotOfferedWhenFormatArgumentsCannotBeInlined(string parameters, string arguments)
+    {
+        var titles = await TitlesAsync("class C { string M(" + parameters + ") => string.Format(" + arguments + "); }", "SELECT");
+        Assert.DoesNotContain(SqlStringRefactoringProvider.ConvertToVerbatimTitle, titles);
+        Assert.DoesNotContain(SqlStringRefactoringProvider.ConvertToRawTitle, titles);
+    }
+
+    [Fact]
+    public async Task Conversion_RepeatsAPlainFormatArgument() =>
+        Assert.Contains(
+            "Id = {c.Length} OR Id = {c.Length}",
+            await ApplyAsync("class C { string M(string c) => string.Format(\"SELECT Id FROM Customers WHERE Id = {0} OR Id = {0}\", c.Length); }", "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
+
     [Fact]
     public async Task Format_KeepsHolesAndWritesRaw()
     {
