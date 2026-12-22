@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using SqlLense.Analyzers;
 using SqlLense.Analyzers.CSharp;
+using SqlLense.Sql;
 
 namespace SqlLense.CodeFixes
 {
@@ -78,7 +79,9 @@ namespace SqlLense.CodeFixes
             {
                 var replacement = bracketed
                     ? string.Join(".", suggestion.Split('.').Select(part => "[" + part + "]"))
-                    : suggestion;
+                    : suggestion.StartsWith("@", StringComparison.Ordinal)
+                        ? suggestion
+                        : string.Join(".", suggestion.Split('.').Select(SqlCompletionEngine.Quote));
                 context.RegisterCodeFix(
                     CodeAction.Create(
                         $"Change to '{suggestion}'",

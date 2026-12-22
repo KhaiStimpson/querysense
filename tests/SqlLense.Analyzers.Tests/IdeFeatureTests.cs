@@ -37,10 +37,13 @@ public class IdeFeatureTests
 
     private static async Task<string> ApplyFixAsync(string source, string title)
     {
-        var document = CreateDocument(source);
         var diagnostics = await AnalyzerHarness.GetDiagnosticsAsync(source);
-        var diagnostic = Assert.Single(diagnostics);
+        return await ApplyFixAsync(source, Assert.Single(diagnostics), title);
+    }
 
+    private static async Task<string> ApplyFixAsync(string source, Diagnostic diagnostic, string title)
+    {
+        var document = CreateDocument(source);
         var actions = new List<CodeAction>();
         var context = new CodeFixContext(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None);
         await new SqlLenseCodeFixProvider().RegisterCodeFixesAsync(context);
@@ -63,6 +66,24 @@ public class IdeFeatureTests
         Assert.Equal(
             """class C { string s = "SELECT [Name] FROM Customers"; }""",
             await ApplyFixAsync("""class C { string s = "SELECT [Nmae] FROM Customers"; }""", "Change to 'Name'"));
+
+    [Theory]
+    [InlineData("OrderDetail", "[Order Details]")]
+    [InlineData("[OrderDetail]", "[Order Details]")]
+    public async Task DidYouMean_BracketsNamesThatNeedIt(string written, string expected)
+    {
+        var source = "class C { string s = \"SELECT * FROM " + written + "\"; }";
+        var start = source.IndexOf(written, StringComparison.Ordinal);
+        var diagnostic = Diagnostic.Create(
+            Descriptors.InvalidObject,
+            Location.Create("/test/Test.cs", new TextSpan(start, written.Length), default),
+            ImmutableDictionary<string, string?>.Empty.Add(Descriptors.SuggestionsProperty, "Order Details").Add(Descriptors.NameProperty, "OrderDetail"));
+        Assert.Contains("FROM " + expected + "\"", await ApplyFixAsync(source, diagnostic, "Change to 'Order Details'"));
+    }
+
+    [Fact]
+    public async Task DidYouMean_LeavesParameterNamesPlain() =>
+        Assert.Contains("@id = 1", await ApplyFixAsync("""class C { string s = "EXEC GetCustomer @idd = 1"; }""", "Change to '@id'"));
 
     [Fact]
     public async Task DidYouMean_CanQualifyWithSchema() =>

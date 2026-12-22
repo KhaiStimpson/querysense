@@ -75,6 +75,19 @@ public class CompletionAndClassificationTests
         Assert.Equal(replaced, markup.Replace("|", "").Substring(result.ReplaceStart, result.ReplaceLength));
     }
 
+    [Theory]
+    [InlineData("Order Details", "[Order Details]")]
+    [InlineData("Order", "[Order]")]
+    [InlineData("user", "[user]")]
+    [InlineData("Orders", "Orders")]
+    [InlineData("Status", "Status")]
+    public void InsertedName_IsBracketedWhenItMustBe(string name, string inserted)
+    {
+        var schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", name, SchemaObjectKind.Table) });
+        var items = SqlCompletionEngine.GetCompletions("SELECT * FROM ", 14, schema)!.Items;
+        Assert.Equal(inserted, items.Single(i => i.DisplayText == name).InsertText);
+    }
+
     [Fact]
     public void InsideSqlStringLiteral_OffersNothing() =>
         Assert.Null(SqlCompletionEngine.GetCompletions("SELECT * FROM Customers WHERE Name = 'ab'", 40, TestSchema.Shop));

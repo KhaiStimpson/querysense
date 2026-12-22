@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
@@ -73,6 +75,16 @@ namespace SqlLense.Sql
             using var reader = new StringReader(sql);
             return Parser.GetTokenStream(reader, out _) ?? Array.Empty<TSqlParserToken>();
         }
+
+        /// <summary>True for T-SQL reserved words, which are only valid as names in brackets.</summary>
+        public static bool IsReservedWord(string name) => s_reservedWords.Value.Contains(name);
+
+        // ScriptDom has no list of its keywords, but each has a token type: Order, CurrentDate (CURRENT_DATE), ...
+        private static readonly Lazy<HashSet<string>> s_reservedWords = new Lazy<HashSet<string>>(() => new HashSet<string>(
+            Enum.GetNames(typeof(TSqlTokenType))
+                .SelectMany(name => new[] { name, Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", "_") })
+                .Where(word => Tokenize(word) is { Count: > 0 } tokens && tokens[0].Text == word && tokens[0].IsKeyword()),
+            StringComparer.OrdinalIgnoreCase));
 
         internal static void ClearCache() => s_cache.Clear();
     }
