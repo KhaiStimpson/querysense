@@ -26,9 +26,11 @@ internal static class Program
           --out         Write the snapshot to this file instead of the per-user location.
         """;
 
+    private static readonly string[] s_options = { "connection", "solution", "database", "out" };
+
     public static async Task<int> Main(string[] args)
     {
-        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+        if (args.Length == 0 || args[0] == "help" || args.Any(a => a is "-h" or "--help"))
         {
             Console.WriteLine(Usage);
             return args.Length == 0 ? 1 : 0;
@@ -106,7 +108,13 @@ internal static class Program
                 throw new ArgumentException($"Unexpected argument '{args[i]}'.");
             }
 
-            result[args[i].Substring(2)] = args[++i];
+            var name = args[i].Substring(2);
+            if (!s_options.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException($"Unknown option '{args[i]}'.");
+            }
+
+            result[name] = args[++i];
         }
 
         return result;
