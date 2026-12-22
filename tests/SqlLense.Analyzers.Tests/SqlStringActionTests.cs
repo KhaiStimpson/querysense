@@ -164,6 +164,14 @@ public class SqlStringActionTests
         Assert.Contains(@"{t:hh\:mm}", await ApplyAsync(source, "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle));
     }
 
+    [Theory]
+    [InlineData("string[]")]
+    [InlineData("System.Collections.Generic.List<string>")]
+    public async Task Conversion_KeepsConcatOfACollection(string type) =>
+        Assert.Contains(
+            "IN ({string.Concat(parts)})",
+            await ApplyAsync("class C { string M(" + type + " parts) => \"SELECT Id FROM Customers WHERE Id IN (\" + string.Concat(parts) + \")\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle));
+
     [Fact]
     public async Task Format_KeepsHolesAndWritesRaw()
     {

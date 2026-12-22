@@ -228,7 +228,9 @@ namespace SqlLense.Analyzers.CSharp
                     return AddOperand(binary.Left, semanticModel, pieces, cancellationToken) &&
                            AddOperand(binary.Right, semanticModel, pieces, cancellationToken);
 
-                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringConcat(invocation):
+                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringConcat(invocation) &&
+                    (invocation.ArgumentList.Arguments.Count > 1 || SqlStringFlow.IsStringShaped(invocation.ArgumentList.Arguments[0].Expression)):
+                    // One argument that is not text may be a collection, which only Concat joins; it stays one hole.
                     foreach (var argument in invocation.ArgumentList.Arguments)
                     {
                         if (!AddOperand(argument.Expression, semanticModel, pieces, cancellationToken))
