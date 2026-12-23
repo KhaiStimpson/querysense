@@ -1018,11 +1018,12 @@ internal static class SqlStringFlow
 
         private void Truncate()
         {
-            if (_current != null)
+            if (_current == null)
             {
-                _current.Truncated = true;
+                return;
             }
 
+            _current.Truncated = true;
             _current = null;
         }
 
