@@ -12,5 +12,14 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>0.3.1</Version>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- The IDE rules in .editorconfig run in the build too, at the severity set there. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- New findings of these rules fail the build; baselined ones (.sagaro/baseline) do not. -->
+    <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
   </PropertyGroup>
+  <!-- Code rules for every project (AGENTS.md, "Code rules"). Build-time only: nothing this repo ships depends on them. -->
+  <ItemGroup>
+    <PackageReference Include="Sagaro.Rules" PrivateAssets="all" />
+    <PackageReference Include="Sagaro.Rules.Essentials" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

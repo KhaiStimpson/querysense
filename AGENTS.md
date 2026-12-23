@@ -30,6 +30,35 @@ dotnet restore src/SqlLense.Vsix -p:Configuration=Release
 msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:DeployExtension=false
 ```
 
+## Code rules
+
+`Sagaro.Rules` and its Essentials pack run in every build. A new finding is an error. Test folders are skipped.
+
+| Rule | Don't | Instead |
+|---|---|---|
+| SR5000 | read the system clock | take the time as a parameter; most projects here have no `TimeProvider` |
+| SR5010 | call `Thread.Sleep` | await `Task.Delay` |
+| SR5011 | block on a task | await it |
+| SR5020 | write `new HttpClient()` | pass one in |
+| SR5030 | write to the console | on only in projects that load into an IDE, through their `.sagaro/rules/SR5030-on.yaml` |
+
+- **To allow one line**, put `#pragma warning disable SR5010 // <the reason>` above the statement and restore it below.
+- **`.sagaro/baseline/` lists old violations still to fix.** The build ignores those and reports new ones. Never add to it;
+  after a fix, run the `--update` command below.
+- **`WarningsAsErrors` in `Directory.Build.props` makes these rules errors.** It wins over a severity of `none` in
+  `.editorconfig`, so use the `#pragma`.
+- **Code style is in `.editorconfig`.** Rules under "Enforced" fail the build; the rest are suggestions until the code meets them.
+
+The CLI needs the .NET 10 runtime and restored projects. It reports these rules as warnings, so only the build
+fails on them.
+
+```sh
+dotnet tool restore
+dotnet sagaro-rules check SqlLense.sln                     # findings
+dotnet sagaro-rules baseline SR5000 SqlLense.sln --update  # drop fixed entries from the baseline
+dotnet sagaro-rules test build/Tests.slnf                  # rule files are valid; CI runs this
+```
+
 ## Do not break
 
 - **Names on users' machines.** Rule ids, MSBuild properties, the snapshot format and path, and CLI options

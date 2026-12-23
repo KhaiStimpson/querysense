@@ -44,7 +44,9 @@ namespace SqlLense.CodeFixes
                     }
                 }
 
+#pragma warning disable SR5010 // A short, capped retry in a synchronous API: nothing signals when the clipboard is free.
                 Thread.Sleep(20);
+#pragma warning restore SR5010
             }
 
             return false;
