@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="SqlLense.e27c024c-8b5a-45c5-8189-dc5dd0a3e8b2" Version="0.3.1" Language="en-US" Publisher="Sagaro" />
+    <Identity Id="SqlLense.e27c024c-8b5a-45c5-8189-dc5dd0a3e8b2" Version="0.3.2" Language="en-US" Publisher="Sagaro" />
     <DisplayName>Sagaro QuerySense</DisplayName>
     <Description xml:space="preserve">Checks the T-SQL inside your C# strings as you type, in Visual Studio. It reports syntax errors and unknown tables, columns and procedures (against a cached database schema), with highlighting, Quick Info, completion and quick fixes.</Description>
     <MoreInfo>https://sagaro.stimpson.dev/querysense</MoreInfo>
