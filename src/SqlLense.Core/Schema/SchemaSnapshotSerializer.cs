@@ -159,7 +159,7 @@ public static class SchemaSnapshotSerializer
         }
     }
 
-    private static IReadOnlyList<T>? ReadTuples<T>(Dictionary<string, object?> o, string key, Func<string, string, bool, T> factory)
+    private static List<T>? ReadTuples<T>(Dictionary<string, object?> o, string key, Func<string, string, bool, T> factory)
     {
         if (!o.TryGetValue(key, out object? raw) || raw is not List<object?> items || items.Count == 0)
         {

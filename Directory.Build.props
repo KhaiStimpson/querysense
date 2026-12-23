@@ -12,6 +12,9 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Version>0.3.1</Version>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- The .NET analyzers (CA rules). The SDK only turns them on by itself for .NET 5 and later. -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
     <!-- The IDE rules in .editorconfig run in the build too, at the severity set there. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Findings of these rules fail the build. No old ones are baselined. -->

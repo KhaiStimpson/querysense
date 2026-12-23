@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Xunit;
@@ -22,7 +23,7 @@ public class ContractTests
             ("SQLL007", "Unknown stored procedure parameter"),
         };
         ImmutableArray<DiagnosticDescriptor> supported = new SqlLenseAnalyzer().SupportedDiagnostics;
-        Assert.Equal(expected, supported.Select(d => (d.Id, d.Title.ToString())).Order());
+        Assert.Equal(expected, supported.Select(d => (d.Id, d.Title.ToString(CultureInfo.InvariantCulture))).Order());
         Assert.All(supported, d => Assert.Equal(
             (DiagnosticSeverity.Error, true, "QuerySense", "https://github.com/KhaiStimpson/querysense#diagnostics"),
             (d.DefaultSeverity, d.IsEnabledByDefault, d.Category, d.HelpLinkUri)));

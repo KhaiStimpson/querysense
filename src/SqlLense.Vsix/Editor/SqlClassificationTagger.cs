@@ -176,7 +176,7 @@ internal sealed class SqlClassificationTagger : ITagger<IClassificationTag>
         return span;
     }
 
-    private static IClassificationTag? Tag(IClassificationTypeRegistryService registry, string name)
+    private static ClassificationTag? Tag(IClassificationTypeRegistryService registry, string name)
     {
         IClassificationType type = registry.GetClassificationType(name);
         return type == null ? null : new ClassificationTag(type);

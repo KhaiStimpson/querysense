@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Xunit;
 using static SqlLense.Analyzers.Tests.AnalyzerHarness;
@@ -115,7 +116,7 @@ public class AnalyzerTests
         ImmutableArray<Diagnostic> diagnostics = await GetDiagnosticsAsync(Wrap("""string s = "SELECT * FROM Custmers";"""));
         Diagnostic diagnostic = Assert.Single(diagnostics);
         Assert.Equal("Customers", diagnostic.Properties[Descriptors.SuggestionsProperty]);
-        Assert.Contains("Did you mean 'Customers'?", diagnostic.GetMessage());
+        Assert.Contains("Did you mean 'Customers'?", diagnostic.GetMessage(CultureInfo.InvariantCulture));
     }
 
     [Fact]

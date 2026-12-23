@@ -971,7 +971,7 @@ internal sealed class SqlSemanticValidator : TSqlFragmentVisitor
             return Columns?.Contains(column);
         }
 
-        public bool MatchesQualifier(IReadOnlyList<string> qualifier, StringComparer comparer)
+        public bool MatchesQualifier(List<string> qualifier, StringComparer comparer)
         {
             string last = qualifier[qualifier.Count - 1];
             if (Alias != null)
