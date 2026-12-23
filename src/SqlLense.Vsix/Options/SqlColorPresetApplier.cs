@@ -24,24 +24,48 @@ internal static class SqlColorPresetApplier
     /// <summary>The first default's colors (keyword ... comment), before any preset was adjusted.</summary>
     private static readonly string[] OriginalDefaults = { "3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A" };
 
-    public static void Apply(SqlColorPreset preset)
+    /// <summary>
+    /// False when Fonts and Colors cannot be read or written, for example while Visual Studio shuts down.
+    /// Colors are optional, so callers carry on without them.
+    /// </summary>
+    public static bool IsAvailable
     {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        IComponentModel componentModel = (IComponentModel)ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel));
-        IEditorFormatMap editorFormatMap = componentModel.GetService<IEditorFormatMapService>().GetEditorFormatMap("text");
-        Apply(preset, SqlAliasClassifications.GetBackground(editorFormatMap).IsDark);
+        get
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            return GetStorage() != null;
+        }
     }
 
-    public static void Apply(SqlColorPreset preset, bool darkBackground)
+    /// <returns>False when Visual Studio could not provide Fonts and Colors, so nothing was written.</returns>
+    public static bool Apply(SqlColorPreset preset)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel)) is not IComponentModel componentModel)
+        {
+            return false;
+        }
+
+        IEditorFormatMap editorFormatMap = componentModel.GetService<IEditorFormatMapService>().GetEditorFormatMap("text");
+        return Apply(preset, SqlAliasClassifications.GetBackground(editorFormatMap).IsDark);
+    }
+
+    /// <returns>False when Visual Studio could not provide Fonts and Colors, so nothing was written.</returns>
+    public static bool Apply(SqlColorPreset preset, bool darkBackground)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         IReadOnlyDictionary<SqlTokenClass, SqlTokenStyle>? scheme = SqlColorPresets.GetScheme(preset, darkBackground);
         if (scheme == null)
         {
-            return;
+            return true;
         }
 
-        IVsFontAndColorStorage storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
+        IVsFontAndColorStorage? storage = GetStorage();
+        if (storage == null)
+        {
+            return false;
+        }
+
         Guid category = TextEditorCategory;
         ErrorHandler.ThrowOnFailure(storage.OpenCategory(
             ref category,
@@ -82,16 +106,23 @@ internal static class SqlColorPresetApplier
         {
             SqlLenseSettings.GaugeAppliedDark = darkBackground;
         }
+
+        return true;
     }
 
     /// <summary>
     /// True when none of the six token items holds a color the user chose: each one is either not
-    /// stored at all or still the first default's color.
+    /// stored at all or still the first default's color. False when that cannot be read.
     /// </summary>
     public static bool HasOnlyOriginalDefaults()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        IVsFontAndColorStorage storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
+        IVsFontAndColorStorage? storage = GetStorage();
+        if (storage == null)
+        {
+            return false;
+        }
+
         Guid category = TextEditorCategory;
 
         // Without FCSF_LOADDEFAULTS only what the user (or a preset) stored is returned.
@@ -122,6 +153,12 @@ internal static class SqlColorPresetApplier
         {
             storage.CloseCategory();
         }
+    }
+
+    private static IVsFontAndColorStorage? GetStorage()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        return ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage)) as IVsFontAndColorStorage;
     }
 
     /// <summary>The Win32 COLORREF (0x00BBGGRR) that Fonts and Colors stores.</summary>

@@ -47,7 +47,8 @@ internal sealed class GaugePresetThemeFollower
     /// </summary>
     private void SeedGaugeDefault()
     {
-        if (SqlLenseSettings.GaugeDefaultSeeded)
+        // Without Fonts and Colors, leave it for the next start rather than marking it done.
+        if (SqlLenseSettings.GaugeDefaultSeeded || !SqlColorPresetApplier.IsAvailable)
         {
             return;
         }

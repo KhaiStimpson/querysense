@@ -33,6 +33,7 @@
 - Colors you change under *Fonts and Colors* are kept when Visual Studio restarts. The Gauge preset is only
   applied again when the theme has switched between light and dark.
 - SQL is colored in files that Visual Studio reopens with a solution, not only after the first edit.
+- If Visual Studio cannot provide *Fonts and Colors*, the commands still load and the other options are saved.
 - Editor settings apply to files that are already open, and to files opened without a solution.
 - Opening another solution during a schema refresh no longer skips the new solution's refresh on open.
 - `querysense` rejects unknown options, so a typo such as `--databse` no longer overwrites the default
