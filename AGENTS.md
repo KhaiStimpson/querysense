@@ -30,6 +30,17 @@ dotnet restore src/SqlLense.Vsix -p:Configuration=Release
 msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:DeployExtension=false
 ```
 
+## The SDK in CI
+
+A newer SDK can add analyzer rules, and every warning is an error. So CI uses one SDK feature band and takes
+only its patches. The band is set once, in `.github/actions/pin-sdk/action.yml`; every job that runs `dotnet`
+or `msbuild` uses that action, and its log shows the version.
+
+- **To raise it**, change the band there (`10.0.4xx`) in its own PR and fix the new findings in that PR. Do it when
+  you want the new rules or language version, or before the band stops getting patches.
+- **Don't commit a `global.json`.** A 10.0.4xx pin stops the extension building in Visual Studio 2022, and any pin
+  stops people who have only the .NET 8 SDK.
+
 ## Code rules
 
 `Sagaro.Rules` and its Essentials pack run in every build. A new finding is an error. Test folders are skipped.
