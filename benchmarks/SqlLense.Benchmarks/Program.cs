@@ -98,8 +98,10 @@ public class AnalyzerBenchmarks
     /// <summary>Full analyzer pass over the file (parse caches warm after the first iteration).</summary>
     [Benchmark]
     public int AnalyzeFile() =>
+#pragma warning disable SR5011 // The benchmark blocks on purpose, so it times only the analysis.
         _compilation.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new SqlLenseAnalyzer()), _options)
             .GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult().Length;
+#pragma warning restore SR5011
 
     /// <summary>
     /// Baseline: an analyzer that subscribes to the same syntax kinds but does nothing, i.e. the cost
@@ -107,8 +109,10 @@ public class AnalyzerBenchmarks
     /// </summary>
     [Benchmark(Baseline = true)]
     public int AnalyzeFile_NoOpBaseline() =>
+#pragma warning disable SR5011 // The benchmark blocks on purpose, so it times only the analysis.
         _compilation.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new NoOpAnalyzer()), _options)
             .GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult().Length;
+#pragma warning restore SR5011
 
     /// <summary>What the editor does after each (debounced) edit for highlighting.</summary>
     [Benchmark]

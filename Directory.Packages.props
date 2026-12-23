@@ -17,5 +17,8 @@
     <PackageVersion Include="xunit" Version="2.9.2" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
     <PackageVersion Include="BenchmarkDotNet" Version="0.14.0" />
+    <!-- Same version as sagaro.rules.cli in .config/dotnet-tools.json. -->
+    <PackageVersion Include="Sagaro.Rules" Version="0.2.0" />
+    <PackageVersion Include="Sagaro.Rules.Essentials" Version="0.2.0" />
   </ItemGroup>
 </Project>

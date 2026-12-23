@@ -193,7 +193,9 @@ namespace SqlLense.Vsix.Commands
                     output.GetPane(ref guid, out pane);
                 }
 
+#pragma warning disable SR5000 // Only a local timestamp on an output pane line; no logic depends on it.
                 pane?.OutputStringThreadSafe($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+#pragma warning restore SR5000
                 if (error)
                 {
                     pane?.Activate();
