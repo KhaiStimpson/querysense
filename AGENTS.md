@@ -44,6 +44,9 @@ msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:De
 
 - **To allow one line**, put `#pragma warning disable SR5010 // <the reason>` above the statement and restore it below.
 - **There is no baseline of old violations.** Don't add one (`.sagaro/baseline/`); fix the finding, or allow the line as above.
+- **Every warning fails the build**, in every project: the compiler, the .NET analyzers (`latest-recommended`) and NuGet,
+  security advisories included. Fix it. If a rule doesn't fit, make it a `suggestion` in `.editorconfig` for the
+  narrowest path, with the reason; don't use `NoWarn`.
 - **`WarningsAsErrors` in `Directory.Build.props` makes these rules errors.** It wins over a severity of `none` in
   `.editorconfig`, so use the `#pragma`.
 - **Code style is in `.editorconfig`.** Rules under "Enforced" fail the build; the rest are suggestions until the code meets them.

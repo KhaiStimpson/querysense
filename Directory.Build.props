@@ -17,7 +17,9 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <!-- The IDE rules in .editorconfig run in the build too, at the severity set there. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <!-- Findings of these rules fail the build. No old ones are baselined. -->
+    <!-- Every warning fails the build. NuGet warnings too, so a new advisory on a package (NU1901-NU1904) stops the restore. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Listed as well, so that a severity in .editorconfig cannot turn them off. No old findings are baselined. -->
     <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
   </PropertyGroup>
   <!-- Code rules for every project (AGENTS.md, "Code rules"). Build-time only: nothing this repo ships depends on them. -->

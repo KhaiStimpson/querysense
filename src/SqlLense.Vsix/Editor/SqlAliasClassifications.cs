@@ -148,11 +148,13 @@ internal sealed class SqlAliasClassifications
         }
 
         _recolorScheduled = true;
+#pragma warning disable VSTHRD001 // Already on the UI thread: this only waits for VS to go idle, and nothing blocks on it.
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
         {
             _recolorScheduled = false;
             Recolor();
         }));
+#pragma warning restore VSTHRD001
     }
 
     /// <summary>

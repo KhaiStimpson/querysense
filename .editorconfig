@@ -1,7 +1,8 @@
 # Sagaro code style: the same choices as Lumen's .editorconfig.
 #
-# Severity: `error` fails the build (EnforceCodeStyleInBuild). The rules this code already meets are errors, listed under
-# "Enforced". The others stay at `suggestion`; raise one to `error` in the change that brings the code into line.
+# Severity: `error` and `warning` both fail the build (EnforceCodeStyleInBuild, TreatWarningsAsErrors). The style rules
+# this code already meets are errors, listed under "Enforced". The others stay at `suggestion`; raise one to `error` in
+# the change that brings the code into line.
 
 root = true
 
@@ -325,6 +326,10 @@ dotnet_diagnostic.CA2231.severity = suggestion
 [src/SqlLense.Core/Ui/DelayedIndicator.cs]
 # Making it IDisposable would change the public API (1). Its token source has no timer or wait handle to release.
 dotnet_diagnostic.CA1001.severity = suggestion
+
+[src/SqlLense.Vsix/Options/SqlColorPresetApplier.cs]
+# Services used without a null check (3). Pull request #23 adds the checks; remove this section once it is merged.
+dotnet_diagnostic.VSSDK006.severity = suggestion
 
 [src/SqlLense.Vsix/Options/SqlLenseSettings.cs]
 # The strings are names of stored settings (8). With nameof, renaming a property would lose what users saved.
