@@ -45,7 +45,7 @@ public class SqlFormatterTests
     [Fact]
     public void Format_LeadingCommasAndIndentedBodies()
     {
-        SqlFormatOptions options = new SqlFormatOptions { LeadingCommas = true, IndentClauseBodies = true };
+        SqlFormatOptions options = new() { LeadingCommas = true, IndentClauseBodies = true };
         SqlFormatResult? result = SqlFormatter.Format("select Id, Name from Customers", options, "\n");
 
         Assert.Equal("SELECT\n    Id\n  , Name\nFROM\n    Customers", result!.Text);

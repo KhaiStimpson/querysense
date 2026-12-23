@@ -42,10 +42,10 @@ namespace SqlLense.CodeFixes
     /// </summary>
     public static partial class SqlScriptExporter
     {
-        private static readonly Regex s_objectKeyword = new Regex(
+        private static readonly Regex s_objectKeyword = new(
             @"\b(FROM|JOIN|INTO|UPDATE|TABLE|EXEC|EXECUTE|APPLY|MERGE|USING)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft);
 
-        private static readonly Regex s_placeholder = new Regex(@"@?" + SqlEngine.PlaceholderMarker + @"(\d+)", RegexOptions.CultureInvariant);
+        private static readonly Regex s_placeholder = new(@"@?" + SqlEngine.PlaceholderMarker + @"(\d+)", RegexOptions.CultureInvariant);
 
         /// <summary>The script for the SQL string at <paramref name="position"/>, or null when there is none.</summary>
         public static async Task<SqlScript?> ExportAsync(Document document, int position, SqlFormatOptions? options, CancellationToken cancellationToken)
@@ -83,13 +83,13 @@ namespace SqlLense.CodeFixes
             bool parameterizing = consumer != null && SqlStringExtractor.IsParameterizingMethod(MethodName(consumer));
             Dictionary<string, CSharpParameter> fromCSharp = CollectCSharpParameters(candidate.Expression, consumer, semanticModel, cancellationToken);
 
-            HashSet<string> usedNames = new HashSet<string>(SqlParameterInference.Infer(sql, null).Select(u => u.Name), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> usedNames = new(SqlParameterInference.Infer(sql, null).Select(u => u.Name), StringComparer.OrdinalIgnoreCase);
 
             // Holes in the C# string: constants become their value, values become variables, the rest stays as {expression}.
-            Dictionary<int, string> replacements = new Dictionary<int, string>();
-            HashSet<int> variableHoles = new HashSet<int>();
-            Dictionary<string, Declare> holeVariables = new Dictionary<string, Declare>(StringComparer.OrdinalIgnoreCase);
-            List<string> todos = new List<string>();
+            Dictionary<int, string> replacements = new();
+            HashSet<int> variableHoles = new();
+            Dictionary<string, Declare> holeVariables = new(StringComparer.OrdinalIgnoreCase);
+            List<string> todos = new();
             int efIndex = 0;
             foreach (Match match in s_placeholder.Matches(sql))
             {
@@ -144,7 +144,7 @@ namespace SqlLense.CodeFixes
                 return variableHoles.Contains(number) ? replacements[number] : m.Value;
             });
 
-            List<Declare> declares = new List<Declare>();
+            List<Declare> declares = new();
             foreach (SqlParameterUsage usage in SqlParameterInference.Infer(named, schema))
             {
                 if (holeVariables.TryGetValue(usage.Name, out Declare? holeVariable))
@@ -169,7 +169,7 @@ namespace SqlLense.CodeFixes
             body = s_placeholder.Replace(body, m =>
                 replacements.TryGetValue(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), out string? replacement) ? replacement : m.Value);
 
-            StringBuilder text = new StringBuilder();
+            StringBuilder text = new();
             WriteDeclares(text, declares, newLine);
             foreach (string todo in todos.Distinct())
             {
@@ -242,7 +242,7 @@ namespace SqlLense.CodeFixes
             }
 
             string itemText = root.SyntaxTree.GetText().ToString(span);
-            string digits = new string(itemText.SkipWhile(c => c == '{').TakeWhile(char.IsDigit).ToArray());
+            string digits = new(itemText.SkipWhile(c => c == '{').TakeWhile(char.IsDigit).ToArray());
             int formatIndex = invocation.ArgumentList.Arguments.IndexOf(a => a.Expression.Span.Contains(literal.Span));
             if (digits.Length == 0 || formatIndex < 0 || !int.TryParse(digits, out int item))
             {
@@ -340,7 +340,7 @@ namespace SqlLense.CodeFixes
         private static string NameFor(ExpressionSyntax expression)
         {
             string name = LastName(expression is InvocationExpressionSyntax call ? call.Expression : expression) ?? "value";
-            StringBuilder sb = new StringBuilder("@");
+            StringBuilder sb = new("@");
             foreach (char c in name)
             {
                 if (char.IsLetterOrDigit(c) || c == '_')

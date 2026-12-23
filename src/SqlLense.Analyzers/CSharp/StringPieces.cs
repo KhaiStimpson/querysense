@@ -33,10 +33,10 @@ namespace SqlLense.Analyzers.CSharp
 
         public bool IsHole => Text == null;
 
-        public static StringPiece Literal(string text) => new StringPiece(text, null, null, null);
+        public static StringPiece Literal(string text) => new(text, null, null, null);
 
         public static StringPiece Hole(ExpressionSyntax expression, string? alignment = null, string? format = null) =>
-            new StringPiece(null, expression, alignment, format);
+            new(null, expression, alignment, format);
 
         public override string ToString() => IsHole ? "{" + Expression + "}" : Text!;
     }
@@ -84,7 +84,7 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static List<StringPiece>? TryDecompose(ExpressionSyntax expression, SemanticModel? semanticModel, CancellationToken cancellationToken)
         {
-            List<StringPiece> pieces = new List<StringPiece>();
+            List<StringPiece> pieces = new();
             if (!Add(expression, semanticModel, pieces, cancellationToken))
             {
                 return null;
@@ -115,7 +115,7 @@ namespace SqlLense.Analyzers.CSharp
         public static string ToSqlWithPlaceholders(IReadOnlyList<StringPiece> pieces, out PlaceholderMap map)
         {
             map = new PlaceholderMap();
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = new();
             for (int i = 0; i < pieces.Count; i++)
             {
                 StringPiece piece = pieces[i];
@@ -142,7 +142,7 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static List<StringPiece>? FromSqlWithPlaceholders(string sql, IReadOnlyList<StringPiece> original, PlaceholderMap map)
         {
-            List<StringPiece> pieces = new List<StringPiece>();
+            List<StringPiece> pieces = new();
             bool[] seen = new bool[map.Count];
             string marker = SqlEngine.PlaceholderMarker;
             int textStart = 0;
@@ -293,13 +293,13 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             string value = format.Token.ValueText;
-            List<CompositeFormat.Item> items = new List<CompositeFormat.Item>();
+            List<CompositeFormat.Item> items = new();
             if (!CompositeFormat.TryParse(value, items))
             {
                 return false;
             }
 
-            HashSet<int> used = new HashSet<int>();
+            HashSet<int> used = new();
             foreach (CompositeFormat.Item item in items)
             {
                 if (!item.IsHole)
@@ -357,7 +357,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static List<StringPiece> Merge(List<StringPiece> pieces)
         {
-            List<StringPiece> merged = new List<StringPiece>(pieces.Count);
+            List<StringPiece> merged = new(pieces.Count);
             StringBuilder? text = null;
             foreach (StringPiece piece in pieces)
             {

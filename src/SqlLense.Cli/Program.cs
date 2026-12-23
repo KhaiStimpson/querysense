@@ -80,7 +80,7 @@ internal static class Program
 
                 try
                 {
-                    await using SqlConnection connection = new SqlConnection(connectionString);
+                    await using SqlConnection connection = new(connectionString);
                     DatabaseSchema schema = await SqlServerSchemaReader.ReadAsync(connection);
                     SchemaSnapshotSerializer.Save(schema, path);
                     Console.WriteLine($"Wrote {schema.Objects.Count} objects from '{schema.DatabaseName}' to {path}");
@@ -101,7 +101,7 @@ internal static class Program
 
     private static Dictionary<string, string> ParseOptions(string[] args)
     {
-        Dictionary<string, string> result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, string> result = new(StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < args.Length; i++)
         {
             if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length)

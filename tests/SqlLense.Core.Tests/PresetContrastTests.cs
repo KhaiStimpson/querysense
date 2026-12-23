@@ -33,7 +33,7 @@ public class PresetContrastTests
 
     public static TheoryData<SqlColorPreset> Presets()
     {
-        TheoryData<SqlColorPreset> data = new TheoryData<SqlColorPreset>();
+        TheoryData<SqlColorPreset> data = new();
         foreach (SqlColorPreset preset in Enum.GetValues<SqlColorPreset>().Where(p => p != SqlColorPreset.Custom))
         {
             data.Add(preset);

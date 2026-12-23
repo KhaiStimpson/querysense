@@ -22,7 +22,7 @@ namespace SqlLense.Analyzers.CSharp
         private readonly SemanticModel? _semanticModel;
         private readonly CancellationToken _cancellationToken;
         private readonly int _depth;
-        private readonly List<Part> _parts = new List<Part>();
+        private readonly List<Part> _parts = new();
         private List<CompositeFormat.Item>? _formatItems;
         private int _group;
         private int _nextGroup;
@@ -45,7 +45,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Adds a string expression: a literal, interpolation, concatenation, format call or operand.</summary>
         public void AddExpression(ExpressionSyntax expression, bool skipFirstLeaf = false)
         {
-            List<ExpressionSyntax> leaves = new List<ExpressionSyntax>(4);
+            List<ExpressionSyntax> leaves = new(4);
             SqlStringExtractor.CollectLeaves(expression, leaves);
             for (int i = skipFirstLeaf ? 1 : 0; i < leaves.Count; i++)
             {
@@ -89,8 +89,8 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            StringBuilder sb = new StringBuilder();
-            List<SqlSourceMap.Segment> segments = new List<SqlSourceMap.Segment>(_parts.Count);
+            StringBuilder sb = new();
+            List<SqlSourceMap.Segment> segments = new(_parts.Count);
             int placeholderIndex = 0;
             for (int i = 0; i < _parts.Count; i++)
             {
@@ -441,10 +441,10 @@ namespace SqlLense.Analyzers.CSharp
 
             public static Part Literal(
                 string text, SyntaxToken token, LiteralFlavor flavor, bool doubledBraces, int valueStart, int[]? valueMap, int group, bool reportedElsewhere) =>
-                new Part(text, token, flavor, doubledBraces, token.Span, isLiteral: true, valueStart, valueMap, group, reportedElsewhere);
+                new(text, token, flavor, doubledBraces, token.Span, isLiteral: true, valueStart, valueMap, group, reportedElsewhere);
 
             public static Part Opaque(string? text, TextSpan span, int group, bool reportedElsewhere) =>
-                new Part(text, default, default, false, span, isLiteral: false, 0, null, group, reportedElsewhere);
+                new(text, default, default, false, span, isLiteral: false, 0, null, group, reportedElsewhere);
         }
     }
 }

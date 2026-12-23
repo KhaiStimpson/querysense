@@ -32,7 +32,7 @@ public class AnalyzerBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        StringBuilder sb = new StringBuilder("namespace Bench;\npublic class Repo\n{\n");
+        StringBuilder sb = new("namespace Bench;\npublic class Repo\n{\n");
         for (int i = 0; i < 2000; i++)
         {
             if (Shape == "BuiltUp")

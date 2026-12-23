@@ -28,8 +28,8 @@ public class SqlStringActionTests
     {
         int position = source.Replace("\r\n", "\n").IndexOf(at, StringComparison.Ordinal);
         Assert.True(position >= 0, "Marker not found: " + at);
-        List<CodeAction> actions = new List<CodeAction>();
-        CodeRefactoringContext context = new CodeRefactoringContext(document, new TextSpan(position, 0), actions.Add, CancellationToken.None);
+        List<CodeAction> actions = new();
+        CodeRefactoringContext context = new(document, new TextSpan(position, 0), actions.Add, CancellationToken.None);
         await new SqlStringRefactoringProvider().ComputeRefactoringsAsync(context);
         return actions;
     }

@@ -49,10 +49,10 @@ namespace SqlLense.Sql
             }
 
             SqlAnalysisResult analysis = schema == null ? SqlAnalysisResult.Empty : SqlEngine.Analyze(sql, schema);
-            Visitor visitor = new Visitor(schema, analysis);
+            Visitor visitor = new(schema, analysis);
             parse.Fragment.Accept(visitor);
 
-            List<SqlParameterUsage> result = new List<SqlParameterUsage>();
+            List<SqlParameterUsage> result = new();
             foreach (SqlParameterUsage usage in visitor.Usages)
             {
                 if (!visitor.Declared.Contains(usage.Name) && !SqlEngine.IsPlaceholder(usage.Name))
@@ -69,7 +69,7 @@ namespace SqlLense.Sql
         {
             private readonly DatabaseSchema? _schema;
             private readonly SqlAnalysisResult _analysis;
-            private readonly Dictionary<string, SqlParameterUsage> _byName = new Dictionary<string, SqlParameterUsage>(StringComparer.OrdinalIgnoreCase);
+            private readonly Dictionary<string, SqlParameterUsage> _byName = new(StringComparer.OrdinalIgnoreCase);
 
             public Visitor(DatabaseSchema? schema, SqlAnalysisResult analysis)
             {
@@ -78,7 +78,7 @@ namespace SqlLense.Sql
             }
 
             /// <summary>The <c>@name</c> in <c>EXEC proc @name = value</c>: the procedure's parameter, not a variable.</summary>
-            private readonly HashSet<VariableReference> _procedureParameterNames = new HashSet<VariableReference>();
+            private readonly HashSet<VariableReference> _procedureParameterNames = new();
 
             public List<SqlParameterUsage> Usages { get; } = new List<SqlParameterUsage>();
 

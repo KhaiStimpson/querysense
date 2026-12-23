@@ -64,12 +64,12 @@ namespace SqlLense.Vsix.Editor
             }
 
             string[] lines = info.Description.Split('\n');
-            ClassifiedTextElement header = new ClassifiedTextElement(
+            ClassifiedTextElement header = new(
                 new ClassifiedTextRun(PredefinedClassificationTypeNames.Keyword, lines[0].Substring(0, lines[0].IndexOf(')') + 1)),
                 new ClassifiedTextRun(PredefinedClassificationTypeNames.Identifier, lines[0].Substring(lines[0].IndexOf(')') + 1)));
             IEnumerable<object> body = lines.Skip(1).Select(line => (object)new ClassifiedTextElement(
                 new ClassifiedTextRun(PredefinedClassificationTypeNames.NaturalLanguage, line)));
-            ContainerElement content = new ContainerElement(ContainerElementStyle.Stacked, new object[] { header }.Concat(body));
+            ContainerElement content = new(ContainerElementStyle.Stacked, new object[] { header }.Concat(body));
 
             ITrackingSpan applicableTo = snapshot.CreateTrackingSpan(info.Span.Start, info.Span.Length, SpanTrackingMode.EdgeInclusive);
             return new QuickInfoItem(applicableTo, content);

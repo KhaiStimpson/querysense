@@ -53,7 +53,7 @@ namespace SqlLense.Vsix.Editor
 
         private void Schedule(TimeSpan delay)
         {
-            CancellationTokenSource cts = new CancellationTokenSource();
+            CancellationTokenSource cts = new();
             Interlocked.Exchange(ref _pending, cts)?.Cancel();
             _ = Task.Run(async () =>
             {

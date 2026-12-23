@@ -68,7 +68,7 @@ namespace SqlLense.Vsix.Options
         private const string EditorCollection = Root + "\\Editor";
         private static readonly byte[] s_entropy = Encoding.UTF8.GetBytes("SqlLense.ConnectionSettings.v1");
 
-        private static volatile EditorSettings s_editor = new EditorSettings();
+        private static volatile EditorSettings s_editor = new();
         private static bool s_editorLoaded;
 
         /// <summary>Read by editor components on any thread; refreshed when the options page is saved.</summary>
@@ -97,7 +97,7 @@ namespace SqlLense.Vsix.Options
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             WritableSettingsStore store = GetStore();
-            EditorSettings settings = new EditorSettings
+            EditorSettings settings = new()
             {
                 Highlighting = store.GetBoolean(EditorCollection, "Highlighting", true),
                 QuickInfo = store.GetBoolean(EditorCollection, "QuickInfo", true),
@@ -142,7 +142,7 @@ namespace SqlLense.Vsix.Options
 
         private static SqlFormatOptions LoadFormatOptions(WritableSettingsStore store)
         {
-            SqlFormatOptions defaults = new SqlFormatOptions();
+            SqlFormatOptions defaults = new();
             return new SqlFormatOptions
             {
                 KeywordCase = Enum.TryParse<SqlKeywordCase>(store.GetString(EditorCollection, "Format.KeywordCase", string.Empty), out SqlKeywordCase keywordCase)

@@ -219,7 +219,7 @@ public class SqlEngineTests
     [InlineData("SELECT dbo.Syn(1)")]
     public void Synonym_CanStandForAnyObject(string sql)
     {
-        DatabaseSchema schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
+        DatabaseSchema schema = new("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
         Assert.Empty(SqlEngine.Analyze(sql, schema).Diagnostics);
     }
 

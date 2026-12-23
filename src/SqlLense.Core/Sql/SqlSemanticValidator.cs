@@ -16,17 +16,17 @@ namespace SqlLense.Sql
     /// </summary>
     internal sealed class SqlSemanticValidator : TSqlFragmentVisitor
     {
-        private static readonly HashSet<string> s_datePartFunctions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> s_datePartFunctions = new(StringComparer.OrdinalIgnoreCase)
         {
             "DATEADD", "DATEDIFF", "DATEDIFF_BIG", "DATENAME", "DATEPART", "DATETRUNC", "DATE_BUCKET",
         };
 
         private readonly DatabaseSchema _schema;
         private readonly StringComparer _cmp;
-        private readonly List<SqlDiagnostic> _diagnostics = new List<SqlDiagnostic>();
-        private readonly List<SqlSymbol> _symbols = new List<SqlSymbol>();
-        private readonly HashSet<TSqlFragment> _handled = new HashSet<TSqlFragment>(ReferenceComparer.Instance);
-        private readonly Dictionary<TableReference, RowSource> _sources = new Dictionary<TableReference, RowSource>(ReferenceComparer.Instance);
+        private readonly List<SqlDiagnostic> _diagnostics = new();
+        private readonly List<SqlSymbol> _symbols = new();
+        private readonly HashSet<TSqlFragment> _handled = new(ReferenceComparer.Instance);
+        private readonly Dictionary<TableReference, RowSource> _sources = new(ReferenceComparer.Instance);
         private readonly DeclarationCollector _declarations;
         private readonly Dictionary<string, CommonTableExpression> _ctes;
         private Scope? _scope;
@@ -43,10 +43,10 @@ namespace SqlLense.Sql
 
         public static void Validate(TSqlFragment fragment, DatabaseSchema schema, List<SqlDiagnostic> diagnostics, List<SqlSymbol> symbols)
         {
-            DeclarationCollector declarations = new DeclarationCollector(schema);
+            DeclarationCollector declarations = new(schema);
             fragment.Accept(declarations);
 
-            SqlSemanticValidator validator = new SqlSemanticValidator(schema, declarations);
+            SqlSemanticValidator validator = new(schema, declarations);
             fragment.Accept(validator);
 
             diagnostics.AddRange(validator._diagnostics);
@@ -79,7 +79,7 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(QuerySpecification node)
         {
-            Scope scope = new Scope(_scope);
+            Scope scope = new(_scope);
             if (node.FromClause != null)
             {
                 foreach (TableReference tableReference in node.FromClause.TableReferences)
@@ -134,7 +134,7 @@ namespace SqlLense.Sql
             // ORDER BY after UNION names output columns, which no table in an enclosing scope provides.
             if (node.OrderByClause != null)
             {
-                HashSet<string> selected = new HashSet<string>(_cmp);
+                HashSet<string> selected = new(_cmp);
                 bool allKnown = AddSelectedNames(node, selected);
                 foreach (ExpressionWithSortOrder element in node.OrderByClause.OrderByElements)
                 {
@@ -188,7 +188,7 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(UpdateSpecification node)
         {
-            Scope scope = new Scope(_scope);
+            Scope scope = new(_scope);
             RowSource target = BuildDmlTarget(scope, node.Target, node.FromClause);
             foreach (SetClause clause in node.SetClauses)
             {
@@ -203,14 +203,14 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(DeleteSpecification node)
         {
-            Scope scope = new Scope(_scope);
+            Scope scope = new(_scope);
             BuildDmlTarget(scope, node.Target, node.FromClause);
             WithScope(scope, () => base.ExplicitVisit(node));
         }
 
         public override void ExplicitVisit(InsertSpecification node)
         {
-            Scope scope = new Scope(_scope);
+            Scope scope = new(_scope);
             RowSource target = BuildSource(node.Target);
             AddPseudoSources(scope, target);
             foreach (ColumnReferenceExpression column in node.Columns)
@@ -223,7 +223,7 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(MergeSpecification node)
         {
-            Scope scope = new Scope(_scope);
+            Scope scope = new(_scope);
             RowSource target = BuildSource(node.Target);
             if (node.TableAlias != null)
             {
@@ -488,7 +488,7 @@ namespace SqlLense.Sql
             switch (query)
             {
                 case QuerySpecification specification:
-                    HashSet<string> result = new HashSet<string>(_cmp);
+                    HashSet<string> result = new(_cmp);
                     foreach (SelectElement element in specification.SelectElements)
                     {
                         switch (element)
@@ -524,7 +524,7 @@ namespace SqlLense.Sql
             _ => false,
         };
 
-        private HashSet<string> ToSet(IEnumerable<string> names) => new HashSet<string>(names, _cmp);
+        private HashSet<string> ToSet(IEnumerable<string> names) => new(names, _cmp);
 
         // ---------------------------------------------------------------- columns
 
@@ -840,7 +840,7 @@ namespace SqlLense.Sql
         private void ReportInvalidObject(SchemaObjectName name, Func<SchemaObject, bool> isApplicable)
         {
             string baseName = name.BaseIdentifier.Value;
-            List<string> suggestions = new List<string>();
+            List<string> suggestions = new();
 
             // Exact name in another schema: suggest the qualified name.
             if (name.SchemaIdentifier == null)
@@ -935,7 +935,7 @@ namespace SqlLense.Sql
                 IsPseudo = isPseudo;
             }
 
-            public static RowSource Unknown(string? alias) => new RowSource(alias, null, null, null);
+            public static RowSource Unknown(string? alias) => new(alias, null, null, null);
 
             public string? Alias { get; }
 
@@ -954,11 +954,11 @@ namespace SqlLense.Sql
             public IEnumerable<string> ColumnNames =>
                 Object != null ? Object.Columns.Select(c => c.Name) : (IEnumerable<string>?)Columns ?? Array.Empty<string>();
 
-            public RowSource WithAlias(string alias) => new RowSource(alias, Name, Object, Columns, IsPseudo);
+            public RowSource WithAlias(string alias) => new(alias, Name, Object, Columns, IsPseudo);
 
-            public RowSource QualifiedOnly() => new RowSource(Alias, Name, Object, Columns, isPseudo: true);
+            public RowSource QualifiedOnly() => new(Alias, Name, Object, Columns, isPseudo: true);
 
-            public RowSource AsPseudo(string name) => new RowSource(name, null, Object, Columns, isPseudo: true);
+            public RowSource AsPseudo(string name) => new(name, null, Object, Columns, isPseudo: true);
 
             /// <summary>True/false when the answer is known, null when this source's columns are unknown.</summary>
             public bool? HasColumn(string column, StringComparer comparer)
@@ -1049,7 +1049,7 @@ namespace SqlLense.Sql
 
         private sealed class ReferenceComparer : IEqualityComparer<TSqlFragment>
         {
-            public static readonly ReferenceComparer Instance = new ReferenceComparer();
+            public static readonly ReferenceComparer Instance = new();
 
             public bool Equals(TSqlFragment? x, TSqlFragment? y) => ReferenceEquals(x, y);
 

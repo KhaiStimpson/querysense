@@ -236,7 +236,7 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             // Gate 2: build the text and apply the full heuristics.
-            SqlTextBuilder builder = new SqlTextBuilder(semanticModel, depth, cancellationToken);
+            SqlTextBuilder builder = new(semanticModel, depth, cancellationToken);
             builder.BeginFragment();
             builder.AddExpression(outer);
             if (!builder.TryBuild(out string? sql, out SqlSourceMap? map))
@@ -285,7 +285,7 @@ namespace SqlLense.Analyzers.CSharp
             bool forced = false;
             int start = int.MaxValue;
             int end = 0;
-            SqlTextBuilder builder = new SqlTextBuilder(semanticModel, depth, cancellationToken);
+            SqlTextBuilder builder = new(semanticModel, depth, cancellationToken);
             foreach (SqlStringFlow.Fragment fragment in chain.Fragments)
             {
                 if (fragment.Anchor != null)
@@ -453,7 +453,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool ContainsStringLeafSlow(ExpressionSyntax node)
         {
-            List<ExpressionSyntax> leaves = new List<ExpressionSyntax>();
+            List<ExpressionSyntax> leaves = new();
             CollectLeaves(node, leaves);
             foreach (ExpressionSyntax leaf in leaves)
             {
@@ -582,7 +582,7 @@ namespace SqlLense.Analyzers.CSharp
                     return FirstText(invocation.ArgumentList.Arguments[0].Expression, semanticModel, depth, cancellationToken);
 
                 case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.AddExpression):
-                    List<ExpressionSyntax> leaves = new List<ExpressionSyntax>(4);
+                    List<ExpressionSyntax> leaves = new(4);
                     CollectLeaves(binary, leaves);
                     if (IsStringLeaf(leaves[0]))
                     {

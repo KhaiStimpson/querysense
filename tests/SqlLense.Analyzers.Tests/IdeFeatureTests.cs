@@ -28,8 +28,8 @@ public class IdeFeatureTests
     private static async Task<string> ApplyFixAsync(string source, Diagnostic diagnostic, string title)
     {
         Document document = CreateDocument(source);
-        List<CodeAction> actions = new List<CodeAction>();
-        CodeFixContext context = new CodeFixContext(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None);
+        List<CodeAction> actions = new();
+        CodeFixContext context = new(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None);
         await new SqlLenseCodeFixProvider().RegisterCodeFixesAsync(context);
 
         CodeAction? action = actions.SingleOrDefault(a => a.Title == title);

@@ -26,10 +26,10 @@ namespace SqlLense.Vsix.Commands
         /// <summary>Shown in the status bar while the schema is read, if that takes longer than Gauge's loading-delay.</summary>
         internal const string LoadingLabel = "QuerySense: Reading the database schema\u2026";
 
-        private static readonly Guid s_outputPaneGuid = new Guid("0d4e3b3a-1f7e-4d55-9a0c-5a1b1c2d9e77");
+        private static readonly Guid s_outputPaneGuid = new("0d4e3b3a-1f7e-4d55-9a0c-5a1b1c2d9e77");
 
         private readonly AsyncPackage _package;
-        private readonly object _gate = new object();
+        private readonly object _gate = new();
         private bool _running;
         private bool _requestedAgain;
 
@@ -132,7 +132,7 @@ namespace SqlLense.Vsix.Commands
                 await TaskScheduler.Default;
                 Stopwatch stopwatch = Stopwatch.StartNew();
                 DatabaseSchema schema;
-                using (SqlConnection connection = new SqlConnection(BuildConnectionString(settings)))
+                using (SqlConnection connection = new(BuildConnectionString(settings)))
                 {
                     schema = await SqlServerSchemaReader.ReadAsync(connection, cancellationToken).ConfigureAwait(false);
                 }
@@ -165,7 +165,7 @@ namespace SqlLense.Vsix.Commands
 
         internal static string BuildConnectionString(SolutionSettings settings)
         {
-            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(settings.ConnectionString);
+            SqlConnectionStringBuilder builder = new(settings.ConnectionString);
             if (!string.IsNullOrEmpty(settings.Password))
             {
                 builder.Password = settings.Password;

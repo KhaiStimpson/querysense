@@ -19,7 +19,7 @@ namespace SqlLense.Sql
     /// </summary>
     public sealed class SqlFormatOptions
     {
-        private static volatile SqlFormatOptions s_current = new SqlFormatOptions();
+        private static volatile SqlFormatOptions s_current = new();
 
         /// <summary>The settings IDE features use. Defaults until the options page loads.</summary>
         public static SqlFormatOptions Current
@@ -54,7 +54,7 @@ namespace SqlLense.Sql
         /// <summary>Puts the ON condition of a JOIN on its own line.</summary>
         public bool NewLineBeforeOn { get; set; }
 
-        internal SqlScriptGeneratorOptions ToGeneratorOptions() => new SqlScriptGeneratorOptions
+        internal SqlScriptGeneratorOptions ToGeneratorOptions() => new()
         {
             SqlVersion = SqlVersion.Sql170,
             KeywordCasing = KeywordCase switch
@@ -124,7 +124,7 @@ namespace SqlLense.Sql
                 return null;
             }
 
-            Sql170ScriptGenerator generator = new Sql170ScriptGenerator((options ?? SqlFormatOptions.Current).ToGeneratorOptions());
+            Sql170ScriptGenerator generator = new((options ?? SqlFormatOptions.Current).ToGeneratorOptions());
             generator.GenerateScript(parse.Fragment, out string? script);
             if (string.IsNullOrWhiteSpace(script))
             {
@@ -143,7 +143,7 @@ namespace SqlLense.Sql
 
         private static string RemoveSemicolons(string script)
         {
-            StringBuilder sb = new System.Text.StringBuilder(script.Length);
+            StringBuilder sb = new(script.Length);
             foreach (TSqlParserToken token in SqlParser.Tokenize(script))
             {
                 if (token.TokenType != TSqlTokenType.Semicolon && token.TokenType != TSqlTokenType.EndOfFile)

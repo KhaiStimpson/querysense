@@ -16,7 +16,7 @@ namespace SqlLense.CodeFixes
     /// <summary>All SQL strings in one document, sorted by position.</summary>
     public sealed class SqlDocumentRegions
     {
-        public static readonly SqlDocumentRegions Empty = new SqlDocumentRegions(new List<SqlStringCandidate>());
+        public static readonly SqlDocumentRegions Empty = new(new List<SqlStringCandidate>());
 
         internal SqlDocumentRegions(List<SqlStringCandidate> candidates)
         {
@@ -128,7 +128,7 @@ namespace SqlLense.CodeFixes
         /// <summary>Classified SQL tokens intersecting <paramref name="range"/>, sorted by position.</summary>
         public static IEnumerable<SqlClassifiedSourceSpan> Classify(SqlDocumentRegions regions, TextSpan range)
         {
-            List<SqlClassifiedSourceSpan> result = new List<SqlClassifiedSourceSpan>();
+            List<SqlClassifiedSourceSpan> result = new();
             foreach (SqlStringCandidate candidate in regions.Candidates)
             {
                 if (candidate.Span.Start > range.End)
@@ -158,7 +158,7 @@ namespace SqlLense.CodeFixes
         /// <summary>Alias spans in <paramref name="range"/>, sorted by position. Colors restart at 0 for each SQL string.</summary>
         public static IEnumerable<SqlAliasSourceSpan> ClassifyAliases(SqlDocumentRegions regions, TextSpan range, SqlAliasParts parts)
         {
-            List<SqlAliasSourceSpan> result = new List<SqlAliasSourceSpan>();
+            List<SqlAliasSourceSpan> result = new();
             if (parts == SqlAliasParts.None)
             {
                 return result;
@@ -215,7 +215,7 @@ namespace SqlLense.CodeFixes
         public static string Describe(SqlSymbol symbol)
         {
             SchemaObject obj = symbol.Object;
-            StringBuilder sb = new StringBuilder();
+            StringBuilder sb = new();
             switch (symbol.Kind)
             {
                 case SqlSymbolKind.Column when symbol.Column != null:

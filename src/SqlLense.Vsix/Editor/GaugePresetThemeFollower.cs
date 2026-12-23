@@ -33,7 +33,7 @@ namespace SqlLense.Vsix.Editor
         public static GaugePresetThemeFollower Start(IEditorFormatMapService editorFormatMaps)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            GaugePresetThemeFollower follower = new GaugePresetThemeFollower(editorFormatMaps.GetEditorFormatMap("text"));
+            GaugePresetThemeFollower follower = new(editorFormatMaps.GetEditorFormatMap("text"));
             follower.SeedGaugeDefault();
             follower.ReapplyIfThemeChanged();
             follower._editorFormatMap.FormatMappingChanged += follower.OnFormatMappingChanged;

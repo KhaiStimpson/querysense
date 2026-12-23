@@ -14,7 +14,7 @@ namespace SqlLense.Text
     {
         public static object? Parse(string json)
         {
-            Reader reader = new Reader(json);
+            Reader reader = new(json);
             reader.SkipWhitespace();
             object? value = reader.ReadValue();
             reader.SkipWhitespace();
@@ -36,7 +36,7 @@ namespace SqlLense.Text
             public bool AtEnd => _i >= _s.Length;
 
             public FormatException Error(string message) =>
-                new FormatException($"{message} at position {_i} of schema snapshot.");
+                new($"{message} at position {_i} of schema snapshot.");
 
             public void SkipWhitespace()
             {
@@ -77,7 +77,7 @@ namespace SqlLense.Text
 
             private Dictionary<string, object?> ReadObject()
             {
-                Dictionary<string, object?> result = new Dictionary<string, object?>(StringComparer.Ordinal);
+                Dictionary<string, object?> result = new(StringComparer.Ordinal);
                 _i++;
                 SkipWhitespace();
                 if (_i < _s.Length && _s[_i] == '}')
@@ -128,7 +128,7 @@ namespace SqlLense.Text
 
             private List<object?> ReadArray()
             {
-                List<object?> result = new List<object?>();
+                List<object?> result = new();
                 _i++;
                 SkipWhitespace();
                 if (_i < _s.Length && _s[_i] == ']')
@@ -180,7 +180,7 @@ namespace SqlLense.Text
                     return simple;
                 }
 
-                StringBuilder sb = new StringBuilder(_s, start, _i - start, (_i - start) + 16);
+                StringBuilder sb = new(_s, start, _i - start, (_i - start) + 16);
                 while (true)
                 {
                     if (AtEnd)

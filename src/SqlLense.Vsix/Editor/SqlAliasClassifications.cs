@@ -195,7 +195,7 @@ namespace SqlLense.Vsix.Editor
         private TextFormattingRunProperties Properties(int index)
         {
             SqlRgb rgb = SqlAliasPalette.GetColor(index, _background);
-            SolidColorBrush brush = new SolidColorBrush(Color.FromRgb(rgb.R, rgb.G, rgb.B));
+            SolidColorBrush brush = new(Color.FromRgb(rgb.R, rgb.G, rgb.B));
             brush.Freeze();
             return TextFormattingRunProperties.CreateTextFormattingRunProperties().SetForegroundBrush(brush);
         }

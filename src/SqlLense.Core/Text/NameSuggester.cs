@@ -15,8 +15,8 @@ namespace SqlLense.Text
 
             // Allow roughly one edit per three characters, at least one and at most three.
             int threshold = Math.Min(3, Math.Max(1, name.Length / 3));
-            List<(string Name, int Distance)> best = new List<(string Name, int Distance)>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<(string Name, int Distance)> best = new();
+            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
 
             foreach (string candidate in candidates)
             {

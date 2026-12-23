@@ -60,6 +60,6 @@ namespace SqlLense.Analyzers
         };
 
         private static DiagnosticDescriptor Create(string id, string title, string format, string description) =>
-            new DiagnosticDescriptor(id, title, format, Category, DiagnosticSeverity.Error, isEnabledByDefault: true, description, HelpLink);
+            new(id, title, format, Category, DiagnosticSeverity.Error, isEnabledByDefault: true, description, HelpLink);
     }
 }

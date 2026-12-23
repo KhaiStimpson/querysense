@@ -43,7 +43,7 @@ namespace SqlLense.Analyzers.CSharp
         private static string WriteVerbatim(IReadOnlyList<StringPiece> pieces, string newLine)
         {
             bool interpolated = StringPieces.HasHoles(pieces);
-            StringBuilder sb = new StringBuilder(interpolated ? "$@\"" : "@\"");
+            StringBuilder sb = new(interpolated ? "$@\"" : "@\"");
             foreach (StringPiece piece in pieces)
             {
                 if (piece.IsHole)
@@ -81,7 +81,7 @@ namespace SqlLense.Analyzers.CSharp
             int quotes = Math.Max(3, LongestRun(pieces, '"', '"') + 1);
             int dollars = interpolated ? LongestRun(pieces, '{', '}') + 1 : 0;
 
-            StringBuilder content = new StringBuilder();
+            StringBuilder content = new();
             foreach (StringPiece piece in pieces)
             {
                 if (piece.IsHole)
@@ -94,8 +94,8 @@ namespace SqlLense.Analyzers.CSharp
                 }
             }
 
-            string delimiter = new string('"', quotes);
-            StringBuilder sb = new StringBuilder();
+            string delimiter = new('"', quotes);
+            StringBuilder sb = new();
             sb.Append('$', dollars).Append(delimiter).Append(newLine);
             foreach (string line in content.ToString().Split('\n'))
             {

@@ -13,12 +13,12 @@ namespace SqlLense.Sql
         /// </summary>
         private static class TokenCollector
         {
-            private static readonly HashSet<string> s_tableContext = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            private static readonly HashSet<string> s_tableContext = new(StringComparer.OrdinalIgnoreCase)
             {
                 "FROM", "JOIN", "UPDATE", "INTO", "USING", "APPLY", "DELETE",
             };
 
-            private static readonly HashSet<string> s_clauseEnd = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            private static readonly HashSet<string> s_clauseEnd = new(StringComparer.OrdinalIgnoreCase)
             {
                 "WHERE", "GROUP", "ORDER", "HAVING", "UNION", "EXCEPT", "INTERSECT", "SELECT", "SET", "VALUES",
                 "OPTION", "FOR", "WINDOW", "OUTPUT", "WHEN",
@@ -26,14 +26,14 @@ namespace SqlLense.Sql
 
             public static Resolution Collect(IList<TSqlParserToken> tokens)
             {
-                Resolution result = new Resolution();
+                Resolution result = new();
                 List<TSqlParserToken> t = tokens.Where(x => x.IsSignificant()).ToList();
 
-                Dictionary<string, int> tables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                Dictionary<string, int> ctes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                Dictionary<string, int> columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                List<TSqlParserToken> bareNames = new List<TSqlParserToken>();
-                HashSet<int> inSelectList = new HashSet<int>();
+                Dictionary<string, int> tables = new(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, int> ctes = new(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, int> columns = new(StringComparer.OrdinalIgnoreCase);
+                List<TSqlParserToken> bareNames = new();
+                HashSet<int> inSelectList = new();
                 int depth = 0;
                 int fromDepth = -1;
 

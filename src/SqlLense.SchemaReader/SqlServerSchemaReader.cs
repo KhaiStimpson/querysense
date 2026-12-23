@@ -69,8 +69,8 @@ namespace SqlLense.SchemaReader
                 }
             }
 
-            List<ObjectBuilder> builders = new List<ObjectBuilder>();
-            Dictionary<string, ObjectBuilder> byName = new Dictionary<string, ObjectBuilder>(StringComparer.Ordinal);
+            List<ObjectBuilder> builders = new();
+            Dictionary<string, ObjectBuilder> byName = new(StringComparer.Ordinal);
 
             using (DbCommand command = Create(connection, ObjectsQuery))
             using (DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
@@ -112,7 +112,7 @@ namespace SqlLense.SchemaReader
                 }
             }
 
-            List<SchemaObject> objects = new List<SchemaObject>(builders.Count);
+            List<SchemaObject> objects = new(builders.Count);
             foreach (ObjectBuilder builder in builders)
             {
                 objects.Add(new SchemaObject(builder.Schema, builder.Name, builder.Kind, builder.Columns, builder.Parameters));

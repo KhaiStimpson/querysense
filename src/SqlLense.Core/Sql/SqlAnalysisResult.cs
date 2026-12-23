@@ -79,7 +79,7 @@ namespace SqlLense.Sql
     public sealed class SqlAnalysisResult
     {
         public static readonly SqlAnalysisResult Empty =
-            new SqlAnalysisResult(Array.Empty<SqlDiagnostic>(), Array.Empty<SqlSymbol>());
+            new(Array.Empty<SqlDiagnostic>(), Array.Empty<SqlSymbol>());
 
         public SqlAnalysisResult(IReadOnlyList<SqlDiagnostic> diagnostics, IReadOnlyList<SqlSymbol> symbols)
         {

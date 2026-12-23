@@ -176,7 +176,7 @@ namespace SqlLense.Sql
         // Order of each row: keyword, identifier, function, variable, number, comment.
         // Every light color meets 4.5:1 on #FFFFFF and every dark color 4.5:1 on #1E1E1E (the VS Light/Blue
         // and Dark editors); PresetContrastTests enforces it for every preset.
-        private static readonly Dictionary<SqlColorPreset, (Scheme Light, Scheme Dark)> s_presets = new Dictionary<SqlColorPreset, (Scheme, Scheme)>
+        private static readonly Dictionary<SqlColorPreset, (Scheme Light, Scheme Dark)> s_presets = new()
         {
             // Gauge tokens syn-keyword, syn-text, syn-method, syn-variable, syn-number, syn-comment, resolved
             // from tools/gauge/tokens.json. PresetContrastTests checks they still equal the vendored tokens.

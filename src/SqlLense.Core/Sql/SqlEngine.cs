@@ -23,13 +23,13 @@ namespace SqlLense.Sql
         private const int CacheCapacity = 4096;
 
         private static readonly Regex s_expectedButEncountered =
-            new Regex(@"^Expected .+ but encountered (?<token>.+) instead\.$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+            new(@"^Expected .+ but encountered (?<token>.+) instead\.$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         private static readonly BoundedCache<string, SqlAnalysisResult> s_syntaxOnlyCache =
-            new BoundedCache<string, SqlAnalysisResult>(CacheCapacity, StringComparer.Ordinal);
+            new(CacheCapacity, StringComparer.Ordinal);
 
         private static readonly ConditionalWeakTable<DatabaseSchema, BoundedCache<string, SqlAnalysisResult>> s_schemaCaches =
-            new ConditionalWeakTable<DatabaseSchema, BoundedCache<string, SqlAnalysisResult>>();
+            new();
 
         public static bool IsPlaceholder(string? text) =>
             text != null && text.IndexOf(PlaceholderMarker, StringComparison.Ordinal) >= 0;
@@ -48,8 +48,8 @@ namespace SqlLense.Sql
         private static SqlAnalysisResult AnalyzeCore(string sql, DatabaseSchema? schema)
         {
             SqlParseResult parse = SqlParser.Parse(sql);
-            List<SqlDiagnostic> diagnostics = new List<SqlDiagnostic>();
-            List<SqlSymbol> symbols = new List<SqlSymbol>();
+            List<SqlDiagnostic> diagnostics = new();
+            List<SqlSymbol> symbols = new();
 
             if (parse.HasErrors)
             {
@@ -69,7 +69,7 @@ namespace SqlLense.Sql
         private static void AddSyntaxErrors(SqlParseResult parse, List<SqlDiagnostic> diagnostics)
         {
             IList<TSqlParserToken> tokens = parse.Tokens;
-            HashSet<int> seen = new HashSet<int>();
+            HashSet<int> seen = new();
             foreach (ParseError error in parse.Errors)
             {
                 if (!seen.Add(error.Offset))

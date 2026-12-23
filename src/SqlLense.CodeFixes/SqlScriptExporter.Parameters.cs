@@ -34,7 +34,7 @@ namespace SqlLense.CodeFixes
         private static Dictionary<string, CSharpParameter> CollectCSharpParameters(
             ExpressionSyntax expression, InvocationExpressionSyntax? consumer, SemanticModel? semanticModel, CancellationToken cancellationToken)
         {
-            Dictionary<string, CSharpParameter> result = new Dictionary<string, CSharpParameter>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, CSharpParameter> result = new(StringComparer.OrdinalIgnoreCase);
             if (semanticModel == null)
             {
                 return result;
@@ -106,7 +106,7 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> seen = new(StringComparer.Ordinal);
             IEnumerable<IPropertySymbol> properties = BaseTypes(type).SelectMany(t => t.GetMembers()).OfType<IPropertySymbol>();
             foreach (IPropertySymbol property in properties)
             {

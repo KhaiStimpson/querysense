@@ -65,14 +65,14 @@ namespace SqlLense.Sql
     /// </summary>
     public static class SqlCompletionEngine
     {
-        private static readonly Regex s_regularIdentifier = new Regex(@"^[A-Za-z_][A-Za-z0-9_@$#]*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex s_regularIdentifier = new(@"^[A-Za-z_][A-Za-z0-9_@$#]*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-        private static readonly HashSet<string> s_tableContextKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> s_tableContextKeywords = new(StringComparer.OrdinalIgnoreCase)
         {
             "FROM", "JOIN", "INTO", "UPDATE", "TABLE", "MERGE", "USING", "APPLY",
         };
 
-        private static readonly HashSet<string> s_clauseEndKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> s_clauseEndKeywords = new(StringComparer.OrdinalIgnoreCase)
         {
             "WHERE", "GROUP", "ORDER", "HAVING", "UNION", "EXCEPT", "INTERSECT", "SELECT", "SET", "ON",
             "OPTION", "FOR", "WINDOW", "VALUES", "OUTPUT", "WHEN",
@@ -115,7 +115,7 @@ namespace SqlLense.Sql
             }
 
             References references = CollectReferences(tokens, schema);
-            List<SqlCompletionItem> items = new List<SqlCompletionItem>();
+            List<SqlCompletionItem> items = new();
             string? qualifier = ReadQualifier(sql, wordStart, out int qualifierStart);
 
             if (qualifier != null)
@@ -434,7 +434,7 @@ namespace SqlLense.Sql
         /// <summary>Finds "&lt;keyword&gt; [schema.]name [AS] alias" table references in a token stream.</summary>
         private static References CollectReferences(IList<TSqlParserToken> tokens, DatabaseSchema schema)
         {
-            References result = new References(schema.Comparer);
+            References result = new(schema.Comparer);
             List<TSqlParserToken> significant = tokens.Where(t => t.IsSignificant()).ToList();
             bool inFrom = false;
 
@@ -458,7 +458,7 @@ namespace SqlLense.Sql
 
                 // Read a dotted name.
                 int j = i + 1;
-                List<string> parts = new List<string>();
+                List<string> parts = new();
                 while (j < significant.Count && significant[j].TokenType is TSqlTokenType.Identifier or TSqlTokenType.QuotedIdentifier)
                 {
                     parts.Add(Unquote(significant[j].Text));

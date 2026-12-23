@@ -63,7 +63,7 @@ namespace SqlLense.Sql
         private static TSqlParser? t_parser;
 
         private static readonly BoundedCache<string, SqlParseResult> s_cache =
-            new BoundedCache<string, SqlParseResult>(4096, StringComparer.Ordinal);
+            new(4096, StringComparer.Ordinal);
 
         private static TSqlParser Parser => t_parser ??= new TSql170Parser(initialQuotedIdentifiers: true);
 
@@ -71,7 +71,7 @@ namespace SqlLense.Sql
 
         public static SqlParseResult ParseUncached(string sql)
         {
-            using StringReader reader = new StringReader(sql);
+            using StringReader reader = new(sql);
             TSqlFragment fragment = Parser.Parse(reader, out IList<ParseError>? errors);
             if (errors is { Count: > 0 } && WithParenthesizedLists(sql) is { } tokens)
             {
@@ -88,14 +88,14 @@ namespace SqlLense.Sql
         /// </summary>
         private static IList<TSqlParserToken>? WithParenthesizedLists(string sql)
         {
-            using StringReader reader = new StringReader(sql);
+            using StringReader reader = new(sql);
             IList<TSqlParserToken> tokens = Parser.GetTokenStream(reader, out IList<ParseError>? errors);
             if (tokens == null || errors is { Count: > 0 })
             {
                 return null;
             }
 
-            List<TSqlParserToken> result = new List<TSqlParserToken>(tokens.Count + 2);
+            List<TSqlParserToken> result = new(tokens.Count + 2);
             bool afterIn = false;
             bool found = false;
             foreach (TSqlParserToken token in tokens)
@@ -126,7 +126,7 @@ namespace SqlLense.Sql
 
         public static IList<TSqlParserToken> Tokenize(string sql)
         {
-            using StringReader reader = new StringReader(sql);
+            using StringReader reader = new(sql);
             return Parser.GetTokenStream(reader, out _) ?? Array.Empty<TSqlParserToken>();
         }
 
@@ -139,7 +139,7 @@ namespace SqlLense.Sql
         public static bool IsReservedWord(string name) => s_reservedWords.Value.Contains(name);
 
         // ScriptDom has no list of its keywords, but each has a token type: Order, CurrentDate (CURRENT_DATE), ...
-        private static readonly Lazy<HashSet<string>> s_reservedWords = new Lazy<HashSet<string>>(() => new HashSet<string>(
+        private static readonly Lazy<HashSet<string>> s_reservedWords = new(() => new HashSet<string>(
             Enum.GetNames(typeof(TSqlTokenType))
                 .SelectMany(name => new[] { name, Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", "_") })
                 .Where(word => Tokenize(word) is { Count: > 0 } tokens && tokens[0].Text == word && tokens[0].IsKeyword()),

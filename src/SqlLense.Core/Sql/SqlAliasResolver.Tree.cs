@@ -12,8 +12,8 @@ namespace SqlLense.Sql
         {
             private static readonly StringComparer s_cmp = StringComparer.OrdinalIgnoreCase;
 
-            private readonly Dictionary<TSqlFragment, int> _declared = new Dictionary<TSqlFragment, int>();
-            private Dictionary<string, Source> _ctes = new Dictionary<string, Source>(s_cmp);
+            private readonly Dictionary<TSqlFragment, int> _declared = new();
+            private Dictionary<string, Source> _ctes = new(s_cmp);
             private Scope? _scope;
             private int _orderBy;
 
@@ -42,7 +42,7 @@ namespace SqlLense.Sql
 
             public override void ExplicitVisit(QuerySpecification node)
             {
-                Scope scope = new Scope(_scope);
+                Scope scope = new(_scope);
                 if (node.FromClause != null)
                 {
                     foreach (TableReference tableReference in node.FromClause.TableReferences)
@@ -74,7 +74,7 @@ namespace SqlLense.Sql
                 }
 
                 // ORDER BY after UNION sees the column aliases of the first query.
-                Scope scope = new Scope(_scope);
+                Scope scope = new(_scope);
                 foreach (KeyValuePair<string, int> alias in OutputAliases(node) ?? new Dictionary<string, int>())
                 {
                     scope.SelectAliases[alias.Key] = alias.Value;
@@ -96,7 +96,7 @@ namespace SqlLense.Sql
 
             public override void ExplicitVisit(MergeSpecification node)
             {
-                Scope scope = new Scope(_scope);
+                Scope scope = new(_scope);
                 if (node.Target is NamedTableReference target && node.TableAlias != null)
                 {
                     int symbol = Declare(SqlAliasKind.Table, node.TableAlias);
@@ -135,7 +135,7 @@ namespace SqlLense.Sql
             /// <summary>UPDATE c SET ... FROM Customers c: the target names an alias from the FROM clause.</summary>
             private void VisitDml(TableReference? target, FromClause? from, Action visitChildren)
             {
-                Scope scope = new Scope(_scope);
+                Scope scope = new(_scope);
                 if (from != null)
                 {
                     foreach (TableReference tableReference in from.TableReferences)
@@ -354,7 +354,7 @@ namespace SqlLense.Sql
 
             private Dictionary<string, int> DeclareColumns(IList<Identifier> columns)
             {
-                Dictionary<string, int> result = new Dictionary<string, int>(s_cmp);
+                Dictionary<string, int> result = new(s_cmp);
                 foreach (Identifier column in columns)
                 {
                     result[column.Value] = Declare(SqlAliasKind.Column, column);

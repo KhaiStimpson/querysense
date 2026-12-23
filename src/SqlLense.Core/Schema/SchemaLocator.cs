@@ -112,13 +112,13 @@ namespace SqlLense.Schema
         }
 
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> s_solutionDirectories =
-            new System.Collections.Concurrent.ConcurrentDictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            new(StringComparer.OrdinalIgnoreCase);
 
         private static string? FindSolutionDirectoryUncached(string directory)
         {
             try
             {
-                for (DirectoryInfo current = new DirectoryInfo(directory); current != null; current = current.Parent)
+                for (DirectoryInfo current = new(directory); current != null; current = current.Parent)
                 {
                     if (!current.Exists)
                     {
@@ -158,7 +158,7 @@ namespace SqlLense.Schema
         private static string SanitizeFileName(string name)
         {
             char[] invalid = Path.GetInvalidFileNameChars();
-            StringBuilder sb = new StringBuilder(name.Length);
+            StringBuilder sb = new(name.Length);
             foreach (char c in name)
             {
                 sb.Append(Array.IndexOf(invalid, c) >= 0 || c == '/' || c == '\\' || c == ':' ? '_' : c);

@@ -225,7 +225,7 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         private static List<int> FindOccurrences(SyntaxNode scope, string name)
         {
-            List<int> result = new List<int>();
+            List<int> result = new();
             int start = scope.Span.Start;
             if (!scope.SyntaxTree.TryGetText(out SourceText? text))
             {
@@ -311,7 +311,7 @@ namespace SqlLense.Analyzers.CSharp
                 return null;
             }
 
-            Walker walker = new Walker(name, outer, statements[index].Parent!, semanticModel, cancellationToken);
+            Walker walker = new(name, outer, statements[index].Parent!, semanticModel, cancellationToken);
             walker.WalkStatements(statements, index, conditional: false);
             Chain? target = walker.Target;
             return target == null || target.Truncated ? null : target;
@@ -519,7 +519,7 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            List<InvocationExpressionSyntax> calls = new List<InvocationExpressionSyntax>();
+            List<InvocationExpressionSyntax> calls = new();
             if (!TryCollectBuilderCalls((InvocationExpressionSyntax)outermost, calls, out string? name))
             {
                 return false;
@@ -815,7 +815,7 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
-                List<ExpressionSyntax> leaves = new List<ExpressionSyntax>(4);
+                List<ExpressionSyntax> leaves = new(4);
                 SqlStringExtractor.CollectLeaves(binary, leaves);
                 if (!(leaves[0] is IdentifierNameSyntax first) || first.Identifier.ValueText != _name)
                 {

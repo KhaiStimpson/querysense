@@ -19,8 +19,8 @@ namespace SqlLense.Ui
         private readonly Func<Task> _show;
         private readonly TimeSpan _delay;
         private readonly TimeSpan _minimum;
-        private readonly CancellationTokenSource _cancel = new CancellationTokenSource();
-        private readonly Stopwatch _sinceShown = new Stopwatch();
+        private readonly CancellationTokenSource _cancel = new();
+        private readonly Stopwatch _sinceShown = new();
         private int _state;
         private Task _showing = Task.CompletedTask;
 
@@ -40,7 +40,7 @@ namespace SqlLense.Ui
 
         public static DelayedIndicator Start(Func<Task> show, TimeSpan delay, TimeSpan minimum)
         {
-            DelayedIndicator indicator = new DelayedIndicator(show, delay, minimum);
+            DelayedIndicator indicator = new(show, delay, minimum);
             indicator._showing = indicator.ShowAfterDelayAsync();
             return indicator;
         }

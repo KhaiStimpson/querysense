@@ -247,10 +247,10 @@ namespace SqlLense.Analyzers.CSharp
             public static Segment Literal(
                 int sqlStart, SyntaxToken token, string text, LiteralFlavor flavor, bool doubledBraces,
                 int valueStart, int[]? valueMap, int group, bool reportedElsewhere) =>
-                new Segment(sqlStart, text.Length, token.Span, token, flavor, doubledBraces, isLiteral: true, valueStart, valueMap, group, reportedElsewhere);
+                new(sqlStart, text.Length, token.Span, token, flavor, doubledBraces, isLiteral: true, valueStart, valueMap, group, reportedElsewhere);
 
             public static Segment Opaque(int sqlStart, int sqlLength, TextSpan sourceSpan, int group, bool reportedElsewhere) =>
-                new Segment(sqlStart, sqlLength, sourceSpan, default, default, false, isLiteral: false, 0, null, group, reportedElsewhere);
+                new(sqlStart, sqlLength, sourceSpan, default, default, false, isLiteral: false, 0, null, group, reportedElsewhere);
 
             /// <summary>Offsets relative to <see cref="SourceSpan"/>.Start, one per SQL char plus an end offset.</summary>
             public int[] GetOffsets()

@@ -81,7 +81,7 @@ public class CompletionAndClassificationTests
     [InlineData("Status", "Status")]
     public void InsertedName_IsBracketedWhenItMustBe(string name, string inserted)
     {
-        DatabaseSchema schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", name, SchemaObjectKind.Table) });
+        DatabaseSchema schema = new("Shop", new[] { new SchemaObject("dbo", name, SchemaObjectKind.Table) });
         IReadOnlyList<SqlCompletionItem> items = SqlCompletionEngine.GetCompletions("SELECT * FROM ", 14, schema)!.Items;
         Assert.Equal(inserted, items.Single(i => i.DisplayText == name).InsertText);
     }

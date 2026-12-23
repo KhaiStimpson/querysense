@@ -9,7 +9,7 @@ namespace SqlLense.Analyzers.CSharp
     // Which C# APIs, names and types take SQL.
     public static partial class SqlStringExtractor
     {
-        private static readonly HashSet<string> s_sqlMethodNames = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly HashSet<string> s_sqlMethodNames = new(StringComparer.Ordinal)
         {
             // Dapper
             "Query", "QueryAsync", "QueryFirst", "QueryFirstAsync", "QueryFirstOrDefault", "QueryFirstOrDefaultAsync",
@@ -24,17 +24,17 @@ namespace SqlLense.Analyzers.CSharp
         };
 
         /// <summary>APIs whose SQL string uses <c>{0}</c> items as parameters (never substituted as text).</summary>
-        private static readonly HashSet<string> s_formatParameterMethodNames = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly HashSet<string> s_formatParameterMethodNames = new(StringComparer.Ordinal)
         {
             "FromSqlRaw", "ExecuteSqlRaw", "ExecuteSqlRawAsync", "SqlQueryRaw", "SqlQuery", "ExecuteSqlCommand", "ExecuteSqlCommandAsync",
         };
 
-        private static readonly HashSet<string> s_sqlCommandTypes = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly HashSet<string> s_sqlCommandTypes = new(StringComparer.Ordinal)
         {
             "SqlCommand", "SqlDataAdapter", "OleDbCommand", "OdbcCommand", "DbCommand", "CommandDefinition",
         };
 
-        private static readonly HashSet<string> s_sqlParameterNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> s_sqlParameterNames = new(StringComparer.OrdinalIgnoreCase)
         {
             "sql", "sqlText", "commandText", "cmdText", "query", "sqlQuery", "selectCommandText",
         };
@@ -43,7 +43,7 @@ namespace SqlLense.Analyzers.CSharp
         public static bool IsParameterizingMethod(string name) =>
             s_formatParameterMethodNames.Contains(name) || s_interpolatedParameterMethodNames.Contains(name);
 
-        private static readonly HashSet<string> s_interpolatedParameterMethodNames = new HashSet<string>(StringComparer.Ordinal)
+        private static readonly HashSet<string> s_interpolatedParameterMethodNames = new(StringComparer.Ordinal)
         {
             "FromSqlInterpolated", "FromSql", "ExecuteSqlInterpolated", "ExecuteSqlInterpolatedAsync", "ExecuteSql", "ExecuteSqlAsync", "SqlQuery",
         };

@@ -76,7 +76,7 @@ public sealed class CliTests : IDisposable
 
     private (int ExitCode, string Output, string Error) Run(params string[] args)
     {
-        ProcessStartInfo start = new ProcessStartInfo("dotnet")
+        ProcessStartInfo start = new("dotnet")
         {
             WorkingDirectory = _temp,
             RedirectStandardOutput = true,

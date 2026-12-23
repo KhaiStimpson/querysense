@@ -24,25 +24,25 @@ namespace SqlLense.Sql
             "DROP", "TRUNCATE", "DECLARE", "SET", "IF", "BEGIN",
         };
 
-        private static readonly Regex s_select = new Regex(
+        private static readonly Regex s_select = new(
             @"^SELECT\s+(?:[@*('\d]|N'|TOP\b|DISTINCT\b|ALL\b|[\w\[\]\.]+\s*\()|^SELECT\s.*\bFROM\s", Options | RegexOptions.Singleline);
 
-        private static readonly Regex s_insert = new Regex(@"^INSERT\s+(?:INTO\b|.*\b(?:VALUES|SELECT|EXEC|EXECUTE|DEFAULT\s+VALUES)\b)", Options | RegexOptions.Singleline);
-        private static readonly Regex s_update = new Regex(@"^UPDATE\s+\S.*\bSET\s", Options | RegexOptions.Singleline);
-        private static readonly Regex s_delete = new Regex(@"^DELETE\s+(?:FROM\b|TOP\b|.*\bWHERE\b)", Options | RegexOptions.Singleline);
-        private static readonly Regex s_merge = new Regex(@"^MERGE\s.*\bUSING\b", Options | RegexOptions.Singleline);
-        private static readonly Regex s_with = new Regex(@"^WITH\s+[\w\[\]""#]+\s*(?:\([^)]*\))?\s*AS\s*\(", Options);
-        private static readonly Regex s_exec = new Regex(@"^EXEC(?:UTE)?\s+(?:\(|@|[\w\[\]\.#]+\s*(?:$|;|@|N?'|\d|,|\r|\n))", Options);
-        private static readonly Regex s_create = new Regex(
+        private static readonly Regex s_insert = new(@"^INSERT\s+(?:INTO\b|.*\b(?:VALUES|SELECT|EXEC|EXECUTE|DEFAULT\s+VALUES)\b)", Options | RegexOptions.Singleline);
+        private static readonly Regex s_update = new(@"^UPDATE\s+\S.*\bSET\s", Options | RegexOptions.Singleline);
+        private static readonly Regex s_delete = new(@"^DELETE\s+(?:FROM\b|TOP\b|.*\bWHERE\b)", Options | RegexOptions.Singleline);
+        private static readonly Regex s_merge = new(@"^MERGE\s.*\bUSING\b", Options | RegexOptions.Singleline);
+        private static readonly Regex s_with = new(@"^WITH\s+[\w\[\]""#]+\s*(?:\([^)]*\))?\s*AS\s*\(", Options);
+        private static readonly Regex s_exec = new(@"^EXEC(?:UTE)?\s+(?:\(|@|[\w\[\]\.#]+\s*(?:$|;|@|N?'|\d|,|\r|\n))", Options);
+        private static readonly Regex s_create = new(
             @"^(?:CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(?:TABLE|VIEW|PROCEDURE|PROC|FUNCTION|INDEX|UNIQUE|CLUSTERED|NONCLUSTERED|TRIGGER|SCHEMA|TYPE|SEQUENCE|SYNONYM)\b", Options);
-        private static readonly Regex s_drop = new Regex(
+        private static readonly Regex s_drop = new(
             @"^DROP\s+(?:TABLE|VIEW|PROCEDURE|PROC|FUNCTION|INDEX|TRIGGER|SCHEMA|TYPE|SEQUENCE|SYNONYM)\b", Options);
-        private static readonly Regex s_truncate = new Regex(@"^TRUNCATE\s+TABLE\b", Options);
-        private static readonly Regex s_declare = new Regex(@"^DECLARE\s+@", Options);
-        private static readonly Regex s_set = new Regex(
+        private static readonly Regex s_truncate = new(@"^TRUNCATE\s+TABLE\b", Options);
+        private static readonly Regex s_declare = new(@"^DECLARE\s+@", Options);
+        private static readonly Regex s_set = new(
             @"^SET\s+(?:@|NOCOUNT\b|XACT_ABORT\b|IDENTITY_INSERT\b|TRANSACTION\b|ANSI_\w+\b|QUOTED_IDENTIFIER\b|ARITHABORT\b|LOCK_TIMEOUT\b|DEADLOCK_PRIORITY\b|DATEFIRST\b|DATEFORMAT\b|LANGUAGE\b|ROWCOUNT\b|STATISTICS\b)", Options);
-        private static readonly Regex s_if = new Regex(@"^IF\s*(?:\(\s*)?(?:NOT\s+)?(?:EXISTS\b|OBJECT_ID\s*\(|@)", Options);
-        private static readonly Regex s_begin = new Regex(@"^BEGIN\s+(?:TRAN|TRANSACTION|TRY|DISTRIBUTED)\b", Options);
+        private static readonly Regex s_if = new(@"^IF\s*(?:\(\s*)?(?:NOT\s+)?(?:EXISTS\b|OBJECT_ID\s*\(|@)", Options);
+        private static readonly Regex s_begin = new(@"^BEGIN\s+(?:TRAN|TRANSACTION|TRY|DISTRIBUTED)\b", Options);
 
         /// <summary>
         /// Cheap first gate: does the text start with a statement keyword (any case)? Allocation-free.

@@ -16,7 +16,7 @@ namespace SqlLense.Schema
 
         public static string Serialize(DatabaseSchema schema)
         {
-            StringBuilder sb = new StringBuilder(64 * 1024);
+            StringBuilder sb = new(64 * 1024);
             sb.Append("{\n  \"version\": ").Append(FormatVersion);
             sb.Append(",\n  \"database\": ");
             MiniJson.WriteString(sb, schema.DatabaseName);
@@ -93,7 +93,7 @@ namespace SqlLense.Schema
                 throw new FormatException($"Unsupported schema snapshot version {version}; refresh the schema.");
             }
 
-            List<SchemaObject> objects = new List<SchemaObject>();
+            List<SchemaObject> objects = new();
             if (root.TryGetValue("objects", out object? rawObjects) && rawObjects is List<object?> list)
             {
                 foreach (object? item in list)
@@ -166,7 +166,7 @@ namespace SqlLense.Schema
                 return null;
             }
 
-            List<T> result = new List<T>(items.Count);
+            List<T> result = new(items.Count);
             foreach (object? item in items)
             {
                 if (item is List<object?> tuple && tuple.Count >= 2 && tuple[0] is string name)

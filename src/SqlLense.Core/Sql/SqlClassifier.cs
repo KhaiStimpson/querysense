@@ -38,7 +38,7 @@ namespace SqlLense.Sql
     public static class SqlClassifier
     {
         // Words ScriptDom lexes as plain identifiers but users read as keywords.
-        private static readonly HashSet<string> s_softKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> s_softKeywords = new(StringComparer.OrdinalIgnoreCase)
         {
             "OFFSET", "ROWS", "ROW", "NEXT", "ONLY", "FIRST", "LAST", "NOCOUNT", "XACT_ABORT", "TRY", "CATCH",
             "THROW", "MATCHED", "TARGET", "SOURCE", "PARTITION", "NOLOCK", "READUNCOMMITTED", "ROWLOCK",
@@ -48,7 +48,7 @@ namespace SqlLense.Sql
         };
 
         private static readonly BoundedCache<string, IReadOnlyList<SqlClassifiedSpan>> s_cache =
-            new BoundedCache<string, IReadOnlyList<SqlClassifiedSpan>>(2048, StringComparer.Ordinal);
+            new(2048, StringComparer.Ordinal);
 
         internal static bool IsSoftKeyword(string? text) => text != null && s_softKeywords.Contains(text);
 
@@ -57,7 +57,7 @@ namespace SqlLense.Sql
 
         internal static IReadOnlyList<SqlClassifiedSpan> ClassifyCore(IList<TSqlParserToken> tokens)
         {
-            List<SqlClassifiedSpan> result = new List<SqlClassifiedSpan>(tokens.Count / 2 + 1);
+            List<SqlClassifiedSpan> result = new(tokens.Count / 2 + 1);
             for (int i = 0; i < tokens.Count; i++)
             {
                 TSqlParserToken token = tokens[i];

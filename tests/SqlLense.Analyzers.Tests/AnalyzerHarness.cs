@@ -51,7 +51,7 @@ internal static class AnalyzerHarness
     public static Document CreateDocument(
         string source, string schemaProperty = SchemaResolver.SchemaPathProperty, LanguageVersion version = LanguageVersion.Latest)
     {
-        AdhocWorkspace workspace = new AdhocWorkspace(s_host);
+        AdhocWorkspace workspace = new(s_host);
         Project project = workspace.AddProject(ProjectInfo.Create(
                 ProjectId.CreateNewId(), VersionStamp.Create(), "Test", "Test", LanguageNames.CSharp,
                 filePath: "/test/Test.csproj",
@@ -76,7 +76,7 @@ internal static class AnalyzerHarness
         List<Diagnostic> compileErrors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(compileErrors.Count == 0, "Test source does not compile:\n" + string.Join("\n", compileErrors));
 
-        List<Exception> exceptions = new List<Exception>();
+        List<Exception> exceptions = new();
         ImmutableArray<Diagnostic> diagnostics = await compilation
             .WithAnalyzers(
                 ImmutableArray.Create<DiagnosticAnalyzer>(new SqlLenseAnalyzer()),
@@ -112,9 +112,9 @@ internal static class AnalyzerHarness
 
     public static (string Source, List<TextSpan> Spans) ParseMarkup(string markup)
     {
-        List<TextSpan> spans = new List<TextSpan>();
-        StringBuilder sb = new System.Text.StringBuilder();
-        Stack<int> starts = new Stack<int>();
+        List<TextSpan> spans = new();
+        StringBuilder sb = new();
+        Stack<int> starts = new();
         for (int i = 0; i < markup.Length; i++)
         {
             if (markup[i] == '[' && i + 1 < markup.Length && markup[i + 1] == '|')

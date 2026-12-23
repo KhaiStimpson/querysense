@@ -19,7 +19,7 @@ namespace SqlLense.Vsix.Options
     internal static class SqlColorPresetApplier
     {
         // Fonts and Colors category "Text Editor".
-        private static readonly Guid s_textEditorCategory = new Guid("A27B4E24-A735-4D1D-B8E7-9716E1E3D8E0");
+        private static readonly Guid s_textEditorCategory = new("A27B4E24-A735-4D1D-B8E7-9716E1E3D8E0");
 
         /// <summary>The first default's colors (keyword ... comment), before any preset was adjusted.</summary>
         private static readonly string[] s_originalDefaults = { "3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A" };

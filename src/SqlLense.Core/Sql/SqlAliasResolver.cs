@@ -12,7 +12,7 @@ namespace SqlLense.Sql
     public static partial class SqlAliasResolver
     {
         private static readonly BoundedCache<string, Resolution> s_cache =
-            new BoundedCache<string, Resolution>(2048, StringComparer.Ordinal);
+            new(2048, StringComparer.Ordinal);
 
         /// <summary>
         /// Alias spans sorted by start, without overlaps. Colors are numbered in order of declaration,
@@ -31,7 +31,7 @@ namespace SqlLense.Sql
                 return Array.Empty<SqlAliasSpan>();
             }
 
-            List<RawSpan> included = new List<RawSpan>(resolution.Spans.Count);
+            List<RawSpan> included = new(resolution.Spans.Count);
             bool[] visible = new bool[resolution.Symbols.Count];
             foreach (RawSpan span in resolution.Spans)
             {
@@ -53,7 +53,7 @@ namespace SqlLense.Sql
             // Where spans coincide (a CTE referenced with an alias: the name is both a CTE reference and the
             // aliased object) the alias's own declaration or reference wins over the aliased-object tint.
             included.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : Priority(a.Role).CompareTo(Priority(b.Role)));
-            List<SqlAliasSpan> result = new List<SqlAliasSpan>(included.Count);
+            List<SqlAliasSpan> result = new(included.Count);
             int end = -1;
             foreach (RawSpan span in included)
             {
@@ -93,7 +93,7 @@ namespace SqlLense.Sql
             SqlParseResult parsed = SqlParser.Parse(sql);
             if (!parsed.HasErrors && parsed.Fragment != null)
             {
-                TreeCollector collector = new TreeCollector();
+                TreeCollector collector = new();
                 parsed.Fragment.Accept(collector);
                 return collector.Result;
             }

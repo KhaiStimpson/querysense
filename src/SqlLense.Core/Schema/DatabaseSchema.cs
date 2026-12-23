@@ -139,7 +139,7 @@ namespace SqlLense.Schema
             _byQualifiedName = new Dictionary<string, SchemaObject>(Comparer);
             _byName = new Dictionary<string, List<SchemaObject>>(Comparer);
             _schemaNames = new HashSet<string>(Comparer);
-            List<SchemaObject> all = new List<SchemaObject>();
+            List<SchemaObject> all = new();
 
             foreach (SchemaObject obj in objects)
             {

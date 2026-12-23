@@ -77,7 +77,7 @@ namespace SqlLense.Vsix.Editor
         /// <summary>Recolors the buffer when settings change. The static event must not keep closed files alive.</summary>
         private static void FollowSettings(ITextBuffer buffer, WeakReference<SqlClassificationTagger> weakTagger)
         {
-            WeakReference<ITextBuffer> weakBuffer = new WeakReference<ITextBuffer>(buffer);
+            WeakReference<ITextBuffer> weakBuffer = new(buffer);
             void OnChanged(object? sender, EventArgs e)
             {
                 if (weakTagger.TryGetTarget(out SqlClassificationTagger? tagger) && weakBuffer.TryGetTarget(out ITextBuffer? target))
@@ -117,9 +117,9 @@ namespace SqlLense.Vsix.Editor
             }
 
             // Translate the requested range back to the analyzed snapshot.
-            SnapshotSpan requested = new SnapshotSpan(spans[0].Start, spans[spans.Count - 1].End);
+            SnapshotSpan requested = new(spans[0].Start, spans[spans.Count - 1].End);
             SnapshotSpan range = requested.TranslateTo(sourceSnapshot, SpanTrackingMode.EdgeInclusive);
-            TextSpan textRange = new TextSpan(range.Start, range.Length);
+            TextSpan textRange = new(range.Start, range.Length);
 
             // Aliases whose color is not registered yet (see GetTag) keep the identifier color instead.
             List<(TextSpan Span, IClassificationTag? Tag)> aliasSpans = SqlEditorServices.ClassifyAliases(current.Regions, textRange, SqlLenseSettings.AliasParts)
@@ -163,7 +163,7 @@ namespace SqlLense.Vsix.Editor
                 return null;
             }
 
-            SnapshotSpan span = new SnapshotSpan(source, textSpan.Start, textSpan.Length);
+            SnapshotSpan span = new(source, textSpan.Start, textSpan.Length);
             if (source != requested)
             {
                 span = span.TranslateTo(requested, SpanTrackingMode.EdgeExclusive);

@@ -135,7 +135,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool IsLangSqlComment(string comment)
         {
-            StringBuilder compact = new StringBuilder(comment.Length);
+            StringBuilder compact = new(comment.Length);
             foreach (char c in comment)
             {
                 if (!char.IsWhiteSpace(c))

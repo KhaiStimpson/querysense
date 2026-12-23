@@ -37,9 +37,9 @@ namespace SqlLense.Analyzers.CSharp
 
             public bool IsHole => Text == null;
 
-            public static Item Run(string text, int[] valueMap, int start, int end) => new Item(text, valueMap, start, end, -1);
+            public static Item Run(string text, int[] valueMap, int start, int end) => new(text, valueMap, start, end, -1);
 
-            public static Item Hole(int argumentIndex, int start, int end) => new Item(null, null, start, end, argumentIndex);
+            public static Item Hole(int argumentIndex, int start, int end) => new(null, null, start, end, argumentIndex);
         }
 
         /// <summary>Cheap pre-check: an opening brace followed by a digit.</summary>
@@ -66,8 +66,8 @@ namespace SqlLense.Analyzers.CSharp
         public static bool TryParse(string value, List<Item> items)
         {
             items.Clear();
-            StringBuilder text = new StringBuilder();
-            List<int> map = new List<int>();
+            StringBuilder text = new();
+            List<int> map = new();
             int runStart = 0;
             int i = 0;
             while (i < value.Length)

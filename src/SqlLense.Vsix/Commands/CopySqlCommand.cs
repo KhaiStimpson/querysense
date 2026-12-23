@@ -28,8 +28,8 @@ namespace SqlLense.Vsix.Commands
 
         public static void Register(AsyncPackage package, OleMenuCommandService commands)
         {
-            CopySqlCommand handler = new CopySqlCommand(package);
-            OleMenuCommand command = new OleMenuCommand(
+            CopySqlCommand handler = new(package);
+            OleMenuCommand command = new(
                 (_, _) => package.JoinableTaskFactory.RunAsync(handler.ExecuteAsync).FileAndForget("SqlLense/CopySql"),
                 new CommandID(PackageIds.CommandSet, PackageIds.CopySqlCommandId));
             command.BeforeQueryStatus += (_, _) =>

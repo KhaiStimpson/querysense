@@ -262,12 +262,11 @@ dotnet_diagnostic.CA1031.severity = suggestion
 
 #### Not met by the code yet ####
 
-# Simplified null checks, ranges, unused assignments, `is not`, `new()`, file-scoped namespaces.
+# Simplified null checks, ranges, unused assignments, `is not`, file-scoped namespaces.
 dotnet_diagnostic.IDE0031.severity = suggestion
 dotnet_diagnostic.IDE0057.severity = suggestion
 dotnet_diagnostic.IDE0059.severity = suggestion
 dotnet_diagnostic.IDE0083.severity = suggestion
-dotnet_diagnostic.IDE0090.severity = suggestion
 dotnet_diagnostic.IDE0161.severity = suggestion
 
 # No `this.`, and `int` rather than `Int32`. Builds never report these, only editors do.
@@ -301,6 +300,7 @@ dotnet_diagnostic.IDE0065.severity = error
 dotnet_diagnostic.IDE0071.severity = error
 dotnet_diagnostic.IDE0074.severity = error
 dotnet_diagnostic.IDE0075.severity = error
+dotnet_diagnostic.IDE0090.severity = error
 dotnet_diagnostic.IDE0130.severity = error
 dotnet_diagnostic.IDE0150.severity = error
 dotnet_diagnostic.IDE0170.severity = error

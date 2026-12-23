@@ -15,7 +15,7 @@ namespace SqlLense.Schema
         public static readonly TimeSpan RecheckInterval = TimeSpan.FromSeconds(2);
 
         private static readonly ConcurrentDictionary<string, Entry> s_entries =
-            new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            new(StringComparer.OrdinalIgnoreCase);
 
         public static DatabaseSchema? TryGet(string? path)
         {
@@ -35,7 +35,7 @@ namespace SqlLense.Schema
             DateTime lastWrite;
             try
             {
-                FileInfo info = new FileInfo(path);
+                FileInfo info = new(path);
                 if (!info.Exists)
                 {
                     s_entries[path!] = new Entry(null, default, 0, now);
@@ -97,7 +97,7 @@ namespace SqlLense.Schema
 
             public long CheckedAt { get; }
 
-            public Entry WithCheckedAt(long checkedAt) => new Entry(Schema, LastWrite, Length, checkedAt);
+            public Entry WithCheckedAt(long checkedAt) => new(Schema, LastWrite, Length, checkedAt);
         }
     }
 }

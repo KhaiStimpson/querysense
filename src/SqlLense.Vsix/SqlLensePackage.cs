@@ -46,7 +46,7 @@ namespace SqlLense.Vsix
 
             if (await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService commands)
             {
-                OleMenuCommand refresh = new OleMenuCommand(
+                OleMenuCommand refresh = new(
                     (_, _) => JoinableTaskFactory.RunAsync(() => _refresh.RefreshAsync(interactive: true, DisposalToken)).FileAndForget("SqlLense/Refresh"),
                     new CommandID(PackageIds.CommandSet, PackageIds.RefreshSchemaCommandId));
                 refresh.BeforeQueryStatus += (_, _) =>
