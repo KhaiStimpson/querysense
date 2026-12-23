@@ -15,7 +15,7 @@ public class EditorServicesTests
     [Fact]
     public void Regions_FindOnlySql()
     {
-        var regions = Regions("""
+        SqlDocumentRegions regions = Regions("""
             class C
             {
                 string a = "SELECT Id FROM Customers";
@@ -30,8 +30,8 @@ public class EditorServicesTests
     public void Classify_MapsTokensToSource_AndSkipsConcatenationBoundaries()
     {
         const string source = """class C { string s = "SELECT Id " + "FROM Customers WHERE Id = @id"; }""";
-        var regions = Regions(source);
-        var spans = SqlEditorServices.Classify(regions, new TextSpan(0, source.Length))
+        SqlDocumentRegions regions = Regions(source);
+        List<(string Text, SqlTokenClass Class)> spans = SqlEditorServices.Classify(regions, new TextSpan(0, source.Length))
             .Select(s => (Text: source.Substring(s.Span.Start, s.Span.Length), s.Class))
             .ToList();
 
@@ -46,7 +46,7 @@ public class EditorServicesTests
     public void Classify_WorksInVerbatimAndRawStrings()
     {
         const string source = "class C { string a = @\"SELECT \"\"x\"\" FROM T\"; string b = \"\"\"\n    SELECT 1\n    FROM T\n    \"\"\"; }";
-        var spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
+        List<string> spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
             .Select(s => source.Substring(s.Span.Start, s.Span.Length))
             .ToList();
         Assert.Contains("\"\"x\"\"", spans);
@@ -63,7 +63,7 @@ public class EditorServicesTests
                 string b = $"SELECT c.Name, x.Id FROM Customers c JOIN {T} x ON x.Id = c.Id";
             }
             """;
-        var spans = SqlEditorServices.ClassifyAliases(Regions(source), new TextSpan(0, source.Length), SqlAliasParts.All)
+        List<string> spans = SqlEditorServices.ClassifyAliases(Regions(source), new TextSpan(0, source.Length), SqlAliasParts.All)
             .Select(s => $"{source.Substring(s.Span.Start, s.Span.Length)}={s.ColorIndex}")
             .ToList();
 
@@ -77,8 +77,8 @@ public class EditorServicesTests
     public void QuickInfo_DescribesColumn()
     {
         const string source = """class C { string s = "SELECT c.Email FROM Customers c"; }""";
-        var position = source.IndexOf("Email", StringComparison.Ordinal) + 2;
-        var info = SqlEditorServices.GetQuickInfo(Regions(source), position, TestSchema.Shop);
+        int position = source.IndexOf("Email", StringComparison.Ordinal) + 2;
+        SqlQuickInfo? info = SqlEditorServices.GetQuickInfo(Regions(source), position, TestSchema.Shop);
         Assert.NotNull(info);
         Assert.Equal("Email", source.Substring(info!.Span.Start, info.Span.Length));
         Assert.Equal("(column) dbo.Customers.Email nvarchar(256) NULL", info.Description);
@@ -88,7 +88,7 @@ public class EditorServicesTests
     public void QuickInfo_DescribesTable()
     {
         const string source = """class C { string s = "SELECT * FROM dbo.Orders"; }""";
-        var info = SqlEditorServices.GetQuickInfo(Regions(source), source.IndexOf("Orders", StringComparison.Ordinal), TestSchema.Shop);
+        SqlQuickInfo? info = SqlEditorServices.GetQuickInfo(Regions(source), source.IndexOf("Orders", StringComparison.Ordinal), TestSchema.Shop);
         Assert.StartsWith("(table) dbo.Orders\n  Id int NOT NULL\n  CustomerId int NULL", info!.Description);
     }
 }

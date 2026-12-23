@@ -21,21 +21,21 @@ public class IdeFeatureTests
 
     private static async Task<string> ApplyFixAsync(string source, string title)
     {
-        var diagnostics = await GetDiagnosticsAsync(source);
+        ImmutableArray<Diagnostic> diagnostics = await GetDiagnosticsAsync(source);
         return await ApplyFixAsync(source, Assert.Single(diagnostics), title);
     }
 
     private static async Task<string> ApplyFixAsync(string source, Diagnostic diagnostic, string title)
     {
-        var document = CreateDocument(source);
-        var actions = new List<CodeAction>();
-        var context = new CodeFixContext(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None);
+        Document document = CreateDocument(source);
+        List<CodeAction> actions = new();
+        CodeFixContext context = new(document, diagnostic, (a, _) => actions.Add(a), CancellationToken.None);
         await new SqlLenseCodeFixProvider().RegisterCodeFixesAsync(context);
 
-        var action = actions.SingleOrDefault(a => a.Title == title);
+        CodeAction? action = actions.SingleOrDefault(a => a.Title == title);
         Assert.True(action != null, "Available fixes: " + string.Join(", ", actions.Select(a => a.Title)));
-        var operation = (await action!.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().Single();
-        var changed = operation.ChangedSolution.GetDocument(document.Id)!;
+        ApplyChangesOperation operation = (await action!.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().Single();
+        Document changed = operation.ChangedSolution.GetDocument(document.Id)!;
         return (await changed.GetTextAsync()).ToString();
     }
 
@@ -56,9 +56,9 @@ public class IdeFeatureTests
     [InlineData("[OrderDetail]", "[Order Details]")]
     public async Task DidYouMean_BracketsNamesThatNeedIt(string written, string expected)
     {
-        var source = "class C { string s = \"SELECT * FROM " + written + "\"; }";
-        var start = source.IndexOf(written, StringComparison.Ordinal);
-        var diagnostic = Diagnostic.Create(
+        string source = "class C { string s = \"SELECT * FROM " + written + "\"; }";
+        int start = source.IndexOf(written, StringComparison.Ordinal);
+        Diagnostic diagnostic = Diagnostic.Create(
             Descriptors.InvalidObject,
             Location.Create("/test/Test.cs", new TextSpan(start, written.Length), default),
             ImmutableDictionary<string, string?>.Empty.Add(Descriptors.SuggestionsProperty, "Order Details").Add(Descriptors.NameProperty, "OrderDetail"));
@@ -83,18 +83,18 @@ public class IdeFeatureTests
 
     private static async Task<ImmutableArray<CompletionItem>> CompleteAsync(string markup)
     {
-        var position = markup.IndexOf('|', StringComparison.Ordinal);
-        var source = markup.Remove(position, 1);
-        var document = CreateDocument(source);
-        var service = CompletionService.GetService(document)!;
-        var completions = await service.GetCompletionsAsync(document, position);
+        int position = markup.IndexOf('|', StringComparison.Ordinal);
+        string source = markup.Remove(position, 1);
+        Document document = CreateDocument(source);
+        CompletionService service = CompletionService.GetService(document)!;
+        CompletionList completions = await service.GetCompletionsAsync(document, position);
         return completions.ItemsList.Where(i => i.Properties.ContainsKey("SqlLense.InsertText")).ToImmutableArray();
     }
 
     [Fact]
     public async Task Completion_OffersTablesAfterFrom()
     {
-        var items = await CompleteAsync("""class C { string s = "SELECT * FROM Cu|"; }""");
+        ImmutableArray<CompletionItem> items = await CompleteAsync("""class C { string s = "SELECT * FROM Cu|"; }""");
         Assert.Contains(items, i => i.DisplayText == "Customers");
         Assert.DoesNotContain(items, i => i.DisplayText == "GetCustomer");
     }
@@ -102,14 +102,14 @@ public class IdeFeatureTests
     [Fact]
     public async Task Completion_OffersAliasColumns_InRawString()
     {
-        var items = await CompleteAsync("class C { string s = \"\"\"\n    SELECT o.| FROM Orders o\n    \"\"\"; }");
+        ImmutableArray<CompletionItem> items = await CompleteAsync("class C { string s = \"\"\"\n    SELECT o.| FROM Orders o\n    \"\"\"; }");
         Assert.Contains(items, i => i.DisplayText == "Total");
     }
 
     [Fact]
     public async Task Completion_WorksInsideInterpolatedString()
     {
-        var items = await CompleteAsync("""class C { string M(int id) => $"SELECT Na| FROM Customers WHERE Id = {id}"; }""");
+        ImmutableArray<CompletionItem> items = await CompleteAsync("""class C { string M(int id) => $"SELECT Na| FROM Customers WHERE Id = {id}"; }""");
         Assert.Contains(items, i => i.DisplayText == "Name");
     }
 
@@ -123,7 +123,7 @@ public class IdeFeatureTests
     [Fact]
     public async Task Completion_InLaterPieceOfBuiltUpString()
     {
-        var items = await CompleteAsync("""
+        ImmutableArray<CompletionItem> items = await CompleteAsync("""
             class C
             {
                 string M(bool b)
@@ -140,7 +140,7 @@ public class IdeFeatureTests
     [Fact]
     public async Task Completion_InFormatString()
     {
-        var items = await CompleteAsync("""class C { string M(int id) => string.Format("SELECT * FROM Cu| WHERE Id = {0}", id); }""");
+        ImmutableArray<CompletionItem> items = await CompleteAsync("""class C { string M(int id) => string.Format("SELECT * FROM Cu| WHERE Id = {0}", id); }""");
         Assert.Contains(items, i => i.DisplayText == "Customers");
     }
 
@@ -158,7 +158,7 @@ public class IdeFeatureTests
                 }
             }
             """;
-        var fixedSource = await ApplyFixAsync(source, "Ignore SQL in this string");
+        string fixedSource = await ApplyFixAsync(source, "Ignore SQL in this string");
         Assert.Contains("sql += /* querysense:ignore */ \" WHERE", fixedSource);
         Assert.Empty(await GetDiagnosticsAsync(fixedSource));
     }

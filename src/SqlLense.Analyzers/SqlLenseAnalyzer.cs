@@ -3,101 +3,101 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 using SqlLense.Analyzers.CSharp;
 using SqlLense.Schema;
 using SqlLense.Sql;
 
-namespace SqlLense.Analyzers
+namespace SqlLense.Analyzers;
+
+/// <summary>
+/// Reports SQL syntax errors and, when a schema snapshot exists, unknown tables, columns and
+/// procedures inside C# string literals.
+/// </summary>
+/// <remarks>
+/// Performance: the per-string work is a keyword prefix check for the vast majority of strings.
+/// Only strings that look like SQL are parsed, parsing and validation are memoized by SQL text,
+/// and the schema is loaded once per snapshot file change.
+/// </remarks>
+[DiagnosticAnalyzer(LanguageNames.CSharp)]
+public sealed class SqlLenseAnalyzer : DiagnosticAnalyzer
 {
-    /// <summary>
-    /// Reports SQL syntax errors and, when a schema snapshot exists, unknown tables, columns and
-    /// procedures inside C# string literals.
-    /// </summary>
-    /// <remarks>
-    /// Performance: the per-string work is a keyword prefix check for the vast majority of strings.
-    /// Only strings that look like SQL are parsed, parsing and validation are memoized by SQL text,
-    /// and the schema is loaded once per snapshot file change.
-    /// </remarks>
-    [DiagnosticAnalyzer(LanguageNames.CSharp)]
-    public sealed class SqlLenseAnalyzer : DiagnosticAnalyzer
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => Descriptors.All;
+
+    public override void Initialize(AnalysisContext context)
     {
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => Descriptors.All;
+        context.EnableConcurrentExecution();
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+        context.RegisterCompilationStartAction(OnCompilationStart);
+    }
 
-        public override void Initialize(AnalysisContext context)
+    private static void OnCompilationStart(CompilationStartAnalysisContext context)
+    {
+        AnalyzerConfigOptions globalOptions = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
+        if (!SchemaResolver.IsEnabled(globalOptions))
         {
-            context.EnableConcurrentExecution();
-            context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
-            context.RegisterCompilationStartAction(OnCompilationStart);
+            return;
         }
 
-        private static void OnCompilationStart(CompilationStartAnalysisContext context)
-        {
-            var globalOptions = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
-            if (!SchemaResolver.IsEnabled(globalOptions))
-            {
-                return;
-            }
+        DatabaseSchema? schema = SchemaResolver.GetSchema(globalOptions, context.Compilation);
+        context.RegisterSyntaxNodeAction(
+            c => AnalyzeExpression(c, schema),
+            SyntaxKind.StringLiteralExpression,
+            SyntaxKind.InterpolatedStringExpression,
+            SyntaxKind.AddExpression);
+    }
 
-            var schema = SchemaResolver.GetSchema(globalOptions, context.Compilation);
-            context.RegisterSyntaxNodeAction(
-                c => AnalyzeExpression(c, schema),
-                SyntaxKind.StringLiteralExpression,
-                SyntaxKind.InterpolatedStringExpression,
-                SyntaxKind.AddExpression);
+    private static void AnalyzeExpression(SyntaxNodeAnalysisContext context, DatabaseSchema? schema)
+    {
+        ExpressionSyntax expression = (ExpressionSyntax)context.Node;
+        if (!SqlStringExtractor.IsRootStringExpression(expression))
+        {
+            return;
         }
 
-        private static void AnalyzeExpression(SyntaxNodeAnalysisContext context, DatabaseSchema? schema)
+        SqlStringCandidate? candidate = SqlStringExtractor.TryExtract(expression, context.SemanticModel, SqlDetectionMode.Diagnostics, context.CancellationToken);
+        if (candidate == null)
         {
-            var expression = (ExpressionSyntax)context.Node;
-            if (!SqlStringExtractor.IsRootStringExpression(expression))
+            return;
+        }
+
+        SqlAnalysisResult result = SqlEngine.Analyze(candidate.Sql, schema);
+        if (result.Diagnostics.Count == 0)
+        {
+            return;
+        }
+
+        SyntaxTree tree = expression.SyntaxTree;
+        foreach (SqlDiagnostic diagnostic in result.Diagnostics)
+        {
+            // Text inlined from another SQL string that is reported on its own.
+            if (candidate.Map.IsReportedElsewhere(diagnostic.Start))
             {
-                return;
+                continue;
             }
 
-            var candidate = SqlStringExtractor.TryExtract(expression, context.SemanticModel, SqlDetectionMode.Diagnostics, context.CancellationToken);
-            if (candidate == null)
+            TextSpan span = candidate.Map.MapSpan(diagnostic.Start, diagnostic.Length);
+            if (span.Length == 0)
             {
-                return;
+                span = candidate.Expression.Span;
             }
 
-            var result = SqlEngine.Analyze(candidate.Sql, schema);
-            if (result.Diagnostics.Count == 0)
+            ImmutableDictionary<string, string?> properties = ImmutableDictionary<string, string?>.Empty;
+            if (diagnostic.Name != null)
             {
-                return;
+                properties = properties.Add(Descriptors.NameProperty, diagnostic.Name);
             }
 
-            var tree = expression.SyntaxTree;
-            foreach (var diagnostic in result.Diagnostics)
+            if (diagnostic.Suggestions.Count > 0)
             {
-                // Text inlined from another SQL string that is reported on its own.
-                if (candidate.Map.IsReportedElsewhere(diagnostic.Start))
-                {
-                    continue;
-                }
-
-                var span = candidate.Map.MapSpan(diagnostic.Start, diagnostic.Length);
-                if (span.Length == 0)
-                {
-                    span = candidate.Expression.Span;
-                }
-
-                var properties = ImmutableDictionary<string, string?>.Empty;
-                if (diagnostic.Name != null)
-                {
-                    properties = properties.Add(Descriptors.NameProperty, diagnostic.Name);
-                }
-
-                if (diagnostic.Suggestions.Count > 0)
-                {
-                    properties = properties.Add(Descriptors.SuggestionsProperty, string.Join("|", diagnostic.Suggestions));
-                }
-
-                context.ReportDiagnostic(Diagnostic.Create(
-                    Descriptors.For(diagnostic.Kind),
-                    Location.Create(tree, span),
-                    properties,
-                    diagnostic.Message));
+                properties = properties.Add(Descriptors.SuggestionsProperty, string.Join("|", diagnostic.Suggestions));
             }
+
+            context.ReportDiagnostic(Diagnostic.Create(
+                Descriptors.For(diagnostic.Kind),
+                Location.Create(tree, span),
+                properties,
+                diagnostic.Message));
         }
     }
 }

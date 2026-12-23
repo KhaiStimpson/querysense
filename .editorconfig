@@ -174,8 +174,9 @@ file_header_template = unset
 
 # Types, members, constants and static readonly fields: PascalCase. Interfaces IPascalCase, type parameters
 # TPascalCase. Private and protected fields: _camelCase. Locals (const too) and parameters: camelCase.
-# Not met yet: private static fields still have s_. A build only reads the severity of IDE1006 as a whole.
-dotnet_diagnostic.IDE1006.severity = suggestion
+# Private static fields follow the same rules: PascalCase when readonly, otherwise _camelCase. No s_ or t_.
+# A build only reads the severity of IDE1006 as a whole; editors also read the one on each naming rule.
+dotnet_diagnostic.IDE1006.severity = error
 
 dotnet_naming_style.pascal_case.capitalization = pascal_case
 dotnet_naming_style.camel_case.capitalization = camel_case
@@ -206,43 +207,43 @@ dotnet_naming_symbols.locals_and_parameters.applicable_kinds = local, parameter
 
 dotnet_naming_rule.interfaces_are_i_pascal_case.symbols = interfaces
 dotnet_naming_rule.interfaces_are_i_pascal_case.style = i_pascal_case
-dotnet_naming_rule.interfaces_are_i_pascal_case.severity = suggestion
+dotnet_naming_rule.interfaces_are_i_pascal_case.severity = error
 
 dotnet_naming_rule.type_parameters_are_t_pascal_case.symbols = type_parameters
 dotnet_naming_rule.type_parameters_are_t_pascal_case.style = t_pascal_case
-dotnet_naming_rule.type_parameters_are_t_pascal_case.severity = suggestion
+dotnet_naming_rule.type_parameters_are_t_pascal_case.severity = error
 
 dotnet_naming_rule.types_are_pascal_case.symbols = types
 dotnet_naming_rule.types_are_pascal_case.style = pascal_case
-dotnet_naming_rule.types_are_pascal_case.severity = suggestion
+dotnet_naming_rule.types_are_pascal_case.severity = error
 
 dotnet_naming_rule.members_are_pascal_case.symbols = members
 dotnet_naming_rule.members_are_pascal_case.style = pascal_case
-dotnet_naming_rule.members_are_pascal_case.severity = suggestion
+dotnet_naming_rule.members_are_pascal_case.severity = error
 
 dotnet_naming_rule.constant_fields_are_pascal_case.symbols = constant_fields
 dotnet_naming_rule.constant_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.constant_fields_are_pascal_case.severity = suggestion
+dotnet_naming_rule.constant_fields_are_pascal_case.severity = error
 
 dotnet_naming_rule.static_readonly_fields_are_pascal_case.symbols = static_readonly_fields
 dotnet_naming_rule.static_readonly_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.static_readonly_fields_are_pascal_case.severity = suggestion
+dotnet_naming_rule.static_readonly_fields_are_pascal_case.severity = error
 
 dotnet_naming_rule.public_fields_are_pascal_case.symbols = public_fields
 dotnet_naming_rule.public_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.public_fields_are_pascal_case.severity = suggestion
+dotnet_naming_rule.public_fields_are_pascal_case.severity = error
 
 dotnet_naming_rule.private_fields_are_underscore_camel_case.symbols = private_fields
 dotnet_naming_rule.private_fields_are_underscore_camel_case.style = underscore_camel_case
-dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = suggestion
+dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = error
 
 dotnet_naming_rule.local_constants_are_camel_case.symbols = local_constants
 dotnet_naming_rule.local_constants_are_camel_case.style = camel_case
-dotnet_naming_rule.local_constants_are_camel_case.severity = suggestion
+dotnet_naming_rule.local_constants_are_camel_case.severity = error
 
 dotnet_naming_rule.locals_and_parameters_are_camel_case.symbols = locals_and_parameters
 dotnet_naming_rule.locals_and_parameters_are_camel_case.style = camel_case
-dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = suggestion
+dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = error
 
 #### Analyzers ####
 
@@ -262,14 +263,9 @@ dotnet_diagnostic.CA1031.severity = suggestion
 
 #### Not met by the code yet ####
 
-# Explicit types, simplified null checks, ranges, unused assignments, `is not`, `new()`, file-scoped namespaces.
-dotnet_diagnostic.IDE0008.severity = suggestion
+# Simplified null checks: one place left, SqlStringFlow.Truncate. The fix, `_current?.Truncated = true`, needs C# 14, and
+# the README still says the VSIX builds with Visual Studio 2022 (C# 13).
 dotnet_diagnostic.IDE0031.severity = suggestion
-dotnet_diagnostic.IDE0057.severity = suggestion
-dotnet_diagnostic.IDE0059.severity = suggestion
-dotnet_diagnostic.IDE0083.severity = suggestion
-dotnet_diagnostic.IDE0090.severity = suggestion
-dotnet_diagnostic.IDE0161.severity = suggestion
 
 # No `this.`, and `int` rather than `Int32`. Builds never report these, only editors do.
 dotnet_diagnostic.IDE0003.severity = suggestion
@@ -278,6 +274,7 @@ dotnet_diagnostic.IDE0049.severity = suggestion
 
 #### Enforced ####
 
+dotnet_diagnostic.IDE0008.severity = error
 dotnet_diagnostic.IDE0011.severity = error
 dotnet_diagnostic.IDE0016.severity = error
 dotnet_diagnostic.IDE0018.severity = error
@@ -295,14 +292,19 @@ dotnet_diagnostic.IDE0044.severity = error
 dotnet_diagnostic.IDE0054.severity = error
 dotnet_diagnostic.IDE0055.severity = error
 dotnet_diagnostic.IDE0056.severity = error
+dotnet_diagnostic.IDE0057.severity = error
+dotnet_diagnostic.IDE0059.severity = error
 dotnet_diagnostic.IDE0062.severity = error
 dotnet_diagnostic.IDE0063.severity = error
 dotnet_diagnostic.IDE0065.severity = error
 dotnet_diagnostic.IDE0071.severity = error
 dotnet_diagnostic.IDE0074.severity = error
 dotnet_diagnostic.IDE0075.severity = error
+dotnet_diagnostic.IDE0083.severity = error
+dotnet_diagnostic.IDE0090.severity = error
 dotnet_diagnostic.IDE0130.severity = error
 dotnet_diagnostic.IDE0150.severity = error
+dotnet_diagnostic.IDE0161.severity = error
 dotnet_diagnostic.IDE0170.severity = error
 dotnet_diagnostic.IDE0180.severity = error
 dotnet_diagnostic.IDE0220.severity = error

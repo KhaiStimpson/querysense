@@ -2,222 +2,221 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 
-namespace SqlLense.Schema
+namespace SqlLense.Schema;
+
+public enum SchemaObjectKind
 {
-    public enum SchemaObjectKind
+    Table,
+    View,
+    Procedure,
+    ScalarFunction,
+    TableFunction,
+    Synonym,
+}
+
+public sealed class SchemaColumn
+{
+    public SchemaColumn(string name, string dataType, bool isNullable)
     {
-        Table,
-        View,
-        Procedure,
-        ScalarFunction,
-        TableFunction,
-        Synonym,
+        Name = name;
+        DataType = dataType;
+        IsNullable = isNullable;
     }
 
-    public sealed class SchemaColumn
+    public string Name { get; }
+
+    /// <summary>Display type, e.g. <c>nvarchar(100)</c> or <c>decimal(18,2)</c>.</summary>
+    public string DataType { get; }
+
+    public bool IsNullable { get; }
+
+    public override string ToString() => $"{Name} {DataType}{(IsNullable ? " NULL" : " NOT NULL")}";
+}
+
+public sealed class SchemaParameter
+{
+    public SchemaParameter(string name, string dataType, bool isOutput)
     {
-        public SchemaColumn(string name, string dataType, bool isNullable)
-        {
-            Name = name;
-            DataType = dataType;
-            IsNullable = isNullable;
-        }
-
-        public string Name { get; }
-
-        /// <summary>Display type, e.g. <c>nvarchar(100)</c> or <c>decimal(18,2)</c>.</summary>
-        public string DataType { get; }
-
-        public bool IsNullable { get; }
-
-        public override string ToString() => $"{Name} {DataType}{(IsNullable ? " NULL" : " NOT NULL")}";
+        Name = name;
+        DataType = dataType;
+        IsOutput = isOutput;
     }
 
-    public sealed class SchemaParameter
+    /// <summary>Parameter name including the leading <c>@</c>.</summary>
+    public string Name { get; }
+
+    public string DataType { get; }
+
+    public bool IsOutput { get; }
+}
+
+public sealed class SchemaObject
+{
+    private Dictionary<string, SchemaColumn>? _columnLookup;
+
+    public SchemaObject(
+        string schema,
+        string name,
+        SchemaObjectKind kind,
+        IReadOnlyList<SchemaColumn>? columns = null,
+        IReadOnlyList<SchemaParameter>? parameters = null)
     {
-        public SchemaParameter(string name, string dataType, bool isOutput)
-        {
-            Name = name;
-            DataType = dataType;
-            IsOutput = isOutput;
-        }
-
-        /// <summary>Parameter name including the leading <c>@</c>.</summary>
-        public string Name { get; }
-
-        public string DataType { get; }
-
-        public bool IsOutput { get; }
+        Schema = schema;
+        Name = name;
+        Kind = kind;
+        Columns = columns ?? Array.Empty<SchemaColumn>();
+        Parameters = parameters ?? Array.Empty<SchemaParameter>();
     }
 
-    public sealed class SchemaObject
-    {
-        private Dictionary<string, SchemaColumn>? _columnLookup;
+    public string Schema { get; }
 
-        public SchemaObject(
-            string schema,
-            string name,
-            SchemaObjectKind kind,
-            IReadOnlyList<SchemaColumn>? columns = null,
-            IReadOnlyList<SchemaParameter>? parameters = null)
-        {
-            Schema = schema;
-            Name = name;
-            Kind = kind;
-            Columns = columns ?? Array.Empty<SchemaColumn>();
-            Parameters = parameters ?? Array.Empty<SchemaParameter>();
-        }
+    public string Name { get; }
 
-        public string Schema { get; }
+    public SchemaObjectKind Kind { get; }
 
-        public string Name { get; }
+    public IReadOnlyList<SchemaColumn> Columns { get; }
 
-        public SchemaObjectKind Kind { get; }
+    public IReadOnlyList<SchemaParameter> Parameters { get; }
 
-        public IReadOnlyList<SchemaColumn> Columns { get; }
+    public string QualifiedName => Schema + "." + Name;
 
-        public IReadOnlyList<SchemaParameter> Parameters { get; }
-
-        public string QualifiedName => Schema + "." + Name;
-
-        /// <summary>True when the object exposes rows (tables, views, synonyms, TVFs).</summary>
-        public bool IsRowSource => Kind is SchemaObjectKind.Table or SchemaObjectKind.View
-            or SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym;
-
-        /// <summary>
-        /// True when <see cref="Columns"/> is authoritative. Synonyms and objects captured without
-        /// column metadata cannot be used to reject column names.
-        /// </summary>
-        public bool HasKnownColumns => Columns.Count > 0 && Kind != SchemaObjectKind.Synonym;
-
-        public SchemaColumn? FindColumn(string name, StringComparer comparer)
-        {
-            var lookup = _columnLookup;
-            if (lookup == null)
-            {
-                lookup = new Dictionary<string, SchemaColumn>(comparer);
-                foreach (var column in Columns)
-                {
-                    lookup[column.Name] = column;
-                }
-
-                Interlocked.CompareExchange(ref _columnLookup, lookup, null);
-                lookup = _columnLookup;
-            }
-
-            return lookup!.TryGetValue(name, out var result) ? result : null;
-        }
-
-        public override string ToString() => QualifiedName;
-    }
+    /// <summary>True when the object exposes rows (tables, views, synonyms, TVFs).</summary>
+    public bool IsRowSource => Kind is SchemaObjectKind.Table or SchemaObjectKind.View
+        or SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym;
 
     /// <summary>
-    /// An immutable, indexed snapshot of a database schema. Instances are shared across threads
-    /// and used as cache keys for validation results, so they must never be mutated.
+    /// True when <see cref="Columns"/> is authoritative. Synonyms and objects captured without
+    /// column metadata cannot be used to reject column names.
     /// </summary>
-    public sealed class DatabaseSchema
+    public bool HasKnownColumns => Columns.Count > 0 && Kind != SchemaObjectKind.Synonym;
+
+    public SchemaColumn? FindColumn(string name, StringComparer comparer)
     {
-        private readonly Dictionary<string, SchemaObject> _byQualifiedName;
-        private readonly Dictionary<string, List<SchemaObject>> _byName;
-        private readonly HashSet<string> _schemaNames;
-
-        public DatabaseSchema(
-            string databaseName,
-            IEnumerable<SchemaObject> objects,
-            string defaultSchema = "dbo",
-            bool caseSensitive = false,
-            DateTime? generatedUtc = null,
-            string? server = null)
+        Dictionary<string, SchemaColumn>? lookup = _columnLookup;
+        if (lookup == null)
         {
-            DatabaseName = databaseName;
-            DefaultSchema = string.IsNullOrEmpty(defaultSchema) ? "dbo" : defaultSchema;
-            CaseSensitive = caseSensitive;
-            GeneratedUtc = generatedUtc;
-            Server = server;
-            Comparer = caseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
-
-            _byQualifiedName = new Dictionary<string, SchemaObject>(Comparer);
-            _byName = new Dictionary<string, List<SchemaObject>>(Comparer);
-            _schemaNames = new HashSet<string>(Comparer);
-            var all = new List<SchemaObject>();
-
-            foreach (var obj in objects)
+            lookup = new Dictionary<string, SchemaColumn>(comparer);
+            foreach (SchemaColumn column in Columns)
             {
-                all.Add(obj);
-                _byQualifiedName[obj.QualifiedName] = obj;
-                _schemaNames.Add(obj.Schema);
-                if (!_byName.TryGetValue(obj.Name, out var list))
-                {
-                    _byName[obj.Name] = list = new List<SchemaObject>(1);
-                }
-
-                list.Add(obj);
+                lookup[column.Name] = column;
             }
 
-            Objects = all;
+            Interlocked.CompareExchange(ref _columnLookup, lookup, null);
+            lookup = _columnLookup;
         }
 
-        public string DatabaseName { get; }
+        return lookup!.TryGetValue(name, out SchemaColumn? result) ? result : null;
+    }
 
-        public string? Server { get; }
+    public override string ToString() => QualifiedName;
+}
 
-        public string DefaultSchema { get; }
+/// <summary>
+/// An immutable, indexed snapshot of a database schema. Instances are shared across threads
+/// and used as cache keys for validation results, so they must never be mutated.
+/// </summary>
+public sealed class DatabaseSchema
+{
+    private readonly Dictionary<string, SchemaObject> _byQualifiedName;
+    private readonly Dictionary<string, List<SchemaObject>> _byName;
+    private readonly HashSet<string> _schemaNames;
 
-        public bool CaseSensitive { get; }
+    public DatabaseSchema(
+        string databaseName,
+        IEnumerable<SchemaObject> objects,
+        string defaultSchema = "dbo",
+        bool caseSensitive = false,
+        DateTime? generatedUtc = null,
+        string? server = null)
+    {
+        DatabaseName = databaseName;
+        DefaultSchema = string.IsNullOrEmpty(defaultSchema) ? "dbo" : defaultSchema;
+        CaseSensitive = caseSensitive;
+        GeneratedUtc = generatedUtc;
+        Server = server;
+        Comparer = caseSensitive ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
 
-        public DateTime? GeneratedUtc { get; }
+        _byQualifiedName = new Dictionary<string, SchemaObject>(Comparer);
+        _byName = new Dictionary<string, List<SchemaObject>>(Comparer);
+        _schemaNames = new HashSet<string>(Comparer);
+        List<SchemaObject> all = new();
 
-        public StringComparer Comparer { get; }
-
-        public IReadOnlyList<SchemaObject> Objects { get; }
-
-        public IEnumerable<string> SchemaNames => _schemaNames;
-
-        public bool HasSchema(string schema) => _schemaNames.Contains(schema);
-
-        /// <summary>
-        /// Resolves an object the way SQL Server does: an explicit schema is used as-is; otherwise the
-        /// caller's default schema is tried first, then <c>dbo</c>.
-        /// </summary>
-        public SchemaObject? Find(string? schema, string name)
+        foreach (SchemaObject obj in objects)
         {
-            if (!string.IsNullOrEmpty(schema))
+            all.Add(obj);
+            _byQualifiedName[obj.QualifiedName] = obj;
+            _schemaNames.Add(obj.Schema);
+            if (!_byName.TryGetValue(obj.Name, out List<SchemaObject>? list))
             {
-                return _byQualifiedName.TryGetValue(schema + "." + name, out var qualified) ? qualified : null;
+                _byName[obj.Name] = list = new List<SchemaObject>(1);
             }
 
-            if (!_byName.TryGetValue(name, out var candidates))
-            {
-                return null;
-            }
+            list.Add(obj);
+        }
 
-            if (candidates.Count == 1)
-            {
-                var only = candidates[0];
-                return Comparer.Equals(only.Schema, DefaultSchema) || Comparer.Equals(only.Schema, "dbo") ? only : null;
-            }
+        Objects = all;
+    }
 
-            foreach (var candidate in candidates)
-            {
-                if (Comparer.Equals(candidate.Schema, DefaultSchema))
-                {
-                    return candidate;
-                }
-            }
+    public string DatabaseName { get; }
 
-            foreach (var candidate in candidates)
-            {
-                if (Comparer.Equals(candidate.Schema, "dbo"))
-                {
-                    return candidate;
-                }
-            }
+    public string? Server { get; }
 
+    public string DefaultSchema { get; }
+
+    public bool CaseSensitive { get; }
+
+    public DateTime? GeneratedUtc { get; }
+
+    public StringComparer Comparer { get; }
+
+    public IReadOnlyList<SchemaObject> Objects { get; }
+
+    public IEnumerable<string> SchemaNames => _schemaNames;
+
+    public bool HasSchema(string schema) => _schemaNames.Contains(schema);
+
+    /// <summary>
+    /// Resolves an object the way SQL Server does: an explicit schema is used as-is; otherwise the
+    /// caller's default schema is tried first, then <c>dbo</c>.
+    /// </summary>
+    public SchemaObject? Find(string? schema, string name)
+    {
+        if (!string.IsNullOrEmpty(schema))
+        {
+            return _byQualifiedName.TryGetValue(schema + "." + name, out SchemaObject? qualified) ? qualified : null;
+        }
+
+        if (!_byName.TryGetValue(name, out List<SchemaObject>? candidates))
+        {
             return null;
         }
 
-        /// <summary>All objects with the given name in any schema.</summary>
-        public IReadOnlyList<SchemaObject> FindAnySchema(string name) =>
-            _byName.TryGetValue(name, out var list) ? list : (IReadOnlyList<SchemaObject>)Array.Empty<SchemaObject>();
+        if (candidates.Count == 1)
+        {
+            SchemaObject only = candidates[0];
+            return Comparer.Equals(only.Schema, DefaultSchema) || Comparer.Equals(only.Schema, "dbo") ? only : null;
+        }
+
+        foreach (SchemaObject candidate in candidates)
+        {
+            if (Comparer.Equals(candidate.Schema, DefaultSchema))
+            {
+                return candidate;
+            }
+        }
+
+        foreach (SchemaObject candidate in candidates)
+        {
+            if (Comparer.Equals(candidate.Schema, "dbo"))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
+
+    /// <summary>All objects with the given name in any schema.</summary>
+    public IReadOnlyList<SchemaObject> FindAnySchema(string name) =>
+        _byName.TryGetValue(name, out List<SchemaObject>? list) ? list : (IReadOnlyList<SchemaObject>)Array.Empty<SchemaObject>();
 }

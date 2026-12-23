@@ -12,10 +12,10 @@ public class DelayedIndicatorTests
     [Fact]
     public async Task Fast_work_never_shows_the_indicator()
     {
-        var shown = 0;
-        var indicator = DelayedIndicator.Start(() => { Interlocked.Increment(ref shown); return Task.CompletedTask; });
+        int shown = 0;
+        DelayedIndicator indicator = DelayedIndicator.Start(() => { Interlocked.Increment(ref shown); return Task.CompletedTask; });
         await Task.Delay(50);
-        var clock = Stopwatch.StartNew();
+        Stopwatch clock = Stopwatch.StartNew();
         await indicator.CompleteAsync();
         Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(100), $"Completing took {clock.ElapsedMilliseconds} ms");
 
@@ -27,12 +27,12 @@ public class DelayedIndicatorTests
     [Fact]
     public async Task Slow_work_shows_the_indicator_after_the_delay_and_keeps_it_for_the_minimum()
     {
-        var clock = Stopwatch.StartNew();
-        var shown = new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var indicator = DelayedIndicator.Start(() => { shown.SetResult(clock.Elapsed); return Task.CompletedTask; });
+        Stopwatch clock = Stopwatch.StartNew();
+        TaskCompletionSource<TimeSpan> shown = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        DelayedIndicator indicator = DelayedIndicator.Start(() => { shown.SetResult(clock.Elapsed); return Task.CompletedTask; });
 
         // The work ends just after the label appears.
-        var shownAt = await shown.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        TimeSpan shownAt = await shown.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await indicator.CompleteAsync();
 
         Assert.True(indicator.WasShown);
@@ -43,9 +43,9 @@ public class DelayedIndicatorTests
     [Fact]
     public async Task Work_longer_than_the_minimum_is_not_held_up()
     {
-        var indicator = DelayedIndicator.Start(() => Task.CompletedTask);
+        DelayedIndicator indicator = DelayedIndicator.Start(() => Task.CompletedTask);
         await Task.Delay(Delay + Minimum + TimeSpan.FromMilliseconds(100));
-        var clock = Stopwatch.StartNew();
+        Stopwatch clock = Stopwatch.StartNew();
         await indicator.CompleteAsync();
         Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(100), $"Completing took {clock.ElapsedMilliseconds} ms");
     }

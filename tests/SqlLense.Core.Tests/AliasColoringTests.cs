@@ -91,7 +91,7 @@ public class AliasColoringTests
             SELECT c.Name FROM Customers c
             WHERE EXISTS (SELECT 1 FROM Orders c WHERE c.Total > 0)
             """;
-        var spans = Render(sql, SqlAliasParts.References | SqlAliasParts.Declarations);
+        string[] spans = Render(sql, SqlAliasParts.References | SqlAliasParts.Declarations);
         Assert.Equal(new[] { "c=0r", "c=0d", "c=1d", "c=1r" }, spans);
     }
 
@@ -120,7 +120,7 @@ public class AliasColoringTests
             MERGE INTO Customers AS t USING Staging AS s ON t.Id = s.Id
             WHEN MATCHED THEN UPDATE SET t.Name = s.Name;
             """;
-        var spans = Render(sql);
+        string[] spans = Render(sql);
         Assert.Contains("t=0d", spans);
         Assert.Contains("s=1d", spans);
         Assert.Equal(2, spans.Count(s => s == "t=0r"));
@@ -136,15 +136,15 @@ public class AliasColoringTests
     [Fact]
     public void PlaceholderTableName_KeepsAliasButIsNotTinted()
     {
-        var sql = "SELECT t.Id FROM " + SqlEngine.PlaceholderMarker + "0 t";
+        string sql = "SELECT t.Id FROM " + SqlEngine.PlaceholderMarker + "0 t";
         Assert.Equal(new[] { "t=0r", "t=0d" }, Render(sql));
     }
 
     [Fact]
     public void ManyAliases_NeverShareAColor()
     {
-        var joins = string.Join(" ", Enumerable.Range(1, 30).Select(i => $"JOIN Orders a{i} ON a{i}.Id = a0.Id"));
-        var spans = SqlAliasResolver.Classify("SELECT 1 FROM Orders a0 " + joins, SqlAliasParts.Declarations);
+        string joins = string.Join(" ", Enumerable.Range(1, 30).Select(i => $"JOIN Orders a{i} ON a{i}.Id = a0.Id"));
+        IReadOnlyList<SqlAliasSpan> spans = SqlAliasResolver.Classify("SELECT 1 FROM Orders a0 " + joins, SqlAliasParts.Declarations);
         Assert.Equal(Enumerable.Range(0, 31), spans.Select(s => s.ColorIndex));
     }
 
@@ -168,7 +168,7 @@ public class AliasColoringTests
             SELECT CAST(r.Spent AS int) AS Amount, x.Id FROM Recent r JOIN (SELECT Id FROM Customers) x ON WHERE
             """;
         Assert.True(SqlParser.Parse(sql).HasErrors);
-        var spans = Render(sql);
+        string[] spans = Render(sql);
         Assert.Contains("Recent=0d", spans);
         Assert.Contains("Spent=2d", spans);
         Assert.Contains("Amount=3d", spans);
@@ -191,9 +191,9 @@ public class AliasColoringTests
     [Fact]
     public void Palette_IsDistinct_AndReadableOnLightAndDarkBackgrounds()
     {
-        foreach (var background in new[] { SqlRgb.FromHex("FFFFFF"), SqlRgb.FromHex("1E1E1E"), SqlRgb.FromHex("F5F5F5"), SqlRgb.FromHex("002B36") })
+        foreach (SqlRgb background in new[] { SqlRgb.FromHex("FFFFFF"), SqlRgb.FromHex("1E1E1E"), SqlRgb.FromHex("F5F5F5"), SqlRgb.FromHex("002B36") })
         {
-            var colors = Enumerable.Range(0, 64).Select(i => SqlAliasPalette.GetColor(i, background)).ToList();
+            List<SqlRgb> colors = Enumerable.Range(0, 64).Select(i => SqlAliasPalette.GetColor(i, background)).ToList();
             Assert.Equal(colors.Count, colors.Distinct().Count());
             Assert.All(colors, c => Assert.True(SqlRgb.Contrast(c, background) >= 4.5, $"{c} on {background}"));
         }
@@ -202,13 +202,13 @@ public class AliasColoringTests
     [Fact]
     public void Palette_FirstColorsAreFarApart()
     {
-        var white = SqlRgb.FromHex("FFFFFF");
-        var first = Enumerable.Range(0, 6).Select(i => SqlAliasPalette.GetColor(i, white)).ToList();
-        for (var i = 0; i < first.Count; i++)
+        SqlRgb white = SqlRgb.FromHex("FFFFFF");
+        List<SqlRgb> first = Enumerable.Range(0, 6).Select(i => SqlAliasPalette.GetColor(i, white)).ToList();
+        for (int i = 0; i < first.Count; i++)
         {
-            for (var j = i + 1; j < first.Count; j++)
+            for (int j = i + 1; j < first.Count; j++)
             {
-                var distance = Math.Abs(first[i].R - first[j].R) + Math.Abs(first[i].G - first[j].G) + Math.Abs(first[i].B - first[j].B);
+                int distance = Math.Abs(first[i].R - first[j].R) + Math.Abs(first[i].G - first[j].G) + Math.Abs(first[i].B - first[j].B);
                 Assert.True(distance > 60, $"{first[i]} vs {first[j]}");
             }
         }
@@ -217,11 +217,11 @@ public class AliasColoringTests
     [Fact]
     public void Presets_DefineEveryStyledClass_ForBothThemes()
     {
-        foreach (var preset in Enum.GetValues<SqlColorPreset>().Where(p => p != SqlColorPreset.Custom))
+        foreach (SqlColorPreset preset in Enum.GetValues<SqlColorPreset>().Where(p => p != SqlColorPreset.Custom))
         {
-            foreach (var dark in new[] { false, true })
+            foreach (bool dark in new[] { false, true })
             {
-                var scheme = SqlColorPresets.GetScheme(preset, dark);
+                IReadOnlyDictionary<SqlTokenClass, SqlTokenStyle>? scheme = SqlColorPresets.GetScheme(preset, dark);
                 Assert.NotNull(scheme);
                 Assert.Equal(SqlColorPresets.StyledClasses.OrderBy(c => c), scheme!.Keys.OrderBy(c => c));
             }
