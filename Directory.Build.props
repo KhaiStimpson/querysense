@@ -14,8 +14,8 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- The IDE rules in .editorconfig run in the build too, at the severity set there. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <!-- A rule listed here also fails on its baselined findings, so SR5000 is an error in .sagaro/rules instead. -->
-    <WarningsAsErrors>$(WarningsAsErrors);SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
+    <!-- New findings of these rules fail the build; baselined ones (.sagaro/baseline) do not. -->
+    <WarningsAsErrors>$(WarningsAsErrors);SR5000;SR5010;SR5011;SR5020;SR5030</WarningsAsErrors>
   </PropertyGroup>
   <!-- Code rules for every project (AGENTS.md, "Code rules"). Build-time only: nothing this repo ships depends on them. -->
   <ItemGroup>

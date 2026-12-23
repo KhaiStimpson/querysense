@@ -45,11 +45,12 @@ msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:De
 - **To allow one line**, put `#pragma warning disable SR5010 // <the reason>` above the statement and restore it below.
 - **`.sagaro/baseline/` lists old violations still to fix.** The build ignores those and reports new ones. Never add to it;
   after a fix, run the `--update` command below.
-- **A severity in `.editorconfig` or `WarningsAsErrors` overrides the baseline.** So SR5000, the one rule with a baseline,
-  is an error through a copy in `.sagaro/rules`.
+- **`WarningsAsErrors` in `Directory.Build.props` makes these rules errors.** It wins over a severity of `none` in
+  `.editorconfig`, so use the `#pragma`.
 - **Code style is in `.editorconfig`.** Rules under "Enforced" fail the build; the rest are suggestions until the code meets them.
 
-The CLI needs the .NET 10 runtime and restored projects. It ignores `#pragma`, so it also lists the allowed lines.
+The CLI needs the .NET 10 runtime and restored projects. It reports these rules as warnings, so only the build
+fails on them.
 
 ```sh
 dotnet tool restore
