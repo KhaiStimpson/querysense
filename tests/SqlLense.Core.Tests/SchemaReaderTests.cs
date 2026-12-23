@@ -1,3 +1,6 @@
+using System.Data;
+using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using SqlLense.Schema;
 using SqlLense.SchemaReader;
 using SqlLense.Sql;
@@ -42,5 +45,82 @@ public class SchemaReaderTests
     {
         Assert.Equal(expected, SqlServerSchemaReader.MapKind(code));
         Assert.Contains($"'{code}'", SqlServerSchemaReader.ObjectsQuery);
+    }
+
+    [Fact]
+    public async Task ReadAsync_DatesTheSnapshot_AfterTheLastQuery()
+    {
+        using FakeConnection connection = new();
+        DateTime now = new(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        List<int> queriesRunAtClockRead = new();
+
+        DatabaseSchema schema = await SqlServerSchemaReader.ReadAsync(
+            connection,
+            () =>
+            {
+                queriesRunAtClockRead.Add(connection.QueriesRun);
+                return now;
+            },
+            CancellationToken.None);
+
+        Assert.Equal(new[] { 3 }, queriesRunAtClockRead);
+        Assert.Contains("\"generatedUtc\": \"2026-01-02T03:04:05.0000000Z\"", SchemaSnapshotSerializer.Serialize(schema));
+    }
+
+    [Fact]
+    public async Task ReadAsync_UsesTheSystemClock_InUtc()
+    {
+        using FakeConnection connection = new();
+        DateTime before = DateTime.UtcNow;
+
+        DatabaseSchema schema = await SqlServerSchemaReader.ReadAsync(connection);
+
+        DateTime generated = Assert.NotNull(schema.GeneratedUtc);
+        Assert.Equal(DateTimeKind.Utc, generated.Kind);
+        Assert.InRange(generated, before, DateTime.UtcNow);
+    }
+
+    /// <summary>An open connection to an empty database: every query returns no rows.</summary>
+    private sealed class FakeConnection : DbConnection
+    {
+        public int QueriesRun { get; set; }
+
+        [AllowNull]
+        public override string ConnectionString { get; set; } = "";
+        public override string Database => "Shop";
+        public override string DataSource => "";
+        public override string ServerVersion => "";
+        public override ConnectionState State => ConnectionState.Open;
+
+        public override void ChangeDatabase(string databaseName) => throw new NotSupportedException();
+        public override void Close() { }
+        public override void Open() => throw new NotSupportedException();
+        protected override DbTransaction BeginDbTransaction(IsolationLevel isolationLevel) => throw new NotSupportedException();
+        protected override DbCommand CreateDbCommand() => new FakeCommand(this);
+    }
+
+    private sealed class FakeCommand(FakeConnection connection) : DbCommand
+    {
+        [AllowNull]
+        public override string CommandText { get; set; } = "";
+        public override int CommandTimeout { get; set; }
+        public override CommandType CommandType { get; set; }
+        public override bool DesignTimeVisible { get; set; }
+        public override UpdateRowSource UpdatedRowSource { get; set; }
+        protected override DbConnection? DbConnection { get; set; } = connection;
+        protected override DbParameterCollection DbParameterCollection => throw new NotSupportedException();
+        protected override DbTransaction? DbTransaction { get; set; }
+
+        public override void Cancel() { }
+        public override int ExecuteNonQuery() => throw new NotSupportedException();
+        public override object? ExecuteScalar() => throw new NotSupportedException();
+        public override void Prepare() { }
+        protected override DbParameter CreateDbParameter() => throw new NotSupportedException();
+
+        protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
+        {
+            connection.QueriesRun++;
+            return new DataTable().CreateDataReader();
+        }
     }
 }
