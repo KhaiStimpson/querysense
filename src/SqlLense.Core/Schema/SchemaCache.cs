@@ -24,8 +24,8 @@ namespace SqlLense.Schema
                 return null;
             }
 
-            var now = Stopwatch.GetTimestamp();
-            if (s_entries.TryGetValue(path!, out var entry) &&
+            long now = Stopwatch.GetTimestamp();
+            if (s_entries.TryGetValue(path!, out Entry? entry) &&
                 now - entry.CheckedAt < RecheckInterval.TotalSeconds * Stopwatch.Frequency)
             {
                 return entry.Schema;
@@ -35,7 +35,7 @@ namespace SqlLense.Schema
             DateTime lastWrite;
             try
             {
-                var info = new FileInfo(path);
+                FileInfo info = new FileInfo(path);
                 if (!info.Exists)
                 {
                     s_entries[path!] = new Entry(null, default, 0, now);

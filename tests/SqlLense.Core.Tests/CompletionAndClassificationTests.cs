@@ -8,8 +8,8 @@ public class CompletionAndClassificationTests
 {
     private static SqlCompletionResult Complete(string markup)
     {
-        var offset = markup.IndexOf('|');
-        var sql = markup.Remove(offset, 1);
+        int offset = markup.IndexOf('|');
+        string sql = markup.Remove(offset, 1);
         return SqlCompletionEngine.GetCompletions(sql, offset, TestSchema.Shop)!;
     }
 
@@ -18,7 +18,7 @@ public class CompletionAndClassificationTests
     [Fact]
     public void AfterFrom_OffersTables()
     {
-        var labels = Labels(Complete("SELECT * FROM Cu|"));
+        string[] labels = Labels(Complete("SELECT * FROM Cu|"));
         Assert.Contains("Customers", labels);
         Assert.Contains("ActiveCustomers", labels);
         Assert.Contains("sales.Regions", labels);
@@ -34,8 +34,8 @@ public class CompletionAndClassificationTests
     [Fact]
     public void AfterAliasDot_OffersThatTablesColumns()
     {
-        var result = Complete("SELECT o.| FROM Customers c JOIN Orders o ON 1 = 1");
-        var labels = Labels(result);
+        SqlCompletionResult result = Complete("SELECT o.| FROM Customers c JOIN Orders o ON 1 = 1");
+        string[] labels = Labels(result);
         Assert.Contains("Total", labels);
         Assert.DoesNotContain("Email", labels);
     }
@@ -47,7 +47,7 @@ public class CompletionAndClassificationTests
     [Fact]
     public void InSelectList_OffersColumnsOfReferencedTables()
     {
-        var result = Complete("SELECT Na| FROM Customers");
+        SqlCompletionResult result = Complete("SELECT Na| FROM Customers");
         Assert.Contains("Name", Labels(result));
         Assert.Equal("SELECT ".Length, result.ReplaceStart);
         Assert.Equal(2, result.ReplaceLength);
@@ -69,7 +69,7 @@ public class CompletionAndClassificationTests
     [InlineData("SELECT * FROM Cu|]", "Cu")]
     public void BracketedName_IsReplacedWhole(string markup, string replaced)
     {
-        var result = Complete(markup);
+        SqlCompletionResult result = Complete(markup);
         Assert.Equal(replaced, markup.Replace("|", "").Substring(result.ReplaceStart, result.ReplaceLength));
     }
 
@@ -81,8 +81,8 @@ public class CompletionAndClassificationTests
     [InlineData("Status", "Status")]
     public void InsertedName_IsBracketedWhenItMustBe(string name, string inserted)
     {
-        var schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", name, SchemaObjectKind.Table) });
-        var items = SqlCompletionEngine.GetCompletions("SELECT * FROM ", 14, schema)!.Items;
+        DatabaseSchema schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", name, SchemaObjectKind.Table) });
+        IReadOnlyList<SqlCompletionItem> items = SqlCompletionEngine.GetCompletions("SELECT * FROM ", 14, schema)!.Items;
         Assert.Equal(inserted, items.Single(i => i.DisplayText == name).InsertText);
     }
 
@@ -94,7 +94,7 @@ public class CompletionAndClassificationTests
     public void FindSymbol_FallsBackToTokensForInvalidSql()
     {
         const string sql = "SELECT c.Email FROM Customers c WHERE";
-        var symbol = SqlCompletionEngine.FindSymbol(sql, sql.IndexOf("Email", StringComparison.Ordinal), TestSchema.Shop);
+        SqlSymbol? symbol = SqlCompletionEngine.FindSymbol(sql, sql.IndexOf("Email", StringComparison.Ordinal), TestSchema.Shop);
         Assert.Equal("Email", symbol!.Column!.Name);
     }
 
@@ -102,7 +102,7 @@ public class CompletionAndClassificationTests
     public void Classifier_ClassifiesTokens()
     {
         const string sql = "SELECT COUNT(*), Name FROM Customers WHERE Id = @id AND Name = N'x' -- note";
-        var spans = SqlClassifier.Classify(sql);
+        IReadOnlyList<SqlClassifiedSpan> spans = SqlClassifier.Classify(sql);
         string ClassOf(string text) => spans.Single(s => sql.Substring(s.Start, s.Length) == text).Class.ToString();
 
         Assert.Equal("Keyword", ClassOf("SELECT"));

@@ -40,7 +40,7 @@ namespace SqlLense.Ui
 
         public static DelayedIndicator Start(Func<Task> show, TimeSpan delay, TimeSpan minimum)
         {
-            var indicator = new DelayedIndicator(show, delay, minimum);
+            DelayedIndicator indicator = new DelayedIndicator(show, delay, minimum);
             indicator._showing = indicator.ShowAfterDelayAsync();
             return indicator;
         }
@@ -58,7 +58,7 @@ namespace SqlLense.Ui
             }
 
             await _showing.ConfigureAwait(false);
-            var remaining = _minimum - _sinceShown.Elapsed;
+            TimeSpan remaining = _minimum - _sinceShown.Elapsed;
             if (remaining > TimeSpan.Zero)
             {
                 await Task.Delay(remaining).ConfigureAwait(false);

@@ -24,16 +24,16 @@ namespace SqlLense.Sql
             public override void Visit(StatementWithCtesAndXmlNamespaces node)
             {
                 _ctes = new Dictionary<string, Source>(s_cmp);
-                var ctes = node.WithCtesAndXmlNamespaces?.CommonTableExpressions;
+                IList<CommonTableExpression>? ctes = node.WithCtesAndXmlNamespaces?.CommonTableExpressions;
                 if (ctes == null)
                 {
                     return;
                 }
 
-                foreach (var cte in ctes)
+                foreach (CommonTableExpression cte in ctes)
                 {
-                    var symbol = Declare(SqlAliasKind.Cte, cte.ExpressionName);
-                    var columns = cte.Columns.Count > 0 ? DeclareColumns(cte.Columns) : OutputAliases(cte.QueryExpression);
+                    int symbol = Declare(SqlAliasKind.Cte, cte.ExpressionName);
+                    Dictionary<string, int>? columns = cte.Columns.Count > 0 ? DeclareColumns(cte.Columns) : OutputAliases(cte.QueryExpression);
                     _ctes[cte.ExpressionName.Value] = new Source(symbol, columns, isAlias: false);
                 }
             }
@@ -42,16 +42,16 @@ namespace SqlLense.Sql
 
             public override void ExplicitVisit(QuerySpecification node)
             {
-                var scope = new Scope(_scope);
+                Scope scope = new Scope(_scope);
                 if (node.FromClause != null)
                 {
-                    foreach (var tableReference in node.FromClause.TableReferences)
+                    foreach (TableReference tableReference in node.FromClause.TableReferences)
                     {
                         AddSources(scope, tableReference);
                     }
                 }
 
-                foreach (var element in node.SelectElements)
+                foreach (SelectElement element in node.SelectElements)
                 {
                     if (element is SelectScalarExpression { ColumnName: { } name } && !string.IsNullOrEmpty(name.Value))
                     {
@@ -74,8 +74,8 @@ namespace SqlLense.Sql
                 }
 
                 // ORDER BY after UNION sees the column aliases of the first query.
-                var scope = new Scope(_scope);
-                foreach (var alias in OutputAliases(node) ?? new Dictionary<string, int>())
+                Scope scope = new Scope(_scope);
+                foreach (KeyValuePair<string, int> alias in OutputAliases(node) ?? new Dictionary<string, int>())
                 {
                     scope.SelectAliases[alias.Key] = alias.Value;
                 }
@@ -96,10 +96,10 @@ namespace SqlLense.Sql
 
             public override void ExplicitVisit(MergeSpecification node)
             {
-                var scope = new Scope(_scope);
+                Scope scope = new Scope(_scope);
                 if (node.Target is NamedTableReference target && node.TableAlias != null)
                 {
-                    var symbol = Declare(SqlAliasKind.Table, node.TableAlias);
+                    int symbol = Declare(SqlAliasKind.Table, node.TableAlias);
                     AddAliasedObject(target.SchemaObject, symbol);
                     scope.Sources[node.TableAlias.Value] = new Source(symbol, null, isAlias: true);
                 }
@@ -126,7 +126,7 @@ namespace SqlLense.Sql
             /// <summary>ORDER BY in a window sorts input rows, so it cannot see select-list aliases.</summary>
             public override void ExplicitVisit(OverClause node)
             {
-                var saved = _orderBy;
+                int saved = _orderBy;
                 _orderBy = -1;
                 base.ExplicitVisit(node);
                 _orderBy = saved;
@@ -135,17 +135,17 @@ namespace SqlLense.Sql
             /// <summary>UPDATE c SET ... FROM Customers c: the target names an alias from the FROM clause.</summary>
             private void VisitDml(TableReference? target, FromClause? from, Action visitChildren)
             {
-                var scope = new Scope(_scope);
+                Scope scope = new Scope(_scope);
                 if (from != null)
                 {
-                    foreach (var tableReference in from.TableReferences)
+                    foreach (TableReference tableReference in from.TableReferences)
                     {
                         AddSources(scope, tableReference);
                     }
                 }
 
                 if (target is NamedTableReference { Alias: null, SchemaObject: { Count: 1 } name } &&
-                    scope.Sources.TryGetValue(name.BaseIdentifier.Value, out var aliased) && aliased.IsAlias)
+                    scope.Sources.TryGetValue(name.BaseIdentifier.Value, out Source? aliased) && aliased.IsAlias)
                 {
                     Result.Add(name.BaseIdentifier.StartOffset, name.BaseIdentifier.FragmentLength, aliased.Symbol!.Value, SqlAliasRole.Reference);
                 }
@@ -161,18 +161,18 @@ namespace SqlLense.Sql
 
             public override void ExplicitVisit(ColumnReferenceExpression node)
             {
-                var identifiers = node.MultiPartIdentifier?.Identifiers;
+                IList<Identifier>? identifiers = node.MultiPartIdentifier?.Identifiers;
                 if (identifiers != null && node.ColumnType == ColumnType.Regular)
                 {
                     if (identifiers.Count == 2)
                     {
-                        var source = FindSource(identifiers[0].Value);
+                        Source? source = FindSource(identifiers[0].Value);
                         if (source?.Symbol is int symbol)
                         {
                             Reference(identifiers[0], symbol);
                         }
 
-                        if (source?.Columns != null && source.Columns.TryGetValue(identifiers[1].Value, out var column))
+                        if (source?.Columns != null && source.Columns.TryGetValue(identifiers[1].Value, out int column))
                         {
                             Reference(identifiers[1], column);
                         }
@@ -188,7 +188,7 @@ namespace SqlLense.Sql
 
             public override void ExplicitVisit(SelectStarExpression node)
             {
-                var identifiers = node.Qualifier?.Identifiers;
+                IList<Identifier>? identifiers = node.Qualifier?.Identifiers;
                 if (identifiers is { Count: 1 } && FindSource(identifiers[0].Value)?.Symbol is int symbol)
                 {
                     Reference(identifiers[0], symbol);
@@ -199,9 +199,9 @@ namespace SqlLense.Sql
 
             private Source? FindSource(string name)
             {
-                for (var scope = _scope; scope != null; scope = scope.Parent)
+                for (Scope? scope = _scope; scope != null; scope = scope.Parent)
                 {
-                    if (scope.Sources.TryGetValue(name, out var source))
+                    if (scope.Sources.TryGetValue(name, out Source? source))
                     {
                         return source;
                     }
@@ -216,18 +216,18 @@ namespace SqlLense.Sql
             /// </summary>
             private int? FindUnqualifiedColumn(string name)
             {
-                for (var scope = _scope; scope != null; scope = scope.Parent)
+                for (Scope? scope = _scope; scope != null; scope = scope.Parent)
                 {
-                    if (_orderBy > 0 && scope == _scope && scope.SelectAliases.TryGetValue(name, out var selectAlias))
+                    if (_orderBy > 0 && scope == _scope && scope.SelectAliases.TryGetValue(name, out int selectAlias))
                     {
                         return selectAlias;
                     }
 
                     int? found = null;
-                    var matches = 0;
-                    foreach (var source in scope.Sources.Values)
+                    int matches = 0;
+                    foreach (Source source in scope.Sources.Values)
                     {
-                        if (source.Columns != null && source.Columns.TryGetValue(name, out var column))
+                        if (source.Columns != null && source.Columns.TryGetValue(name, out int column))
                         {
                             found = column;
                             matches++;
@@ -260,7 +260,7 @@ namespace SqlLense.Sql
                         AddNamedSource(scope, named);
                         return;
                     case TableReferenceWithAlias { Alias: { } alias } aliased:
-                        var symbol = Declare(SqlAliasKind.Table, alias);
+                        int symbol = Declare(SqlAliasKind.Table, alias);
                         switch (aliased)
                         {
                             case SchemaObjectFunctionTableReference function:
@@ -271,7 +271,7 @@ namespace SqlLense.Sql
                                 break;
                         }
 
-                        var columns = aliased switch
+                        Dictionary<string, int>? columns = aliased switch
                         {
                             TableReferenceWithAliasAndColumns { Columns.Count: > 0 } withColumns => DeclareColumns(withColumns.Columns),
                             QueryDerivedTable derived => OutputAliases(derived.QueryExpression),
@@ -284,8 +284,8 @@ namespace SqlLense.Sql
 
             private void AddNamedSource(Scope scope, NamedTableReference named)
             {
-                var name = named.SchemaObject;
-                var baseName = name.BaseIdentifier?.Value;
+                SchemaObjectName name = named.SchemaObject;
+                string? baseName = name.BaseIdentifier?.Value;
                 if (baseName == null)
                 {
                     return;
@@ -304,7 +304,7 @@ namespace SqlLense.Sql
                     return;
                 }
 
-                var symbol = Declare(SqlAliasKind.Table, named.Alias);
+                int symbol = Declare(SqlAliasKind.Table, named.Alias);
                 AddAliasedObject(name, symbol);
                 scope.Sources[named.Alias.Value] = new Source(symbol, cte?.Columns, isAlias: true);
             }
@@ -341,7 +341,7 @@ namespace SqlLense.Sql
                 }
 
                 Dictionary<string, int>? result = null;
-                foreach (var element in specification.SelectElements)
+                foreach (SelectElement element in specification.SelectElements)
                 {
                     if (element is SelectScalarExpression { ColumnName: { } name } && !string.IsNullOrEmpty(name.Value))
                     {
@@ -354,8 +354,8 @@ namespace SqlLense.Sql
 
             private Dictionary<string, int> DeclareColumns(IList<Identifier> columns)
             {
-                var result = new Dictionary<string, int>(s_cmp);
-                foreach (var column in columns)
+                Dictionary<string, int> result = new Dictionary<string, int>(s_cmp);
+                foreach (Identifier column in columns)
                 {
                     result[column.Value] = Declare(SqlAliasKind.Column, column);
                 }
@@ -366,7 +366,7 @@ namespace SqlLense.Sql
             /// <summary>Declares once per fragment: derived table columns are declared before their query is visited.</summary>
             private int Declare(SqlAliasKind kind, TSqlFragment fragment)
             {
-                if (!_declared.TryGetValue(fragment, out var symbol))
+                if (!_declared.TryGetValue(fragment, out int symbol))
                 {
                     symbol = Result.Declare(kind, fragment.StartOffset, fragment.FragmentLength);
                     _declared[fragment] = symbol;
@@ -380,8 +380,8 @@ namespace SqlLense.Sql
 
             private void WithScope(Scope scope, Action action)
             {
-                var saved = _scope;
-                var savedOrderBy = _orderBy;
+                Scope? saved = _scope;
+                int savedOrderBy = _orderBy;
                 _scope = scope;
                 _orderBy = 0;
                 try

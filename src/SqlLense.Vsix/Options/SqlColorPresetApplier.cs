@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Shell;
@@ -26,43 +27,43 @@ namespace SqlLense.Vsix.Options
         public static void Apply(SqlColorPreset preset)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var componentModel = (IComponentModel)ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel));
-            var editorFormatMap = componentModel.GetService<IEditorFormatMapService>().GetEditorFormatMap("text");
+            IComponentModel componentModel = (IComponentModel)ServiceProvider.GlobalProvider.GetService(typeof(SComponentModel));
+            IEditorFormatMap editorFormatMap = componentModel.GetService<IEditorFormatMapService>().GetEditorFormatMap("text");
             Apply(preset, SqlAliasClassifications.GetBackground(editorFormatMap).IsDark);
         }
 
         public static void Apply(SqlColorPreset preset, bool darkBackground)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var scheme = SqlColorPresets.GetScheme(preset, darkBackground);
+            IReadOnlyDictionary<SqlTokenClass, SqlTokenStyle>? scheme = SqlColorPresets.GetScheme(preset, darkBackground);
             if (scheme == null)
             {
                 return;
             }
 
-            var storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
-            var category = s_textEditorCategory;
+            IVsFontAndColorStorage storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
+            Guid category = s_textEditorCategory;
             ErrorHandler.ThrowOnFailure(storage.OpenCategory(
                 ref category,
                 (uint)(__FCSTORAGEFLAGS.FCSF_LOADDEFAULTS | __FCSTORAGEFLAGS.FCSF_PROPAGATECHANGES)));
             try
             {
-                foreach (var entry in scheme)
+                foreach (KeyValuePair<SqlTokenClass, SqlTokenStyle> entry in scheme)
                 {
-                    var name = SqlClassificationDefinitions.NameOf(entry.Key);
+                    string? name = SqlClassificationDefinitions.NameOf(entry.Key);
                     if (name == null)
                     {
                         continue;
                     }
 
                     // Start from the stored item so its background and other flags are kept.
-                    var item = new ColorableItemInfo[1];
+                    ColorableItemInfo[] item = new ColorableItemInfo[1];
                     if (storage.GetItem(name, item) != VSConstants.S_OK)
                     {
                         item[0] = new ColorableItemInfo();
                     }
 
-                    var color = entry.Value.Foreground;
+                    SqlRgb color = entry.Value.Foreground;
                     item[0].bForegroundValid = 1;
                     item[0].crForeground = ToColorRef(color);
                     item[0].bFontFlagsValid = 1;
@@ -90,24 +91,24 @@ namespace SqlLense.Vsix.Options
         public static bool HasOnlyOriginalDefaults()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
-            var category = s_textEditorCategory;
+            IVsFontAndColorStorage storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
+            Guid category = s_textEditorCategory;
 
             // Without FCSF_LOADDEFAULTS only what the user (or a preset) stored is returned.
             ErrorHandler.ThrowOnFailure(storage.OpenCategory(ref category, (uint)__FCSTORAGEFLAGS.FCSF_READONLY));
             try
             {
-                for (var i = 0; i < SqlColorPresets.StyledClasses.Count; i++)
+                for (int i = 0; i < SqlColorPresets.StyledClasses.Count; i++)
                 {
-                    var name = SqlClassificationDefinitions.NameOf(SqlColorPresets.StyledClasses[i]);
-                    var item = new ColorableItemInfo[1];
+                    string? name = SqlClassificationDefinitions.NameOf(SqlColorPresets.StyledClasses[i]);
+                    ColorableItemInfo[] item = new ColorableItemInfo[1];
                     if (name == null || storage.GetItem(name, item) != VSConstants.S_OK || item[0].bForegroundValid == 0)
                     {
                         continue;
                     }
 
-                    var original = SqlRgb.FromHex(s_originalDefaults[i]);
-                    var stored = item[0].crForeground;
+                    SqlRgb original = SqlRgb.FromHex(s_originalDefaults[i]);
+                    uint stored = item[0].crForeground;
                     if ((stored & 0xFF000000) != 0 ||
                         (stored & 0x00FFFFFF) != ToColorRef(original))
                     {

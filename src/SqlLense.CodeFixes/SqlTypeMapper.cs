@@ -73,7 +73,7 @@ namespace SqlLense.CodeFixes
         /// <summary>The usual <c>decimal(18,4)</c>, or a wider type when that would round or overflow.</summary>
         public static string FromDecimal(decimal value)
         {
-            var scale = (decimal.GetBits(value)[3] >> 16) & 0xFF;
+            int scale = (decimal.GetBits(value)[3] >> 16) & 0xFF;
             return scale <= 4 && Math.Abs(value) < 1e14m ? "decimal(18,4)" : "decimal(38," + scale.ToString(CultureInfo.InvariantCulture) + ")";
         }
 
@@ -165,7 +165,7 @@ namespace SqlLense.CodeFixes
 
         private static string Sized(string type, int? size, int defaultSize)
         {
-            var longest = type[0] == 'n' ? 4000 : 8000;
+            int longest = type[0] == 'n' ? 4000 : 8000;
             if (size == -1 || size > longest)
             {
                 // Only the var types have a max.
@@ -187,7 +187,7 @@ namespace SqlLense.CodeFixes
                 return enumerable.TypeArguments[0];
             }
 
-            foreach (var candidate in type.AllInterfaces)
+            foreach (INamedTypeSymbol candidate in type.AllInterfaces)
             {
                 if (candidate.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
                 {

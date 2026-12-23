@@ -57,11 +57,11 @@ namespace SqlLense.Sql
 
         internal static IReadOnlyList<SqlClassifiedSpan> ClassifyCore(IList<TSqlParserToken> tokens)
         {
-            var result = new List<SqlClassifiedSpan>(tokens.Count / 2 + 1);
-            for (var i = 0; i < tokens.Count; i++)
+            List<SqlClassifiedSpan> result = new List<SqlClassifiedSpan>(tokens.Count / 2 + 1);
+            for (int i = 0; i < tokens.Count; i++)
             {
-                var token = tokens[i];
-                var text = token.Text;
+                TSqlParserToken token = tokens[i];
+                string text = token.Text;
                 if (string.IsNullOrEmpty(text) || SqlEngine.IsPlaceholder(text))
                 {
                     continue;
@@ -119,9 +119,9 @@ namespace SqlLense.Sql
 
         private static bool IsFollowedByParenthesis(IList<TSqlParserToken> tokens, int index)
         {
-            for (var i = index + 1; i < tokens.Count; i++)
+            for (int i = index + 1; i < tokens.Count; i++)
             {
-                var type = tokens[i].TokenType;
+                TSqlTokenType type = tokens[i].TokenType;
                 if (type == TSqlTokenType.WhiteSpace)
                 {
                     continue;

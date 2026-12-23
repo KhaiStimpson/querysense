@@ -92,11 +92,11 @@ namespace SqlLense.Schema
 
         public SchemaColumn? FindColumn(string name, StringComparer comparer)
         {
-            var lookup = _columnLookup;
+            Dictionary<string, SchemaColumn>? lookup = _columnLookup;
             if (lookup == null)
             {
                 lookup = new Dictionary<string, SchemaColumn>(comparer);
-                foreach (var column in Columns)
+                foreach (SchemaColumn column in Columns)
                 {
                     lookup[column.Name] = column;
                 }
@@ -105,7 +105,7 @@ namespace SqlLense.Schema
                 lookup = _columnLookup;
             }
 
-            return lookup!.TryGetValue(name, out var result) ? result : null;
+            return lookup!.TryGetValue(name, out SchemaColumn? result) ? result : null;
         }
 
         public override string ToString() => QualifiedName;
@@ -139,14 +139,14 @@ namespace SqlLense.Schema
             _byQualifiedName = new Dictionary<string, SchemaObject>(Comparer);
             _byName = new Dictionary<string, List<SchemaObject>>(Comparer);
             _schemaNames = new HashSet<string>(Comparer);
-            var all = new List<SchemaObject>();
+            List<SchemaObject> all = new List<SchemaObject>();
 
-            foreach (var obj in objects)
+            foreach (SchemaObject obj in objects)
             {
                 all.Add(obj);
                 _byQualifiedName[obj.QualifiedName] = obj;
                 _schemaNames.Add(obj.Schema);
-                if (!_byName.TryGetValue(obj.Name, out var list))
+                if (!_byName.TryGetValue(obj.Name, out List<SchemaObject>? list))
                 {
                     _byName[obj.Name] = list = new List<SchemaObject>(1);
                 }
@@ -183,21 +183,21 @@ namespace SqlLense.Schema
         {
             if (!string.IsNullOrEmpty(schema))
             {
-                return _byQualifiedName.TryGetValue(schema + "." + name, out var qualified) ? qualified : null;
+                return _byQualifiedName.TryGetValue(schema + "." + name, out SchemaObject? qualified) ? qualified : null;
             }
 
-            if (!_byName.TryGetValue(name, out var candidates))
+            if (!_byName.TryGetValue(name, out List<SchemaObject>? candidates))
             {
                 return null;
             }
 
             if (candidates.Count == 1)
             {
-                var only = candidates[0];
+                SchemaObject only = candidates[0];
                 return Comparer.Equals(only.Schema, DefaultSchema) || Comparer.Equals(only.Schema, "dbo") ? only : null;
             }
 
-            foreach (var candidate in candidates)
+            foreach (SchemaObject candidate in candidates)
             {
                 if (Comparer.Equals(candidate.Schema, DefaultSchema))
                 {
@@ -205,7 +205,7 @@ namespace SqlLense.Schema
                 }
             }
 
-            foreach (var candidate in candidates)
+            foreach (SchemaObject candidate in candidates)
             {
                 if (Comparer.Equals(candidate.Schema, "dbo"))
                 {
@@ -218,6 +218,6 @@ namespace SqlLense.Schema
 
         /// <summary>All objects with the given name in any schema.</summary>
         public IReadOnlyList<SchemaObject> FindAnySchema(string name) =>
-            _byName.TryGetValue(name, out var list) ? list : (IReadOnlyList<SchemaObject>)Array.Empty<SchemaObject>();
+            _byName.TryGetValue(name, out List<SchemaObject>? list) ? list : (IReadOnlyList<SchemaObject>)Array.Empty<SchemaObject>();
     }
 }

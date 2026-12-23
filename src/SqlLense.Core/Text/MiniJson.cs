@@ -14,9 +14,9 @@ namespace SqlLense.Text
     {
         public static object? Parse(string json)
         {
-            var reader = new Reader(json);
+            Reader reader = new Reader(json);
             reader.SkipWhitespace();
-            var value = reader.ReadValue();
+            object? value = reader.ReadValue();
             reader.SkipWhitespace();
             if (!reader.AtEnd)
             {
@@ -77,7 +77,7 @@ namespace SqlLense.Text
 
             private Dictionary<string, object?> ReadObject()
             {
-                var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+                Dictionary<string, object?> result = new Dictionary<string, object?>(StringComparer.Ordinal);
                 _i++;
                 SkipWhitespace();
                 if (_i < _s.Length && _s[_i] == '}')
@@ -94,7 +94,7 @@ namespace SqlLense.Text
                         throw Error("Expected property name");
                     }
 
-                    var key = ReadString();
+                    string key = ReadString();
                     SkipWhitespace();
                     if (AtEnd || _s[_i] != ':')
                     {
@@ -128,7 +128,7 @@ namespace SqlLense.Text
 
             private List<object?> ReadArray()
             {
-                var result = new List<object?>();
+                List<object?> result = new List<object?>();
                 _i++;
                 SkipWhitespace();
                 if (_i < _s.Length && _s[_i] == ']')
@@ -166,7 +166,7 @@ namespace SqlLense.Text
             private string ReadString()
             {
                 _i++; // opening quote
-                var start = _i;
+                int start = _i;
                 while (_i < _s.Length && _s[_i] != '"' && _s[_i] != '\\')
                 {
                     _i++;
@@ -175,12 +175,12 @@ namespace SqlLense.Text
                 if (_i < _s.Length && _s[_i] == '"')
                 {
                     // Fast path: no escapes.
-                    var simple = _s.Substring(start, _i - start);
+                    string simple = _s.Substring(start, _i - start);
                     _i++;
                     return simple;
                 }
 
-                var sb = new StringBuilder(_s, start, _i - start, (_i - start) + 16);
+                StringBuilder sb = new StringBuilder(_s, start, _i - start, (_i - start) + 16);
                 while (true)
                 {
                     if (AtEnd)
@@ -188,7 +188,7 @@ namespace SqlLense.Text
                         throw Error("Unterminated string");
                     }
 
-                    var c = _s[_i++];
+                    char c = _s[_i++];
                     if (c == '"')
                     {
                         return sb.ToString();
@@ -205,7 +205,7 @@ namespace SqlLense.Text
                         throw Error("Unterminated escape");
                     }
 
-                    var e = _s[_i++];
+                    char e = _s[_i++];
                     switch (e)
                     {
                         case '"': sb.Append('"'); break;
@@ -233,7 +233,7 @@ namespace SqlLense.Text
 
             private double ReadNumber()
             {
-                var start = _i;
+                int start = _i;
                 while (_i < _s.Length && "+-0123456789.eE".IndexOf(_s[_i]) >= 0)
                 {
                     _i++;
@@ -257,7 +257,7 @@ namespace SqlLense.Text
             }
 
             sb.Append('"');
-            foreach (var c in value)
+            foreach (char c in value)
             {
                 switch (c)
                 {

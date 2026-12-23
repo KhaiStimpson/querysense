@@ -97,8 +97,8 @@ namespace SqlLense.Sql
             int lo = 0, hi = Symbols.Count - 1;
             while (lo <= hi)
             {
-                var mid = (lo + hi) >> 1;
-                var s = Symbols[mid];
+                int mid = (lo + hi) >> 1;
+                SqlSymbol s = Symbols[mid];
                 if (offset < s.Start)
                 {
                     hi = mid - 1;

@@ -5,10 +5,12 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Completion;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Options;
 using Microsoft.CodeAnalysis.Tags;
 using Microsoft.CodeAnalysis.Text;
 using SqlLense.Analyzers.CSharp;
+using SqlLense.Schema;
 using SqlLense.Sql;
 
 namespace SqlLense.CodeFixes
@@ -36,11 +38,11 @@ namespace SqlLense.CodeFixes
 
         public override async Task ProvideCompletionsAsync(CompletionContext context)
         {
-            var document = context.Document;
-            var position = context.Position;
-            var cancellationToken = context.CancellationToken;
+            Document document = context.Document;
+            int position = context.Position;
+            CancellationToken cancellationToken = context.CancellationToken;
 
-            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             if (root == null)
             {
                 return;
@@ -52,38 +54,38 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            var expression = SqlStringExtractor.FindRootAt(root, position);
+            ExpressionSyntax? expression = SqlStringExtractor.FindRootAt(root, position);
             if (expression == null)
             {
                 return;
             }
 
-            var candidate = SqlStringExtractor.TryExtractContaining(expression, semanticModel: null, SqlDetectionMode.Lenient, cancellationToken);
+            SqlStringCandidate? candidate = SqlStringExtractor.TryExtractContaining(expression, semanticModel: null, SqlDetectionMode.Lenient, cancellationToken);
             if (candidate == null)
             {
                 return;
             }
 
-            var sqlOffset = candidate.Map.MapToSql(position);
-            var schema = sqlOffset < 0 ? null : WorkspaceSchema.GetSchema(document);
+            int sqlOffset = candidate.Map.MapToSql(position);
+            DatabaseSchema? schema = sqlOffset < 0 ? null : WorkspaceSchema.GetSchema(document);
             if (schema == null)
             {
                 return;
             }
 
-            var result = SqlCompletionEngine.GetCompletions(candidate.Sql, sqlOffset, schema);
+            SqlCompletionResult? result = SqlCompletionEngine.GetCompletions(candidate.Sql, sqlOffset, schema);
             if (result == null || result.Items.Count == 0)
             {
                 return;
             }
 
-            var span = candidate.Map.MapSpan(result.ReplaceStart, result.ReplaceLength);
+            TextSpan span = candidate.Map.MapSpan(result.ReplaceStart, result.ReplaceLength);
             context.CompletionListSpan = span.Length == 0 ? new TextSpan(position, 0) : span;
             context.IsExclusive = true;
 
-            foreach (var item in result.Items)
+            foreach (SqlCompletionItem item in result.Items)
             {
-                var properties = ImmutableDictionary<string, string>.Empty
+                ImmutableDictionary<string, string> properties = ImmutableDictionary<string, string>.Empty
                     .Add(InsertTextProperty, item.InsertText)
                     .Add(DetailProperty, item.Detail ?? string.Empty);
                 context.AddItem(CompletionItem.Create(
@@ -98,13 +100,13 @@ namespace SqlLense.CodeFixes
 
         public override Task<CompletionDescription?> GetDescriptionAsync(Document document, CompletionItem item, CancellationToken cancellationToken) =>
             Task.FromResult<CompletionDescription?>(
-                item.Properties.TryGetValue(DetailProperty, out var detail) && !string.IsNullOrEmpty(detail)
+                item.Properties.TryGetValue(DetailProperty, out string? detail) && !string.IsNullOrEmpty(detail)
                     ? CompletionDescription.FromText(detail)
                     : CompletionDescription.Empty);
 
         public override Task<CompletionChange> GetChangeAsync(Document document, CompletionItem item, char? commitKey, CancellationToken cancellationToken)
         {
-            var insert = item.Properties.TryGetValue(InsertTextProperty, out var text) ? text : item.DisplayText;
+            string insert = item.Properties.TryGetValue(InsertTextProperty, out string? text) ? text : item.DisplayText;
             return Task.FromResult(CompletionChange.Create(new TextChange(item.Span, insert)));
         }
 

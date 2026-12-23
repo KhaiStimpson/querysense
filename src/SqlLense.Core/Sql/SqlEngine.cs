@@ -41,15 +41,15 @@ namespace SqlLense.Sql
                 return s_syntaxOnlyCache.GetOrAdd(sql, static text => AnalyzeCore(text, null));
             }
 
-            var cache = s_schemaCaches.GetValue(schema, static _ => new BoundedCache<string, SqlAnalysisResult>(CacheCapacity, StringComparer.Ordinal));
+            BoundedCache<string, SqlAnalysisResult> cache = s_schemaCaches.GetValue(schema, static _ => new BoundedCache<string, SqlAnalysisResult>(CacheCapacity, StringComparer.Ordinal));
             return cache.GetOrAdd(sql, text => AnalyzeCore(text, schema));
         }
 
         private static SqlAnalysisResult AnalyzeCore(string sql, DatabaseSchema? schema)
         {
-            var parse = SqlParser.Parse(sql);
-            var diagnostics = new List<SqlDiagnostic>();
-            var symbols = new List<SqlSymbol>();
+            SqlParseResult parse = SqlParser.Parse(sql);
+            List<SqlDiagnostic> diagnostics = new List<SqlDiagnostic>();
+            List<SqlSymbol> symbols = new List<SqlSymbol>();
 
             if (parse.HasErrors)
             {
@@ -68,16 +68,16 @@ namespace SqlLense.Sql
 
         private static void AddSyntaxErrors(SqlParseResult parse, List<SqlDiagnostic> diagnostics)
         {
-            var tokens = parse.Tokens;
-            var seen = new HashSet<int>();
-            foreach (var error in parse.Errors)
+            IList<TSqlParserToken> tokens = parse.Tokens;
+            HashSet<int> seen = new HashSet<int>();
+            foreach (ParseError error in parse.Errors)
             {
                 if (!seen.Add(error.Offset))
                 {
                     continue;
                 }
 
-                var index = FindTokenIndex(tokens, error.Offset);
+                int index = FindTokenIndex(tokens, error.Offset);
                 if (index >= 0 && IsNearPlaceholder(tokens, index))
                 {
                     continue;
@@ -92,7 +92,7 @@ namespace SqlLense.Sql
                 else
                 {
                     // Unexpected end of input: point at the last meaningful token.
-                    var last = PreviousSignificant(tokens, index < 0 ? tokens.Count : index);
+                    int last = PreviousSignificant(tokens, index < 0 ? tokens.Count : index);
                     start = last >= 0 ? tokens[last].Offset : 0;
                     length = last >= 0 ? Math.Max(1, tokens[last].Text?.Length ?? 1) : Math.Max(1, parse.Text.Length);
                 }
@@ -105,7 +105,7 @@ namespace SqlLense.Sql
         {
             // ScriptDom reports some failures as "Expected WINDOW but encountered FORM instead.", which
             // is confusing; SQL Server itself says "Incorrect syntax near 'FORM'."
-            var match = s_expectedButEncountered.Match(message);
+            Match match = s_expectedButEncountered.Match(message);
             return match.Success ? $"Incorrect syntax near '{match.Groups["token"].Value}'." : message;
         }
 
@@ -116,13 +116,13 @@ namespace SqlLense.Sql
                 return true;
             }
 
-            var previous = PreviousSignificant(tokens, index);
+            int previous = PreviousSignificant(tokens, index);
             if (previous >= 0 && IsPlaceholder(tokens[previous].Text))
             {
                 return true;
             }
 
-            var next = NextSignificant(tokens, index);
+            int next = NextSignificant(tokens, index);
             return next >= 0 && IsPlaceholder(tokens[next].Text);
         }
 
@@ -132,7 +132,7 @@ namespace SqlLense.Sql
             int lo = 0, hi = tokens.Count - 1, result = -1;
             while (lo <= hi)
             {
-                var mid = (lo + hi) >> 1;
+                int mid = (lo + hi) >> 1;
                 if (tokens[mid].Offset <= offset)
                 {
                     result = mid;
@@ -146,7 +146,7 @@ namespace SqlLense.Sql
 
             if (result >= 0 && tokens[result].TokenType == TSqlTokenType.WhiteSpace)
             {
-                var next = NextSignificant(tokens, result);
+                int next = NextSignificant(tokens, result);
                 return next >= 0 ? next : result;
             }
 
@@ -155,7 +155,7 @@ namespace SqlLense.Sql
 
         private static int PreviousSignificant(IList<TSqlParserToken> tokens, int index)
         {
-            for (var i = index - 1; i >= 0; i--)
+            for (int i = index - 1; i >= 0; i--)
             {
                 if (tokens[i].IsSignificant())
                 {
@@ -168,7 +168,7 @@ namespace SqlLense.Sql
 
         private static int NextSignificant(IList<TSqlParserToken> tokens, int index)
         {
-            for (var i = index + 1; i < tokens.Count; i++)
+            for (int i = index + 1; i < tokens.Count; i++)
             {
                 if (tokens[i].IsSignificant())
                 {

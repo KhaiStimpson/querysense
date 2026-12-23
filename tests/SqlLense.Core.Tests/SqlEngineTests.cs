@@ -10,14 +10,14 @@ public class SqlEngineTests
 
     private static void AssertClean(string sql)
     {
-        var diagnostics = Analyze(sql);
+        IReadOnlyList<SqlDiagnostic> diagnostics = Analyze(sql);
         Assert.True(diagnostics.Count == 0, string.Join("\n", diagnostics));
     }
 
     private static SqlDiagnostic AssertSingle(string sql, SqlDiagnosticKind kind, string markedText)
     {
-        var diagnostics = Analyze(sql);
-        var diagnostic = Assert.Single(diagnostics);
+        IReadOnlyList<SqlDiagnostic> diagnostics = Analyze(sql);
+        SqlDiagnostic diagnostic = Assert.Single(diagnostics);
         Assert.Equal(kind, diagnostic.Kind);
         Assert.Equal(markedText, sql.Substring(diagnostic.Start, diagnostic.Length));
         return diagnostic;
@@ -109,7 +109,7 @@ public class SqlEngineTests
     [Fact]
     public void UnknownTable_IsReportedOnName_WithSuggestion()
     {
-        var d = AssertSingle("SELECT * FROM Custmers", SqlDiagnosticKind.InvalidObject, "Custmers");
+        SqlDiagnostic d = AssertSingle("SELECT * FROM Custmers", SqlDiagnosticKind.InvalidObject, "Custmers");
         Assert.Equal("Customers", d.Suggestions[0]);
         Assert.Contains("Did you mean 'Customers'?", d.Message);
     }
@@ -117,14 +117,14 @@ public class SqlEngineTests
     [Fact]
     public void TableInOtherSchema_SuggestsQualifiedName()
     {
-        var d = AssertSingle("SELECT * FROM Regions", SqlDiagnosticKind.InvalidObject, "Regions");
+        SqlDiagnostic d = AssertSingle("SELECT * FROM Regions", SqlDiagnosticKind.InvalidObject, "Regions");
         Assert.Equal("sales.Regions", d.Suggestions[0]);
     }
 
     [Fact]
     public void UnknownColumn_Unqualified()
     {
-        var d = AssertSingle("SELECT Nmae FROM Customers", SqlDiagnosticKind.InvalidColumn, "Nmae");
+        SqlDiagnostic d = AssertSingle("SELECT Nmae FROM Customers", SqlDiagnosticKind.InvalidColumn, "Nmae");
         Assert.Equal("Name", d.Suggestions[0]);
     }
 
@@ -175,7 +175,7 @@ public class SqlEngineTests
     [Fact]
     public void SyntaxError_PointsAtOffendingToken()
     {
-        var d = AssertSingle("SELECT * FORM Customers", SqlDiagnosticKind.SyntaxError, "FORM");
+        SqlDiagnostic d = AssertSingle("SELECT * FORM Customers", SqlDiagnosticKind.SyntaxError, "FORM");
         Assert.Equal("Incorrect syntax near 'FORM'.", d.Message);
     }
 
@@ -219,14 +219,14 @@ public class SqlEngineTests
     [InlineData("SELECT dbo.Syn(1)")]
     public void Synonym_CanStandForAnyObject(string sql)
     {
-        var schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
+        DatabaseSchema schema = new DatabaseSchema("Shop", new[] { new SchemaObject("dbo", "Syn", SchemaObjectKind.Synonym) });
         Assert.Empty(SqlEngine.Analyze(sql, schema).Diagnostics);
     }
 
     [Fact]
     public void UnknownAlias_WithStar()
     {
-        var d = AssertSingle("SELECT x.* FROM Customers c", SqlDiagnosticKind.UnboundIdentifier, "x");
+        SqlDiagnostic d = AssertSingle("SELECT x.* FROM Customers c", SqlDiagnosticKind.UnboundIdentifier, "x");
         Assert.Equal("The multi-part identifier 'x.*' could not be bound.", d.Message);
     }
 
@@ -240,7 +240,7 @@ public class SqlEngineTests
     public void DapperList_IsTypedButNotFormatted()
     {
         const string sql = "SELECT Id FROM Customers WHERE Id IN @ids";
-        var usage = Assert.Single(SqlParameterInference.Infer(sql, TestSchema.Shop));
+        SqlParameterUsage usage = Assert.Single(SqlParameterInference.Infer(sql, TestSchema.Shop));
         Assert.Equal(("@ids", "int"), (usage.Name, usage.SqlType));
 
         // The generator would write IN (@ids), which Dapper turns into IN ((@ids1, @ids2)).
@@ -258,8 +258,8 @@ public class SqlEngineTests
     [Fact]
     public void Results_AreCached()
     {
-        var first = SqlEngine.Analyze("SELECT Id FROM Customers WHERE Id = 42", TestSchema.Shop);
-        var second = SqlEngine.Analyze("SELECT Id FROM Customers WHERE Id = 42", TestSchema.Shop);
+        SqlAnalysisResult first = SqlEngine.Analyze("SELECT Id FROM Customers WHERE Id = 42", TestSchema.Shop);
+        SqlAnalysisResult second = SqlEngine.Analyze("SELECT Id FROM Customers WHERE Id = 42", TestSchema.Shop);
         Assert.Same(first, second);
     }
 
@@ -267,13 +267,13 @@ public class SqlEngineTests
     public void Symbols_AreRecordedForQuickInfo()
     {
         const string sql = "SELECT c.Email FROM Customers c";
-        var result = SqlEngine.Analyze(sql, TestSchema.Shop);
-        var column = result.FindSymbolAt(sql.IndexOf("Email", StringComparison.Ordinal) + 1);
+        SqlAnalysisResult result = SqlEngine.Analyze(sql, TestSchema.Shop);
+        SqlSymbol? column = result.FindSymbolAt(sql.IndexOf("Email", StringComparison.Ordinal) + 1);
         Assert.NotNull(column);
         Assert.Equal(SqlSymbolKind.Column, column!.Kind);
         Assert.Equal("Email", column.Column!.Name);
 
-        var table = result.FindSymbolAt(sql.IndexOf("Customers", StringComparison.Ordinal));
+        SqlSymbol? table = result.FindSymbolAt(sql.IndexOf("Customers", StringComparison.Ordinal));
         Assert.Equal(SqlSymbolKind.Table, table!.Kind);
         Assert.Equal("dbo.Customers", table.Object.QualifiedName);
     }

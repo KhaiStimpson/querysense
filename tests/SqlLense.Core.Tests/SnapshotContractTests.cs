@@ -39,8 +39,8 @@ public class SnapshotContractTests
     [Fact]
     public void Version_1_text_is_read_and_written_unchanged()
     {
-        var text = Version1.ReplaceLineEndings("\n");
-        var schema = SchemaSnapshotSerializer.Deserialize(text);
+        string text = Version1.ReplaceLineEndings("\n");
+        DatabaseSchema schema = SchemaSnapshotSerializer.Deserialize(text);
 
         Assert.Equal(("Shop", "db01", "sales", true), (schema.DatabaseName, schema.Server, schema.DefaultSchema, schema.CaseSensitive));
         Assert.Equal(new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc), schema.GeneratedUtc);
@@ -67,7 +67,7 @@ public class SnapshotContractTests
     public void Solution_key_is_the_folder_name_and_a_fixed_hash_of_its_path()
     {
         // The hash covers the full path, which gains a drive letter on Windows.
-        var (folder, key) = OperatingSystem.IsWindows()
+        (string folder, string key) = OperatingSystem.IsWindows()
             ? (@"C:\src\App\", "app-da1136c8546c00e1")
             : ("/src/App/", "app-36118851a1fd8860");
         Assert.Equal(key, SchemaLocator.GetSolutionKey(folder));

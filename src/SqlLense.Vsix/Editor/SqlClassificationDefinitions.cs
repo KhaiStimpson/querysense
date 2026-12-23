@@ -69,7 +69,7 @@ namespace SqlLense.Vsix.Editor
         /// </summary>
         protected SqlFormatDefinition(string displayName, SqlTokenClass tokenClass, bool italic = false)
         {
-            var style = SqlColorPresets.GetScheme(SqlColorPreset.Gauge, darkBackground: IsDarkTheme())![tokenClass];
+            SqlTokenStyle style = SqlColorPresets.GetScheme(SqlColorPreset.Gauge, darkBackground: IsDarkTheme())![tokenClass];
             DisplayName = "QuerySense - SQL " + displayName;
             if (!SystemParameters.HighContrast)
             {
@@ -94,7 +94,7 @@ namespace SqlLense.Vsix.Editor
                     return false;
                 }
 
-                var color = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
+                System.Drawing.Color color = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowBackgroundColorKey);
                 return new SqlRgb(color.R, color.G, color.B).IsDark;
             }
             catch (Exception)

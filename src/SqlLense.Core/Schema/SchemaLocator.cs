@@ -28,16 +28,16 @@ namespace SqlLense.Schema
         /// </summary>
         public static string GetRootDirectory()
         {
-            foreach (var variable in new[] { RootOverrideEnvironmentVariable, LegacyRootOverrideEnvironmentVariable })
+            foreach (string variable in new[] { RootOverrideEnvironmentVariable, LegacyRootOverrideEnvironmentVariable })
             {
-                var overridden = Environment.GetEnvironmentVariable(variable);
+                string overridden = Environment.GetEnvironmentVariable(variable);
                 if (!string.IsNullOrWhiteSpace(overridden))
                 {
                     return overridden!;
                 }
             }
 
-            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             if (string.IsNullOrEmpty(localAppData))
             {
                 localAppData = Path.GetTempPath();
@@ -57,7 +57,7 @@ namespace SqlLense.Schema
                 return explicitPath;
             }
 
-            var solutionKey = GetSolutionKey(solutionDir);
+            string? solutionKey = GetSolutionKey(solutionDir);
             if (solutionKey == null)
             {
                 return null;
@@ -82,8 +82,8 @@ namespace SqlLense.Schema
                 return null;
             }
 
-            var normalized = NormalizePath(solutionDir);
-            var name = normalized.Substring(normalized.LastIndexOf('/') + 1);
+            string normalized = NormalizePath(solutionDir);
+            string name = normalized.Substring(normalized.LastIndexOf('/') + 1);
             return SanitizeFileName(name) + "-" + Fnv1a64(normalized).ToString("x16");
         }
 
@@ -118,7 +118,7 @@ namespace SqlLense.Schema
         {
             try
             {
-                for (var current = new DirectoryInfo(directory); current != null; current = current.Parent)
+                for (DirectoryInfo current = new DirectoryInfo(directory); current != null; current = current.Parent)
                 {
                     if (!current.Exists)
                     {
@@ -157,9 +157,9 @@ namespace SqlLense.Schema
 
         private static string SanitizeFileName(string name)
         {
-            var invalid = Path.GetInvalidFileNameChars();
-            var sb = new StringBuilder(name.Length);
-            foreach (var c in name)
+            char[] invalid = Path.GetInvalidFileNameChars();
+            StringBuilder sb = new StringBuilder(name.Length);
+            foreach (char c in name)
             {
                 sb.Append(Array.IndexOf(invalid, c) >= 0 || c == '/' || c == '\\' || c == ':' ? '_' : c);
             }
@@ -171,8 +171,8 @@ namespace SqlLense.Schema
         {
             const ulong offset = 14695981039346656037UL;
             const ulong prime = 1099511628211UL;
-            var hash = offset;
-            foreach (var c in text)
+            ulong hash = offset;
+            foreach (char c in text)
             {
                 hash ^= c;
                 hash *= prime;

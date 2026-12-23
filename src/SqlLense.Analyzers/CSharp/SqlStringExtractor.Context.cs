@@ -51,7 +51,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Syntactic check for "this string flows into a SQL API" (no semantic model needed).</summary>
         internal static bool IsSqlContext(ExpressionSyntax root)
         {
-            var node = SkipParenthesesUp(root);
+            SyntaxNode node = SkipParenthesesUp(root);
             switch (node.Parent)
             {
                 case ArgumentSyntax argument:
@@ -65,11 +65,11 @@ namespace SqlLense.Analyzers.CSharp
                         return false;
                     }
 
-                    var index = list.Arguments.IndexOf(argument);
+                    int index = list.Arguments.IndexOf(argument);
                     switch (list.Parent)
                     {
                         case InvocationExpressionSyntax invocation:
-                            var name = MethodName(invocation.Expression);
+                            string? name = MethodName(invocation.Expression);
                             return name != null && index <= 1 && s_sqlMethodNames.Contains(name);
                         case ObjectCreationExpressionSyntax creation:
                             return index == 0 && s_sqlCommandTypes.Contains(TypeName(creation.Type));

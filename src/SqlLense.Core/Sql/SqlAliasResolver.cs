@@ -25,15 +25,15 @@ namespace SqlLense.Sql
                 return Array.Empty<SqlAliasSpan>();
             }
 
-            var resolution = s_cache.GetOrAdd(sql, static text => Resolve(text));
+            Resolution resolution = s_cache.GetOrAdd(sql, static text => Resolve(text));
             if (resolution.Spans.Count == 0)
             {
                 return Array.Empty<SqlAliasSpan>();
             }
 
-            var included = new List<RawSpan>(resolution.Spans.Count);
-            var visible = new bool[resolution.Symbols.Count];
-            foreach (var span in resolution.Spans)
+            List<RawSpan> included = new List<RawSpan>(resolution.Spans.Count);
+            bool[] visible = new bool[resolution.Symbols.Count];
+            foreach (RawSpan span in resolution.Spans)
             {
                 if (IsIncluded(span, resolution.Symbols[span.Symbol].Kind, parts))
                 {
@@ -43,9 +43,9 @@ namespace SqlLense.Sql
             }
 
             // Number the aliases that are still visible in declaration order.
-            var colorOf = new int[resolution.Symbols.Count];
-            var next = 0;
-            foreach (var symbol in resolution.Symbols.Select((s, i) => (s.Offset, Id: i)).OrderBy(s => s.Offset).ThenBy(s => s.Id))
+            int[] colorOf = new int[resolution.Symbols.Count];
+            int next = 0;
+            foreach ((int Offset, int Id) symbol in resolution.Symbols.Select((s, i) => (s.Offset, Id: i)).OrderBy(s => s.Offset).ThenBy(s => s.Id))
             {
                 colorOf[symbol.Id] = visible[symbol.Id] ? next++ : -1;
             }
@@ -53,16 +53,16 @@ namespace SqlLense.Sql
             // Where spans coincide (a CTE referenced with an alias: the name is both a CTE reference and the
             // aliased object) the alias's own declaration or reference wins over the aliased-object tint.
             included.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : Priority(a.Role).CompareTo(Priority(b.Role)));
-            var result = new List<SqlAliasSpan>(included.Count);
-            var end = -1;
-            foreach (var span in included)
+            List<SqlAliasSpan> result = new List<SqlAliasSpan>(included.Count);
+            int end = -1;
+            foreach (RawSpan span in included)
             {
                 if (span.Start < end)
                 {
                     continue;
                 }
 
-                var symbol = resolution.Symbols[span.Symbol];
+                Symbol symbol = resolution.Symbols[span.Symbol];
                 result.Add(new SqlAliasSpan(span.Start, span.Length, colorOf[span.Symbol], symbol.Kind, span.Role));
                 end = span.Start + span.Length;
             }
@@ -77,7 +77,7 @@ namespace SqlLense.Sql
                 return false;
             }
 
-            var role = span.Role switch
+            SqlAliasParts role = span.Role switch
             {
                 SqlAliasRole.Declaration => SqlAliasParts.Declarations,
                 SqlAliasRole.Reference => SqlAliasParts.References,
@@ -90,10 +90,10 @@ namespace SqlLense.Sql
 
         internal static Resolution Resolve(string sql)
         {
-            var parsed = SqlParser.Parse(sql);
+            SqlParseResult parsed = SqlParser.Parse(sql);
             if (!parsed.HasErrors && parsed.Fragment != null)
             {
-                var collector = new TreeCollector();
+                TreeCollector collector = new TreeCollector();
                 parsed.Fragment.Accept(collector);
                 return collector.Result;
             }
@@ -143,7 +143,7 @@ namespace SqlLense.Sql
             public int Declare(SqlAliasKind kind, int start, int length)
             {
                 Symbols.Add(new Symbol(kind, start));
-                var id = Symbols.Count - 1;
+                int id = Symbols.Count - 1;
                 Add(start, length, id, SqlAliasRole.Declaration);
                 return id;
             }

@@ -156,7 +156,7 @@ namespace SqlLense.Vsix.Options
         public override void LoadSettingsFromStorage()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var editor = SqlLenseSettings.LoadEditorSettings();
+            EditorSettings editor = SqlLenseSettings.LoadEditorSettings();
             EnableHighlighting = editor.Highlighting;
             EnableQuickInfo = editor.QuickInfo;
             AliasColoring = editor.AliasColoring;
@@ -180,7 +180,7 @@ namespace SqlLense.Vsix.Options
                 ? "(none)"
                 : EnumDescriptionConverter<SqlColorPreset>.Describe(editor.LastAppliedPreset);
 
-            var solutionDir = SolutionInfo.GetSolutionDirectory();
+            string? solutionDir = SolutionInfo.GetSolutionDirectory();
             if (solutionDir == null)
             {
                 SolutionFolder = "(no solution open)";
@@ -191,7 +191,7 @@ namespace SqlLense.Vsix.Options
                 return;
             }
 
-            var settings = SqlLenseSettings.Load(solutionDir);
+            SolutionSettings settings = SqlLenseSettings.Load(solutionDir);
             SolutionFolder = solutionDir;
             ConnectionString = settings.ConnectionString;
             Password = settings.Password;
@@ -203,7 +203,7 @@ namespace SqlLense.Vsix.Options
         public override void SaveSettingsToStorage()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var lastApplied = SqlLenseSettings.LastAppliedPreset;
+            SqlColorPreset lastApplied = SqlLenseSettings.LastAppliedPreset;
             if (ColorPreset != SqlColorPreset.Custom)
             {
                 SqlColorPresetApplier.Apply(ColorPreset);
@@ -236,7 +236,7 @@ namespace SqlLense.Vsix.Options
                 },
             });
 
-            var solutionDir = SolutionInfo.GetSolutionDirectory();
+            string? solutionDir = SolutionInfo.GetSolutionDirectory();
             if (solutionDir == null)
             {
                 return;

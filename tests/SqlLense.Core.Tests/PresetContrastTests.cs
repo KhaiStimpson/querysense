@@ -33,8 +33,8 @@ public class PresetContrastTests
 
     public static TheoryData<SqlColorPreset> Presets()
     {
-        var data = new TheoryData<SqlColorPreset>();
-        foreach (var preset in Enum.GetValues<SqlColorPreset>().Where(p => p != SqlColorPreset.Custom))
+        TheoryData<SqlColorPreset> data = new TheoryData<SqlColorPreset>();
+        foreach (SqlColorPreset preset in Enum.GetValues<SqlColorPreset>().Where(p => p != SqlColorPreset.Custom))
         {
             data.Add(preset);
         }
@@ -70,10 +70,10 @@ public class PresetContrastTests
     [InlineData("dark")]
     public void Gauge_preset_equals_the_vendored_syn_tokens(string theme)
     {
-        var scheme = SqlColorPresets.GetScheme(SqlColorPreset.Gauge, darkBackground: theme == "dark")!;
-        foreach (var (tokenClass, role) in GaugeRoles)
+        IReadOnlyDictionary<SqlTokenClass, SqlTokenStyle> scheme = SqlColorPresets.GetScheme(SqlColorPreset.Gauge, darkBackground: theme == "dark")!;
+        foreach ((SqlTokenClass tokenClass, string role) in GaugeRoles)
         {
-            var expected = SqlRgb.FromHex(GaugeTokens.Resolve(theme, role));
+            SqlRgb expected = SqlRgb.FromHex(GaugeTokens.Resolve(theme, role));
             Assert.True(
                 expected.Equals(scheme[tokenClass].Foreground),
                 $"Gauge {theme} {tokenClass}: preset has {scheme[tokenClass].Foreground}, tokens.json {role} is {expected}.");
@@ -85,7 +85,7 @@ public class PresetContrastTests
     [Fact]
     public void Gauge_is_the_first_real_preset_and_named_for_Sagaro()
     {
-        var order = Enum.GetValues<SqlColorPreset>();
+        SqlColorPreset[] order = Enum.GetValues<SqlColorPreset>();
         Assert.Equal(SqlColorPreset.Custom, order[0]);
         Assert.Equal(SqlColorPreset.Gauge, order[1]);
         Assert.Equal("Sagaro (Gauge)", Describe(SqlColorPreset.Gauge));
@@ -95,15 +95,15 @@ public class PresetContrastTests
     public void Old_default_keeps_its_stored_name_under_a_new_label()
     {
         // LastAppliedPreset is stored as the member name and read back with Enum.TryParse.
-        Assert.True(Enum.TryParse<SqlColorPreset>("SqlLense", out var preset));
+        Assert.True(Enum.TryParse<SqlColorPreset>("SqlLense", out SqlColorPreset preset));
         Assert.Equal(SqlColorPreset.SqlLense, preset);
         Assert.Equal("Mid-tone (previous default)", Describe(preset));
     }
 
     private static void AssertContrast(SqlColorPreset preset, bool dark, SqlRgb background)
     {
-        var scheme = SqlColorPresets.GetScheme(preset, dark)!;
-        var failures = scheme
+        IReadOnlyDictionary<SqlTokenClass, SqlTokenStyle> scheme = SqlColorPresets.GetScheme(preset, dark)!;
+        List<string> failures = scheme
             .Select(e => (Class: e.Key, Color: e.Value.Foreground, Ratio: SqlRgb.Contrast(e.Value.Foreground, background)))
             .Where(x => x.Ratio < Aa)
             .Select(x => $"{x.Class} {x.Color} is {x.Ratio:0.00}:1")
@@ -127,9 +127,9 @@ internal static class GaugeTokens
 
     public static string Resolve(string theme, string role)
     {
-        var themeTokens = Root.GetProperty("themes").GetProperty(theme);
-        var value = themeTokens.GetProperty(role).GetString()!;
-        for (var depth = 0; value.StartsWith('{'); depth++)
+        JsonElement themeTokens = Root.GetProperty("themes").GetProperty(theme);
+        string value = themeTokens.GetProperty(role).GetString()!;
+        for (int depth = 0; value.StartsWith('{'); depth++)
         {
             Assert.True(depth < 10, $"Circular reference at {role}");
             value = themeTokens.GetProperty(value.Trim('{', '}')).GetString()!;
@@ -147,7 +147,7 @@ public class GaugeMotionParityTests
     [InlineData("loading-min", SqlLense.Ui.GaugeMotion.LoadingMin)]
     public void Motion_constants_equal_the_vendored_tokens(string token, int milliseconds)
     {
-        var value = GaugeTokens.Root.GetProperty("motion").GetProperty(token).GetString()!;
+        string value = GaugeTokens.Root.GetProperty("motion").GetProperty(token).GetString()!;
         Assert.Equal(milliseconds + "ms", value);
     }
 }

@@ -46,7 +46,7 @@ namespace SqlLense.Vsix
 
             if (await GetServiceAsync(typeof(IMenuCommandService)) is OleMenuCommandService commands)
             {
-                var refresh = new OleMenuCommand(
+                OleMenuCommand refresh = new OleMenuCommand(
                     (_, _) => JoinableTaskFactory.RunAsync(() => _refresh.RefreshAsync(interactive: true, DisposalToken)).FileAndForget("SqlLense/Refresh"),
                     new CommandID(PackageIds.CommandSet, PackageIds.RefreshSchemaCommandId));
                 refresh.BeforeQueryStatus += (_, _) =>
@@ -72,13 +72,13 @@ namespace SqlLense.Vsix
         private void RefreshIfConfiguredOnOpen()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var solutionDir = SolutionInfo.GetSolutionDirectory();
+            string? solutionDir = SolutionInfo.GetSolutionDirectory();
             if (solutionDir == null || _refresh == null)
             {
                 return;
             }
 
-            var settings = SqlLenseSettings.Load(solutionDir);
+            SolutionSettings settings = SqlLenseSettings.Load(solutionDir);
             if (settings.IsConfigured && settings.RefreshOnSolutionOpen)
             {
                 JoinableTaskFactory.RunAsync(() => _refresh.RefreshAsync(interactive: false, DisposalToken)).FileAndForget("SqlLense/AutoRefresh");

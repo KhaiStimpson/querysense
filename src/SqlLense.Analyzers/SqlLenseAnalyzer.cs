@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
 using SqlLense.Analyzers.CSharp;
 using SqlLense.Schema;
 using SqlLense.Sql;
@@ -32,13 +33,13 @@ namespace SqlLense.Analyzers
 
         private static void OnCompilationStart(CompilationStartAnalysisContext context)
         {
-            var globalOptions = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
+            AnalyzerConfigOptions globalOptions = context.Options.AnalyzerConfigOptionsProvider.GlobalOptions;
             if (!SchemaResolver.IsEnabled(globalOptions))
             {
                 return;
             }
 
-            var schema = SchemaResolver.GetSchema(globalOptions, context.Compilation);
+            DatabaseSchema? schema = SchemaResolver.GetSchema(globalOptions, context.Compilation);
             context.RegisterSyntaxNodeAction(
                 c => AnalyzeExpression(c, schema),
                 SyntaxKind.StringLiteralExpression,
@@ -48,26 +49,26 @@ namespace SqlLense.Analyzers
 
         private static void AnalyzeExpression(SyntaxNodeAnalysisContext context, DatabaseSchema? schema)
         {
-            var expression = (ExpressionSyntax)context.Node;
+            ExpressionSyntax expression = (ExpressionSyntax)context.Node;
             if (!SqlStringExtractor.IsRootStringExpression(expression))
             {
                 return;
             }
 
-            var candidate = SqlStringExtractor.TryExtract(expression, context.SemanticModel, SqlDetectionMode.Diagnostics, context.CancellationToken);
+            SqlStringCandidate? candidate = SqlStringExtractor.TryExtract(expression, context.SemanticModel, SqlDetectionMode.Diagnostics, context.CancellationToken);
             if (candidate == null)
             {
                 return;
             }
 
-            var result = SqlEngine.Analyze(candidate.Sql, schema);
+            SqlAnalysisResult result = SqlEngine.Analyze(candidate.Sql, schema);
             if (result.Diagnostics.Count == 0)
             {
                 return;
             }
 
-            var tree = expression.SyntaxTree;
-            foreach (var diagnostic in result.Diagnostics)
+            SyntaxTree tree = expression.SyntaxTree;
+            foreach (SqlDiagnostic diagnostic in result.Diagnostics)
             {
                 // Text inlined from another SQL string that is reported on its own.
                 if (candidate.Map.IsReportedElsewhere(diagnostic.Start))
@@ -75,13 +76,13 @@ namespace SqlLense.Analyzers
                     continue;
                 }
 
-                var span = candidate.Map.MapSpan(diagnostic.Start, diagnostic.Length);
+                TextSpan span = candidate.Map.MapSpan(diagnostic.Start, diagnostic.Length);
                 if (span.Length == 0)
                 {
                     span = candidate.Expression.Span;
                 }
 
-                var properties = ImmutableDictionary<string, string?>.Empty;
+                ImmutableDictionary<string, string?> properties = ImmutableDictionary<string, string?>.Empty;
                 if (diagnostic.Name != null)
                 {
                     properties = properties.Add(Descriptors.NameProperty, diagnostic.Name);

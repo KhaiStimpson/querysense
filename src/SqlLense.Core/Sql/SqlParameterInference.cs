@@ -42,18 +42,18 @@ namespace SqlLense.Sql
         /// </summary>
         public static IReadOnlyList<SqlParameterUsage> Infer(string sql, DatabaseSchema? schema)
         {
-            var parse = SqlParser.Parse(sql);
+            SqlParseResult parse = SqlParser.Parse(sql);
             if (parse.HasErrors || parse.Fragment == null)
             {
                 return Array.Empty<SqlParameterUsage>();
             }
 
-            var analysis = schema == null ? SqlAnalysisResult.Empty : SqlEngine.Analyze(sql, schema);
-            var visitor = new Visitor(schema, analysis);
+            SqlAnalysisResult analysis = schema == null ? SqlAnalysisResult.Empty : SqlEngine.Analyze(sql, schema);
+            Visitor visitor = new Visitor(schema, analysis);
             parse.Fragment.Accept(visitor);
 
-            var result = new List<SqlParameterUsage>();
-            foreach (var usage in visitor.Usages)
+            List<SqlParameterUsage> result = new List<SqlParameterUsage>();
+            foreach (SqlParameterUsage usage in visitor.Usages)
             {
                 if (!visitor.Declared.Contains(usage.Name) && !SqlEngine.IsPlaceholder(usage.Name))
                 {
@@ -118,7 +118,7 @@ namespace SqlLense.Sql
 
             public override void Visit(InPredicate node)
             {
-                foreach (var value in node.Values)
+                foreach (ScalarExpression value in node.Values)
                 {
                     Pair(node.Expression, value);
                 }
@@ -139,9 +139,9 @@ namespace SqlLense.Sql
                     return;
                 }
 
-                foreach (var row in values.RowValues)
+                foreach (RowValue row in values.RowValues)
                 {
-                    for (var i = 0; i < row.ColumnValues.Count && i < node.Columns.Count; i++)
+                    for (int i = 0; i < row.ColumnValues.Count && i < node.Columns.Count; i++)
                     {
                         Pair(node.Columns[i], row.ColumnValues[i]);
                     }
@@ -163,11 +163,11 @@ namespace SqlLense.Sql
                     return;
                 }
 
-                var name = procedure.ProcedureReference.ProcedureReference.Name;
-                var target = _schema?.Find(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value);
-                for (var i = 0; i < procedure.Parameters.Count; i++)
+                SchemaObjectName name = procedure.ProcedureReference.ProcedureReference.Name;
+                SchemaObject? target = _schema?.Find(name.SchemaIdentifier?.Value, name.BaseIdentifier.Value);
+                for (int i = 0; i < procedure.Parameters.Count; i++)
                 {
-                    var argument = procedure.Parameters[i];
+                    ExecuteParameter argument = procedure.Parameters[i];
                     if (argument.Variable != null)
                     {
                         _procedureParameterNames.Add(argument.Variable);
@@ -178,9 +178,9 @@ namespace SqlLense.Sql
                         continue;
                     }
 
-                    var usage = Get(variable);
+                    SqlParameterUsage usage = Get(variable);
                     usage.IsOutput |= argument.IsOutput;
-                    var parameter = FindParameter(target, argument.Variable?.Name, i);
+                    SchemaParameter? parameter = FindParameter(target, argument.Variable?.Name, i);
                     if (parameter != null && usage.SqlType == null)
                     {
                         usage.SqlType = parameter.DataType;
@@ -198,7 +198,7 @@ namespace SqlLense.Sql
 
                 if (name != null)
                 {
-                    foreach (var parameter in procedure.Parameters)
+                    foreach (SchemaParameter parameter in procedure.Parameters)
                     {
                         if (string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase))
                         {
@@ -226,21 +226,21 @@ namespace SqlLense.Sql
                     return;
                 }
 
-                var identifiers = column.MultiPartIdentifier?.Identifiers;
+                IList<Identifier>? identifiers = column.MultiPartIdentifier?.Identifiers;
                 if (identifiers == null || identifiers.Count == 0)
                 {
                     return;
                 }
 
-                var symbol = _analysis.FindSymbolAt(identifiers[identifiers.Count - 1].StartOffset);
+                SqlSymbol? symbol = _analysis.FindSymbolAt(identifiers[identifiers.Count - 1].StartOffset);
                 if (symbol?.Kind != SqlSymbolKind.Column || symbol.Column == null)
                 {
                     return;
                 }
 
-                foreach (var variable in VariablesIn(variableSide))
+                foreach (VariableReference variable in VariablesIn(variableSide))
                 {
-                    var usage = Get(variable);
+                    SqlParameterUsage usage = Get(variable);
                     if (usage.SqlType == null)
                     {
                         usage.SqlType = symbol.Column.DataType;
@@ -253,7 +253,7 @@ namespace SqlLense.Sql
             {
                 if (Unwrap(expression) is VariableReference variable)
                 {
-                    var usage = Get(variable);
+                    SqlParameterUsage usage = Get(variable);
                     if (usage.SqlType == null)
                     {
                         usage.SqlType = type;
@@ -265,19 +265,19 @@ namespace SqlLense.Sql
             /// <summary>The variable itself, or the variables of a string concatenation such as <c>'%' + @name + '%'</c>.</summary>
             private static IEnumerable<VariableReference> VariablesIn(ScalarExpression expression)
             {
-                var unwrapped = Unwrap(expression);
+                ScalarExpression? unwrapped = Unwrap(expression);
                 if (unwrapped is VariableReference variable)
                 {
                     yield return variable;
                 }
                 else if (unwrapped is BinaryExpression binary && binary.BinaryExpressionType == BinaryExpressionType.Add)
                 {
-                    foreach (var inner in VariablesIn(binary.FirstExpression))
+                    foreach (VariableReference inner in VariablesIn(binary.FirstExpression))
                     {
                         yield return inner;
                     }
 
-                    foreach (var inner in VariablesIn(binary.SecondExpression))
+                    foreach (VariableReference inner in VariablesIn(binary.SecondExpression))
                     {
                         yield return inner;
                     }
@@ -296,8 +296,8 @@ namespace SqlLense.Sql
 
             private SqlParameterUsage Get(VariableReference variable)
             {
-                var name = variable.Name;
-                if (!_byName.TryGetValue(name, out var usage))
+                string name = variable.Name;
+                if (!_byName.TryGetValue(name, out SqlParameterUsage? usage))
                 {
                     usage = new SqlParameterUsage(name, variable.StartOffset);
                     _byName.Add(name, usage);

@@ -32,8 +32,8 @@ public class AnalyzerBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        var sb = new StringBuilder("namespace Bench;\npublic class Repo\n{\n");
-        for (var i = 0; i < 2000; i++)
+        StringBuilder sb = new StringBuilder("namespace Bench;\npublic class Repo\n{\n");
+        for (int i = 0; i < 2000; i++)
         {
             if (Shape == "BuiltUp")
             {
@@ -82,15 +82,15 @@ public class AnalyzerBenchmarks
         }
 
         sb.Append("static string i0(int x) => \"\"; static string i1(int x) => \"\"; static string i2(int x) => \"\"; static string i3(int x) => \"\";\n}\n");
-        var tree = CSharpSyntaxTree.ParseText(sb.ToString(), path: "/bench/Repo.cs");
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(sb.ToString(), path: "/bench/Repo.cs");
         _root = tree.GetRoot();
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+        IEnumerable<PortableExecutableReference> references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
             .Where(p => Path.GetFileName(p) is "System.Runtime.dll" or "System.Private.CoreLib.dll")
             .Select(p => MetadataReference.CreateFromFile(p));
         _compilation = CSharpCompilation.Create("Bench", new[] { tree }, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        var schemaPath = Path.Combine(Path.GetTempPath(), "sqllense-bench.json");
+        string schemaPath = Path.Combine(Path.GetTempPath(), "sqllense-bench.json");
         SchemaSnapshotSerializer.Save(TestSchema.Shop, schemaPath);
         _options = new AnalyzerOptions(ImmutableArray<AdditionalText>.Empty, new Options(schemaPath));
     }

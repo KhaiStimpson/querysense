@@ -45,7 +45,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Cheap pre-check: an opening brace followed by a digit.</summary>
         public static bool MayContainHole(string value)
         {
-            var index = value.IndexOf('{');
+            int index = value.IndexOf('{');
             while (index >= 0 && index + 1 < value.Length)
             {
                 if (value[index + 1] >= '0' && value[index + 1] <= '9')
@@ -66,13 +66,13 @@ namespace SqlLense.Analyzers.CSharp
         public static bool TryParse(string value, List<Item> items)
         {
             items.Clear();
-            var text = new StringBuilder();
-            var map = new List<int>();
-            var runStart = 0;
-            var i = 0;
+            StringBuilder text = new StringBuilder();
+            List<int> map = new List<int>();
+            int runStart = 0;
+            int i = 0;
             while (i < value.Length)
             {
-                var c = value[i];
+                char c = value[i];
                 if (c == '{' && i + 1 < value.Length && value[i + 1] == '{')
                 {
                     map.Add(i);
@@ -102,8 +102,8 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                var holeStart = i;
-                if (!TryParseHole(value, ref i, out var argumentIndex))
+                int holeStart = i;
+                if (!TryParseHole(value, ref i, out int argumentIndex))
                 {
                     return false;
                 }
@@ -133,8 +133,8 @@ namespace SqlLense.Analyzers.CSharp
         private static bool TryParseHole(string value, ref int i, out int argumentIndex)
         {
             argumentIndex = 0;
-            var j = i + 1;
-            var digits = 0;
+            int j = i + 1;
+            int digits = 0;
             while (j < value.Length && value[j] >= '0' && value[j] <= '9')
             {
                 if (digits++ > 6)
@@ -161,7 +161,7 @@ namespace SqlLense.Analyzers.CSharp
                     j++;
                 }
 
-                var alignmentDigits = 0;
+                int alignmentDigits = 0;
                 while (j < value.Length && value[j] >= '0' && value[j] <= '9')
                 {
                     alignmentDigits++;

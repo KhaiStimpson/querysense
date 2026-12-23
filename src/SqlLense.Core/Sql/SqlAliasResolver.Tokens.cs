@@ -26,21 +26,21 @@ namespace SqlLense.Sql
 
             public static Resolution Collect(IList<TSqlParserToken> tokens)
             {
-                var result = new Resolution();
-                var t = tokens.Where(x => x.IsSignificant()).ToList();
+                Resolution result = new Resolution();
+                List<TSqlParserToken> t = tokens.Where(x => x.IsSignificant()).ToList();
 
-                var tables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                var ctes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                var columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                var bareNames = new List<TSqlParserToken>();
-                var inSelectList = new HashSet<int>();
-                var depth = 0;
-                var fromDepth = -1;
+                Dictionary<string, int> tables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, int> ctes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, int> columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                List<TSqlParserToken> bareNames = new List<TSqlParserToken>();
+                HashSet<int> inSelectList = new HashSet<int>();
+                int depth = 0;
+                int fromDepth = -1;
 
                 int Declare(Dictionary<string, int> names, SqlAliasKind kind, TSqlParserToken token)
                 {
-                    var name = Unquote(token.Text);
-                    if (names.TryGetValue(name, out var symbol))
+                    string name = Unquote(token.Text);
+                    if (names.TryGetValue(name, out int symbol))
                     {
                         result.Add(token.Offset, token.Text.Length, symbol, SqlAliasRole.Declaration);
                     }
@@ -52,10 +52,10 @@ namespace SqlLense.Sql
                     return symbol;
                 }
 
-                for (var i = 0; i < t.Count; i++)
+                for (int i = 0; i < t.Count; i++)
                 {
-                    var token = t[i];
-                    var text = token.Text ?? string.Empty;
+                    TSqlParserToken token = t[i];
+                    string text = token.Text ?? string.Empty;
                     switch (token.TokenType)
                     {
                         case TSqlTokenType.LeftParenthesis:
@@ -89,8 +89,8 @@ namespace SqlLense.Sql
                     // WITH name [(columns)] AS ( ... ), name AS ( ... )
                     if (IsName(t, i) && i > 0 && (t[i - 1].TokenType == TSqlTokenType.With || (t[i - 1].TokenType == TSqlTokenType.Comma && fromDepth != depth)))
                     {
-                        var j = i + 1;
-                        var columnList = j < t.Count && t[j].TokenType == TSqlTokenType.LeftParenthesis ? j : -1;
+                        int j = i + 1;
+                        int columnList = j < t.Count && t[j].TokenType == TSqlTokenType.LeftParenthesis ? j : -1;
                         if (columnList >= 0)
                         {
                             j = MatchingParenthesis(t, j) + 1;
@@ -99,7 +99,7 @@ namespace SqlLense.Sql
                         if (j + 1 < t.Count && t[j].TokenType == TSqlTokenType.As && t[j + 1].TokenType == TSqlTokenType.LeftParenthesis)
                         {
                             Declare(ctes, SqlAliasKind.Cte, token);
-                            for (var k = columnList + 1; columnList >= 0 && k < j - 1; k++)
+                            for (int k = columnList + 1; columnList >= 0 && k < j - 1; k++)
                             {
                                 if (IsName(t, k))
                                 {
@@ -127,10 +127,10 @@ namespace SqlLense.Sql
                     }
 
                     // FROM (subquery) alias: only the alias is read here; the subquery is scanned as usual.
-                    var next = i + 1;
+                    int next = i + 1;
                     if (next < t.Count && t[next].TokenType == TSqlTokenType.LeftParenthesis)
                     {
-                        var close = MatchingParenthesis(t, next);
+                        int close = MatchingParenthesis(t, next);
                         if (AliasAt(t, close + 1) is int derivedAlias)
                         {
                             Declare(tables, SqlAliasKind.Table, t[derivedAlias]);
@@ -140,8 +140,8 @@ namespace SqlLense.Sql
                     }
 
                     // [schema.]name [(arguments)] [AS] alias
-                    var first = next;
-                    var last = -1;
+                    int first = next;
+                    int last = -1;
                     while (next < t.Count && (IsName(t, next) || t[next].TokenType == TSqlTokenType.Variable))
                     {
                         last = next;
@@ -160,21 +160,21 @@ namespace SqlLense.Sql
                         continue;
                     }
 
-                    var isCall = next < t.Count && t[next].TokenType == TSqlTokenType.LeftParenthesis;
+                    bool isCall = next < t.Count && t[next].TokenType == TSqlTokenType.LeftParenthesis;
                     if (isCall)
                     {
                         next = MatchingParenthesis(t, next) + 1;
                     }
 
-                    if (first == last && !isCall && ctes.TryGetValue(Unquote(t[first].Text), out var cte))
+                    if (first == last && !isCall && ctes.TryGetValue(Unquote(t[first].Text), out int cte))
                     {
                         result.Add(t[first].Offset, t[first].Text.Length, cte, SqlAliasRole.Reference);
                     }
 
                     if (AliasAt(t, next) is int alias)
                     {
-                        var symbol = Declare(tables, SqlAliasKind.Table, t[alias]);
-                        var start = t[first].Offset;
+                        int symbol = Declare(tables, SqlAliasKind.Table, t[alias]);
+                        int start = t[first].Offset;
                         if (!Enumerable.Range(first, last - first + 1).Any(k => SqlEngine.IsPlaceholder(t[k].Text)))
                         {
                             result.Add(start, t[last].Offset + t[last].Text.Length - start, symbol, SqlAliasRole.AliasedObject);
@@ -189,19 +189,19 @@ namespace SqlLense.Sql
                 }
 
                 // Qualifiers (c.Name) and alias targets (UPDATE c SET ... FROM Customers c).
-                for (var i = 0; i < t.Count; i++)
+                for (int i = 0; i < t.Count; i++)
                 {
-                    var qualifier = IsName(t, i) && i + 1 < t.Count && t[i + 1].TokenType == TSqlTokenType.Dot &&
+                    bool qualifier = IsName(t, i) && i + 1 < t.Count && t[i + 1].TokenType == TSqlTokenType.Dot &&
                         (i == 0 || t[i - 1].TokenType != TSqlTokenType.Dot);
-                    if (qualifier && (tables.TryGetValue(Unquote(t[i].Text), out var symbol) || ctes.TryGetValue(Unquote(t[i].Text), out symbol)))
+                    if (qualifier && (tables.TryGetValue(Unquote(t[i].Text), out int symbol) || ctes.TryGetValue(Unquote(t[i].Text), out symbol)))
                     {
                         result.Add(t[i].Offset, t[i].Text.Length, symbol, SqlAliasRole.Reference);
                     }
                 }
 
-                foreach (var name in bareNames)
+                foreach (TSqlParserToken name in bareNames)
                 {
-                    if (tables.TryGetValue(Unquote(name.Text), out var symbol))
+                    if (tables.TryGetValue(Unquote(name.Text), out int symbol))
                     {
                         result.Add(name.Offset, name.Text.Length, symbol, SqlAliasRole.Reference);
                     }
@@ -212,7 +212,7 @@ namespace SqlLense.Sql
 
             private static int? AliasAt(List<TSqlParserToken> t, int index)
             {
-                var afterAs = index < t.Count && t[index].TokenType == TSqlTokenType.As;
+                bool afterAs = index < t.Count && t[index].TokenType == TSqlTokenType.As;
                 if (afterAs)
                 {
                     index++;
@@ -231,8 +231,8 @@ namespace SqlLense.Sql
 
             private static int MatchingParenthesis(List<TSqlParserToken> t, int open)
             {
-                var depth = 0;
-                for (var i = open; i < t.Count; i++)
+                int depth = 0;
+                for (int i = open; i < t.Count; i++)
                 {
                     if (t[i].TokenType == TSqlTokenType.LeftParenthesis)
                     {

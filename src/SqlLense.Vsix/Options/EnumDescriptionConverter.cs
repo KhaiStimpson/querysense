@@ -25,7 +25,7 @@ namespace SqlLense.Vsix.Options
         {
             if (value is string text)
             {
-                foreach (var candidate in Enum.GetValues(typeof(TEnum)).Cast<TEnum>())
+                foreach (TEnum candidate in Enum.GetValues(typeof(TEnum)).Cast<TEnum>())
                 {
                     if (Describe(candidate) == text)
                     {

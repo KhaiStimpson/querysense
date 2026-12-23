@@ -27,7 +27,7 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static string? Write(IReadOnlyList<StringPiece> pieces, StringLiteralKind kind, string indentation, string newLine)
         {
-            foreach (var piece in pieces)
+            foreach (StringPiece piece in pieces)
             {
                 if (HasControlCharacters((piece.IsHole ? piece.Format : piece.Text) ?? string.Empty))
                 {
@@ -42,9 +42,9 @@ namespace SqlLense.Analyzers.CSharp
 
         private static string WriteVerbatim(IReadOnlyList<StringPiece> pieces, string newLine)
         {
-            var interpolated = StringPieces.HasHoles(pieces);
-            var sb = new StringBuilder(interpolated ? "$@\"" : "@\"");
-            foreach (var piece in pieces)
+            bool interpolated = StringPieces.HasHoles(pieces);
+            StringBuilder sb = new StringBuilder(interpolated ? "$@\"" : "@\"");
+            foreach (StringPiece piece in pieces)
             {
                 if (piece.IsHole)
                 {
@@ -52,7 +52,7 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                foreach (var c in SqlFormatter.NormalizeNewLines(piece.Text!, newLine))
+                foreach (char c in SqlFormatter.NormalizeNewLines(piece.Text!, newLine))
                 {
                     switch (c)
                     {
@@ -77,12 +77,12 @@ namespace SqlLense.Analyzers.CSharp
 
         private static string WriteRaw(IReadOnlyList<StringPiece> pieces, string indentation, string newLine)
         {
-            var interpolated = StringPieces.HasHoles(pieces);
-            var quotes = Math.Max(3, LongestRun(pieces, '"', '"') + 1);
-            var dollars = interpolated ? LongestRun(pieces, '{', '}') + 1 : 0;
+            bool interpolated = StringPieces.HasHoles(pieces);
+            int quotes = Math.Max(3, LongestRun(pieces, '"', '"') + 1);
+            int dollars = interpolated ? LongestRun(pieces, '{', '}') + 1 : 0;
 
-            var content = new StringBuilder();
-            foreach (var piece in pieces)
+            StringBuilder content = new StringBuilder();
+            foreach (StringPiece piece in pieces)
             {
                 if (piece.IsHole)
                 {
@@ -94,10 +94,10 @@ namespace SqlLense.Analyzers.CSharp
                 }
             }
 
-            var delimiter = new string('"', quotes);
-            var sb = new StringBuilder();
+            string delimiter = new string('"', quotes);
+            StringBuilder sb = new StringBuilder();
             sb.Append('$', dollars).Append(delimiter).Append(newLine);
-            foreach (var line in content.ToString().Split('\n'))
+            foreach (string line in content.ToString().Split('\n'))
             {
                 if (line.Length > 0)
                 {
@@ -112,9 +112,9 @@ namespace SqlLense.Analyzers.CSharp
 
         private static void AppendHole(StringBuilder sb, StringPiece piece, int braces, string? format)
         {
-            var expression = piece.Expression!;
-            var text = expression.ToString();
-            var needsParentheses = expression is ConditionalExpressionSyntax || text.IndexOf(':') >= 0 ||
+            ExpressionSyntax expression = piece.Expression!;
+            string text = expression.ToString();
+            bool needsParentheses = expression is ConditionalExpressionSyntax || text.IndexOf(':') >= 0 ||
                                    (braces > 1 && (text.IndexOf('{') >= 0 || text.IndexOf('}') >= 0));
 
             sb.Append('{', braces);
@@ -143,17 +143,17 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>The longest run of <paramref name="a"/> or <paramref name="b"/> characters in the text.</summary>
         private static int LongestRun(IReadOnlyList<StringPiece> pieces, char a, char b)
         {
-            var longest = 0;
-            foreach (var piece in pieces)
+            int longest = 0;
+            foreach (StringPiece piece in pieces)
             {
                 if (piece.IsHole)
                 {
                     continue;
                 }
 
-                var run = 0;
-                var previous = '\0';
-                foreach (var c in piece.Text!)
+                int run = 0;
+                char previous = '\0';
+                foreach (char c in piece.Text!)
                 {
                     run = c == a || c == b ? (c == previous ? run + 1 : 1) : 0;
                     previous = c;
@@ -166,7 +166,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool HasControlCharacters(string text)
         {
-            foreach (var c in text)
+            foreach (char c in text)
             {
                 if ((c < ' ' && c != '\t' && c != '\r' && c != '\n') || c == '\u2028' || c == '\u2029' || c == '\u0085' || c == '\u007f')
                 {

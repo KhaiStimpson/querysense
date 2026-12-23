@@ -64,7 +64,7 @@ namespace SqlLense.Vsix.Commands
             }
 
             string? refreshed = null;
-            var again = true;
+            bool again = true;
             try
             {
                 while (again)
@@ -109,7 +109,7 @@ namespace SqlLense.Vsix.Commands
                     return null;
                 }
 
-                var settings = SqlLenseSettings.Load(solutionDir);
+                SolutionSettings settings = SqlLenseSettings.Load(solutionDir);
                 if (!settings.IsConfigured)
                 {
                     await ReportAsync("No connection string is configured for this solution. Use Tools > QuerySense: Configure Connection…", error: true, interactive, cancellationToken);
@@ -121,7 +121,7 @@ namespace SqlLense.Vsix.Commands
                     return solutionDir;
                 }
 
-                var path = SchemaLocator.GetSnapshotPath(null, solutionDir, settings.DatabaseProfile)!;
+                string path = SchemaLocator.GetSnapshotPath(null, solutionDir, settings.DatabaseProfile)!;
 
                 // Gauge loading: the label appears only after GaugeMotion.LoadingDelay (300 ms) and, once
                 // shown, stays for at least GaugeMotion.LoadingMin (400 ms) before the result replaces it.
@@ -130,9 +130,9 @@ namespace SqlLense.Vsix.Commands
 
                 // Leave the UI thread for all I/O.
                 await TaskScheduler.Default;
-                var stopwatch = Stopwatch.StartNew();
+                Stopwatch stopwatch = Stopwatch.StartNew();
                 DatabaseSchema schema;
-                using (var connection = new SqlConnection(BuildConnectionString(settings)))
+                using (SqlConnection connection = new SqlConnection(BuildConnectionString(settings)))
                 {
                     schema = await SqlServerSchemaReader.ReadAsync(connection, cancellationToken).ConfigureAwait(false);
                 }
@@ -165,7 +165,7 @@ namespace SqlLense.Vsix.Commands
 
         internal static string BuildConnectionString(SolutionSettings settings)
         {
-            var builder = new SqlConnectionStringBuilder(settings.ConnectionString);
+            SqlConnectionStringBuilder builder = new SqlConnectionStringBuilder(settings.ConnectionString);
             if (!string.IsNullOrEmpty(settings.Password))
             {
                 builder.Password = settings.Password;
@@ -186,8 +186,8 @@ namespace SqlLense.Vsix.Commands
 
             if (await _package.GetServiceAsync(typeof(SVsOutputWindow)) is IVsOutputWindow output)
             {
-                var guid = s_outputPaneGuid;
-                if (output.GetPane(ref guid, out var pane) != VSConstants.S_OK || pane == null)
+                Guid guid = s_outputPaneGuid;
+                if (output.GetPane(ref guid, out IVsOutputWindowPane? pane) != VSConstants.S_OK || pane == null)
                 {
                     output.CreatePane(ref guid, "QuerySense", 1, 0);
                     output.GetPane(ref guid, out pane);

@@ -59,14 +59,14 @@ namespace SqlLense.Analyzers.CSharp
                 return -1;
             }
 
-            var index = name.IndexOf(SqlEngine.PlaceholderMarker, System.StringComparison.Ordinal);
+            int index = name.IndexOf(SqlEngine.PlaceholderMarker, System.StringComparison.Ordinal);
             if (index < 0)
             {
                 return -1;
             }
 
-            var digits = name.Substring(index + SqlEngine.PlaceholderMarker.Length);
-            return int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : -1;
+            string digits = name.Substring(index + SqlEngine.PlaceholderMarker.Length);
+            return int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int number) ? number : -1;
         }
     }
 
@@ -84,7 +84,7 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static List<StringPiece>? TryDecompose(ExpressionSyntax expression, SemanticModel? semanticModel, CancellationToken cancellationToken)
         {
-            var pieces = new List<StringPiece>();
+            List<StringPiece> pieces = new List<StringPiece>();
             if (!Add(expression, semanticModel, pieces, cancellationToken))
             {
                 return null;
@@ -96,7 +96,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>True when the pieces need an interpolated string.</summary>
         public static bool HasHoles(IReadOnlyList<StringPiece> pieces)
         {
-            foreach (var piece in pieces)
+            foreach (StringPiece piece in pieces)
             {
                 if (piece.IsHole)
                 {
@@ -115,18 +115,18 @@ namespace SqlLense.Analyzers.CSharp
         public static string ToSqlWithPlaceholders(IReadOnlyList<StringPiece> pieces, out PlaceholderMap map)
         {
             map = new PlaceholderMap();
-            var sb = new StringBuilder();
-            for (var i = 0; i < pieces.Count; i++)
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < pieces.Count; i++)
             {
-                var piece = pieces[i];
+                StringPiece piece = pieces[i];
                 if (!piece.IsHole)
                 {
                     sb.Append(piece.Text);
                     continue;
                 }
 
-                var next = i + 1 < pieces.Count && !pieces[i + 1].IsHole ? pieces[i + 1].Text : null;
-                var placeholder = SqlTextBuilder.Placeholder(sb, next, map.Count);
+                string? next = i + 1 < pieces.Count && !pieces[i + 1].IsHole ? pieces[i + 1].Text : null;
+                string placeholder = SqlTextBuilder.Placeholder(sb, next, map.Count);
 
                 map.PieceIndexes.Add(i);
                 map.IsVariable.Add(placeholder.IndexOf('@') >= 0);
@@ -142,35 +142,35 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static List<StringPiece>? FromSqlWithPlaceholders(string sql, IReadOnlyList<StringPiece> original, PlaceholderMap map)
         {
-            var pieces = new List<StringPiece>();
-            var seen = new bool[map.Count];
-            var marker = SqlEngine.PlaceholderMarker;
-            var textStart = 0;
-            var index = sql.IndexOf(marker, System.StringComparison.Ordinal);
+            List<StringPiece> pieces = new List<StringPiece>();
+            bool[] seen = new bool[map.Count];
+            string marker = SqlEngine.PlaceholderMarker;
+            int textStart = 0;
+            int index = sql.IndexOf(marker, System.StringComparison.Ordinal);
             while (index >= 0)
             {
-                var digitsStart = index + marker.Length;
-                var digitsEnd = digitsStart;
+                int digitsStart = index + marker.Length;
+                int digitsEnd = digitsStart;
                 while (digitsEnd < sql.Length && sql[digitsEnd] >= '0' && sql[digitsEnd] <= '9')
                 {
                     digitsEnd++;
                 }
 
-                var number = PlaceholderMap.ParseNumber(sql.Substring(index, digitsEnd - index));
+                int number = PlaceholderMap.ParseNumber(sql.Substring(index, digitsEnd - index));
                 if (number < 0 || number >= map.Count || seen[number])
                 {
                     return null;
                 }
 
                 seen[number] = true;
-                var start = map.IsVariable[number] && index > 0 && sql[index - 1] == '@' ? index - 1 : index;
+                int start = map.IsVariable[number] && index > 0 && sql[index - 1] == '@' ? index - 1 : index;
                 pieces.Add(StringPiece.Literal(sql.Substring(textStart, start - textStart)));
                 pieces.Add(original[map.PieceIndexes[number]]);
                 textStart = digitsEnd;
                 index = sql.IndexOf(marker, digitsEnd, System.StringComparison.Ordinal);
             }
 
-            foreach (var found in seen)
+            foreach (bool found in seen)
             {
                 if (!found)
                 {
@@ -184,7 +184,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool Add(ExpressionSyntax expression, SemanticModel? semanticModel, List<StringPiece> pieces, CancellationToken cancellationToken)
         {
-            var node = SqlStringExtractor.SkipParentheses(expression);
+            ExpressionSyntax node = SqlStringExtractor.SkipParentheses(expression);
             switch (node)
             {
                 case LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.StringLiteralExpression):
@@ -204,7 +204,7 @@ namespace SqlLense.Analyzers.CSharp
                     return true;
 
                 case InterpolatedStringExpressionSyntax interpolated:
-                    foreach (var content in interpolated.Contents)
+                    foreach (InterpolatedStringContentSyntax content in interpolated.Contents)
                     {
                         if (content is InterpolatedStringTextSyntax text)
                         {
@@ -228,7 +228,7 @@ namespace SqlLense.Analyzers.CSharp
                 case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringConcat(invocation) &&
                     (invocation.ArgumentList.Arguments.Count > 1 || SqlStringFlow.IsStringShaped(invocation.ArgumentList.Arguments[0].Expression)):
                     // One argument that is not text may be a collection, which only Concat joins; it stays one hole.
-                    foreach (var argument in invocation.ArgumentList.Arguments)
+                    foreach (ArgumentSyntax argument in invocation.ArgumentList.Arguments)
                     {
                         if (!AddOperand(argument.Expression, semanticModel, pieces, cancellationToken))
                         {
@@ -238,7 +238,7 @@ namespace SqlLense.Analyzers.CSharp
 
                     return true;
 
-                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringFormat(invocation, out var formatIndex):
+                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringFormat(invocation, out int formatIndex):
                     return formatIndex == 0 && AddFormat(invocation, semanticModel, pieces, cancellationToken);
 
                 default:
@@ -250,7 +250,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>An operand of a concatenation: string-shaped operands are split further, others become holes.</summary>
         private static bool AddOperand(ExpressionSyntax operand, SemanticModel? semanticModel, List<StringPiece> pieces, CancellationToken cancellationToken)
         {
-            var node = SqlStringExtractor.SkipParentheses(operand);
+            ExpressionSyntax node = SqlStringExtractor.SkipParentheses(operand);
             if (node is BinaryExpressionSyntax binary && binary.IsKind(SyntaxKind.AddExpression) && !IsStringConcatenation(binary, semanticModel, cancellationToken))
             {
                 // 1 + 2 + "a" is "3a": the numeric addition stays one hole.
@@ -265,7 +265,7 @@ namespace SqlLense.Analyzers.CSharp
         {
             if (semanticModel != null)
             {
-                var type = semanticModel.GetTypeInfo(binary, cancellationToken).Type;
+                ITypeSymbol? type = semanticModel.GetTypeInfo(binary, cancellationToken).Type;
                 if (type != null && type.TypeKind != TypeKind.Error)
                 {
                     return type.SpecialType == SpecialType.System_String;
@@ -277,7 +277,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool AddFormat(InvocationExpressionSyntax invocation, SemanticModel? semanticModel, List<StringPiece> pieces, CancellationToken cancellationToken)
         {
-            var arguments = invocation.ArgumentList.Arguments;
+            SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
             if (!(SqlStringExtractor.SkipParentheses(arguments[0].Expression) is LiteralExpressionSyntax format) ||
                 !format.IsKind(SyntaxKind.StringLiteralExpression) || SqlStringExtractor.IsUtf8(format.Token))
             {
@@ -292,15 +292,15 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var value = format.Token.ValueText;
-            var items = new List<CompositeFormat.Item>();
+            string value = format.Token.ValueText;
+            List<CompositeFormat.Item> items = new List<CompositeFormat.Item>();
             if (!CompositeFormat.TryParse(value, items))
             {
                 return false;
             }
 
-            var used = new HashSet<int>();
-            foreach (var item in items)
+            HashSet<int> used = new HashSet<int>();
+            foreach (CompositeFormat.Item item in items)
             {
                 if (!item.IsHole)
                 {
@@ -308,7 +308,7 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                var argumentIndex = 1 + item.ArgumentIndex;
+                int argumentIndex = 1 + item.ArgumentIndex;
                 if (argumentIndex >= arguments.Count)
                 {
                     return false;
@@ -320,7 +320,7 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
-                SplitHoleSpec(value.Substring(item.Start, item.End - item.Start), out var alignment, out var holeFormat);
+                SplitHoleSpec(value.Substring(item.Start, item.End - item.Start), out string? alignment, out string? holeFormat);
                 pieces.Add(StringPiece.Hole(SqlStringExtractor.SkipParentheses(arguments[argumentIndex].Expression), alignment, holeFormat));
             }
 
@@ -340,15 +340,15 @@ namespace SqlLense.Analyzers.CSharp
         {
             alignment = null;
             format = null;
-            var inner = hole.Substring(1, hole.Length - 2);
-            var colon = inner.IndexOf(':');
+            string inner = hole.Substring(1, hole.Length - 2);
+            int colon = inner.IndexOf(':');
             if (colon >= 0)
             {
                 format = inner.Substring(colon + 1).Replace("{{", "{").Replace("}}", "}");
                 inner = inner.Substring(0, colon);
             }
 
-            var comma = inner.IndexOf(',');
+            int comma = inner.IndexOf(',');
             if (comma >= 0)
             {
                 alignment = inner.Substring(comma + 1).Trim();
@@ -357,9 +357,9 @@ namespace SqlLense.Analyzers.CSharp
 
         private static List<StringPiece> Merge(List<StringPiece> pieces)
         {
-            var merged = new List<StringPiece>(pieces.Count);
+            List<StringPiece> merged = new List<StringPiece>(pieces.Count);
             StringBuilder? text = null;
-            foreach (var piece in pieces)
+            foreach (StringPiece piece in pieces)
             {
                 if (!piece.IsHole)
                 {

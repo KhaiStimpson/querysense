@@ -28,15 +28,15 @@ namespace SqlLense.Sql
 
         public static SqlRgb FromHex(string hex)
         {
-            var value = int.Parse(hex.TrimStart('#'), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            int value = int.Parse(hex.TrimStart('#'), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             return new SqlRgb((byte)(value >> 16), (byte)(value >> 8), (byte)value);
         }
 
         /// <summary>WCAG contrast ratio, 1 to 21.</summary>
         public static double Contrast(SqlRgb a, SqlRgb b)
         {
-            var la = a.Luminance;
-            var lb = b.Luminance;
+            double la = a.Luminance;
+            double lb = b.Luminance;
             return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
         }
 
@@ -44,10 +44,10 @@ namespace SqlLense.Sql
         public static SqlRgb FromHsl(double hue, double saturation, double lightness)
         {
             hue = ((hue % 360) + 360) % 360;
-            var c = (1 - Math.Abs(2 * lightness - 1)) * saturation;
-            var x = c * (1 - Math.Abs(hue / 60 % 2 - 1));
-            var m = lightness - c / 2;
-            var (r, g, b) = hue switch
+            double c = (1 - Math.Abs(2 * lightness - 1)) * saturation;
+            double x = c * (1 - Math.Abs(hue / 60 % 2 - 1));
+            double m = lightness - c / 2;
+            (double r, double g, double b) = hue switch
             {
                 < 60 => (c, x, 0d),
                 < 120 => (x, c, 0d),
@@ -69,7 +69,7 @@ namespace SqlLense.Sql
 
         private static double Linear(byte channel)
         {
-            var c = channel / 255d;
+            double c = channel / 255d;
             return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
         }
 
@@ -94,17 +94,17 @@ namespace SqlLense.Sql
                 throw new ArgumentOutOfRangeException(nameof(index));
             }
 
-            var dark = background.IsDark;
-            var hue = StartHue + index * GoldenAngle;
+            bool dark = background.IsDark;
+            double hue = StartHue + index * GoldenAngle;
 
             // After each lap of the wheel vary saturation and lightness a little, so late aliases differ
             // in more than a few degrees of hue from early ones.
-            var lap = index / 8 % 3;
-            var saturation = lap == 1 ? 0.55 : 0.75;
-            var lightness = (dark ? 0.66 : 0.38) + (lap == 2 ? (dark ? 0.08 : -0.08) : 0);
-            var step = dark ? 0.02 : -0.02;
+            int lap = index / 8 % 3;
+            double saturation = lap == 1 ? 0.55 : 0.75;
+            double lightness = (dark ? 0.66 : 0.38) + (lap == 2 ? (dark ? 0.08 : -0.08) : 0);
+            double step = dark ? 0.02 : -0.02;
 
-            var color = SqlRgb.FromHsl(hue, saturation, lightness);
+            SqlRgb color = SqlRgb.FromHsl(hue, saturation, lightness);
             while (SqlRgb.Contrast(color, background) < MinContrast && lightness > 0.05 && lightness < 0.95)
             {
                 lightness += step;
@@ -207,7 +207,7 @@ namespace SqlLense.Sql
         /// <summary>The scheme for a preset, or null for <see cref="SqlColorPreset.Custom"/>.</summary>
         public static IReadOnlyDictionary<SqlTokenClass, SqlTokenStyle>? GetScheme(SqlColorPreset preset, bool darkBackground)
         {
-            if (!s_presets.TryGetValue(preset, out var variants))
+            if (!s_presets.TryGetValue(preset, out (Scheme Light, Scheme Dark) variants))
             {
                 return null;
             }

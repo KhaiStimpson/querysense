@@ -34,8 +34,8 @@ namespace SqlLense.Analyzers
 
         public static string? GetSnapshotPath(AnalyzerConfigOptions globalOptions, string? anySourceFilePath)
         {
-            var explicitPath = GetExplicitPath(globalOptions);
-            globalOptions.TryGetValue(SolutionDirProperty, out var solutionDir);
+            string? explicitPath = GetExplicitPath(globalOptions);
+            globalOptions.TryGetValue(SolutionDirProperty, out string? solutionDir);
 
             if (string.IsNullOrWhiteSpace(explicitPath) &&
                 (string.IsNullOrWhiteSpace(solutionDir) || solutionDir!.Contains("*Undefined*")))
@@ -49,7 +49,7 @@ namespace SqlLense.Analyzers
         public static DatabaseSchema? GetSchema(AnalyzerConfigOptions globalOptions, Compilation compilation)
         {
             string? firstFile = null;
-            foreach (var tree in compilation.SyntaxTrees)
+            foreach (SyntaxTree tree in compilation.SyntaxTrees)
             {
                 if (!string.IsNullOrEmpty(tree.FilePath))
                 {
@@ -63,8 +63,8 @@ namespace SqlLense.Analyzers
 
         /// <summary>The property's value, or its deprecated alias's when the property is unset or empty.</summary>
         private static string? Get(AnalyzerConfigOptions globalOptions, string property, string legacyProperty) =>
-            globalOptions.TryGetValue(property, out var value) && !string.IsNullOrWhiteSpace(value)
+            globalOptions.TryGetValue(property, out string? value) && !string.IsNullOrWhiteSpace(value)
                 ? value
-                : globalOptions.TryGetValue(legacyProperty, out var legacy) ? legacy : null;
+                : globalOptions.TryGetValue(legacyProperty, out string? legacy) ? legacy : null;
     }
 }

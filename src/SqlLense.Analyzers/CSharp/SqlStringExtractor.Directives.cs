@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 
 namespace SqlLense.Analyzers.CSharp
 {
@@ -26,7 +27,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>True when the text contains any ignore directive, in any case.</summary>
         public static bool ContainsIgnoreDirective(string text)
         {
-            foreach (var directive in IgnoreDirectives)
+            foreach (string directive in IgnoreDirectives)
             {
                 if (text.IndexOf(directive, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
@@ -52,8 +53,8 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         private static Directive GetDirectives(ExpressionSyntax root)
         {
-            var first = root.GetFirstToken();
-            var found = Scan(first.LeadingTrivia);
+            SyntaxToken first = root.GetFirstToken();
+            Directive found = Scan(first.LeadingTrivia);
 
             // Finding the previous token is a tree walk; only do it when a comment can be there.
             if (MayEndWithComment(first))
@@ -79,12 +80,12 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         private static bool MayEndWithComment(SyntaxToken token)
         {
-            if (token.SyntaxTree == null || !token.SyntaxTree.TryGetText(out var text))
+            if (token.SyntaxTree == null || !token.SyntaxTree.TryGetText(out SourceText? text))
             {
                 return true;
             }
 
-            var i = Math.Min(token.FullSpan.Start, text.Length) - 1;
+            int i = Math.Min(token.FullSpan.Start, text.Length) - 1;
             if (i >= 0 && text[i] == '\n')
             {
                 i--;
@@ -109,8 +110,8 @@ namespace SqlLense.Analyzers.CSharp
 
         private static Directive Scan(SyntaxTriviaList trivia)
         {
-            var found = Directive.None;
-            foreach (var t in trivia)
+            Directive found = Directive.None;
+            foreach (SyntaxTrivia t in trivia)
             {
                 if (t.IsKind(SyntaxKind.SingleLineCommentTrivia) || t.IsKind(SyntaxKind.MultiLineCommentTrivia))
                 {
@@ -123,7 +124,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static Directive Matches(SyntaxTrivia comment)
         {
-            var text = comment.ToString();
+            string text = comment.ToString();
             if (ContainsIgnoreDirective(text))
             {
                 return Directive.Ignore;
@@ -134,8 +135,8 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool IsLangSqlComment(string comment)
         {
-            var compact = new StringBuilder(comment.Length);
-            foreach (var c in comment)
+            StringBuilder compact = new StringBuilder(comment.Length);
+            foreach (char c in comment)
             {
                 if (!char.IsWhiteSpace(c))
                 {
@@ -143,7 +144,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
             }
 
-            var text = compact.ToString();
+            string text = compact.ToString();
             return text.Contains("lang=sql") || text.Contains("language=sql") || text.Contains("lang=tsql") || text.Contains("language=tsql");
         }
     }

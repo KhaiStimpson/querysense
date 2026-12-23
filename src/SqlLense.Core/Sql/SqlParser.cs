@@ -39,7 +39,7 @@ namespace SqlLense.Sql
         {
             get
             {
-                var tokens = _tokens;
+                IList<TSqlParserToken>? tokens = _tokens;
                 if (tokens == null)
                 {
                     tokens = SqlParser.Tokenize(Text);
@@ -71,8 +71,8 @@ namespace SqlLense.Sql
 
         public static SqlParseResult ParseUncached(string sql)
         {
-            using var reader = new StringReader(sql);
-            var fragment = Parser.Parse(reader, out var errors);
+            using StringReader reader = new StringReader(sql);
+            TSqlFragment fragment = Parser.Parse(reader, out IList<ParseError>? errors);
             if (errors is { Count: > 0 } && WithParenthesizedLists(sql) is { } tokens)
             {
                 fragment = Parser.Parse(tokens, out errors);
@@ -88,17 +88,17 @@ namespace SqlLense.Sql
         /// </summary>
         private static IList<TSqlParserToken>? WithParenthesizedLists(string sql)
         {
-            using var reader = new StringReader(sql);
-            var tokens = Parser.GetTokenStream(reader, out var errors);
+            using StringReader reader = new StringReader(sql);
+            IList<TSqlParserToken> tokens = Parser.GetTokenStream(reader, out IList<ParseError>? errors);
             if (tokens == null || errors is { Count: > 0 })
             {
                 return null;
             }
 
-            var result = new List<TSqlParserToken>(tokens.Count + 2);
-            var afterIn = false;
-            var found = false;
-            foreach (var token in tokens)
+            List<TSqlParserToken> result = new List<TSqlParserToken>(tokens.Count + 2);
+            bool afterIn = false;
+            bool found = false;
+            foreach (TSqlParserToken token in tokens)
             {
                 if (token.TokenType is TSqlTokenType.WhiteSpace or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
                 {
@@ -126,7 +126,7 @@ namespace SqlLense.Sql
 
         public static IList<TSqlParserToken> Tokenize(string sql)
         {
-            using var reader = new StringReader(sql);
+            using StringReader reader = new StringReader(sql);
             return Parser.GetTokenStream(reader, out _) ?? Array.Empty<TSqlParserToken>();
         }
 

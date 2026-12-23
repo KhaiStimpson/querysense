@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.Linq;
 using System.Threading;
@@ -9,6 +10,7 @@ using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Adornments;
 using Microsoft.VisualStudio.Utilities;
 using SqlLense.CodeFixes;
+using SqlLense.Schema;
 using SqlLense.Vsix.Options;
 
 namespace SqlLense.Vsix.Editor
@@ -36,40 +38,40 @@ namespace SqlLense.Vsix.Editor
                 return null;
             }
 
-            var point = session.GetTriggerPoint(_buffer.CurrentSnapshot);
+            SnapshotPoint? point = session.GetTriggerPoint(_buffer.CurrentSnapshot);
             if (point == null)
             {
                 return null;
             }
 
-            var snapshot = point.Value.Snapshot;
-            var regions = await SqlRegionCache.For(_buffer).GetForSnapshotAsync(snapshot, cancellationToken).ConfigureAwait(false);
+            ITextSnapshot snapshot = point.Value.Snapshot;
+            SqlRegionCache.Result? regions = await SqlRegionCache.For(_buffer).GetForSnapshotAsync(snapshot, cancellationToken).ConfigureAwait(false);
             if (regions == null || regions.Regions.FindAt(point.Value.Position) == null)
             {
                 return null;
             }
 
-            var schema = WorkspaceSchema.GetSchema(regions.Document);
+            DatabaseSchema? schema = WorkspaceSchema.GetSchema(regions.Document);
             if (schema == null)
             {
                 return null;
             }
 
-            var info = SqlEditorServices.GetQuickInfo(regions.Regions, point.Value.Position, schema);
+            SqlQuickInfo? info = SqlEditorServices.GetQuickInfo(regions.Regions, point.Value.Position, schema);
             if (info == null || info.Span.End > snapshot.Length)
             {
                 return null;
             }
 
-            var lines = info.Description.Split('\n');
-            var header = new ClassifiedTextElement(
+            string[] lines = info.Description.Split('\n');
+            ClassifiedTextElement header = new ClassifiedTextElement(
                 new ClassifiedTextRun(PredefinedClassificationTypeNames.Keyword, lines[0].Substring(0, lines[0].IndexOf(')') + 1)),
                 new ClassifiedTextRun(PredefinedClassificationTypeNames.Identifier, lines[0].Substring(lines[0].IndexOf(')') + 1)));
-            var body = lines.Skip(1).Select(line => (object)new ClassifiedTextElement(
+            IEnumerable<object> body = lines.Skip(1).Select(line => (object)new ClassifiedTextElement(
                 new ClassifiedTextRun(PredefinedClassificationTypeNames.NaturalLanguage, line)));
-            var content = new ContainerElement(ContainerElementStyle.Stacked, new object[] { header }.Concat(body));
+            ContainerElement content = new ContainerElement(ContainerElementStyle.Stacked, new object[] { header }.Concat(body));
 
-            var applicableTo = snapshot.CreateTrackingSpan(info.Span.Start, info.Span.Length, SpanTrackingMode.EdgeInclusive);
+            ITrackingSpan applicableTo = snapshot.CreateTrackingSpan(info.Span.Start, info.Span.Length, SpanTrackingMode.EdgeInclusive);
             return new QuickInfoItem(applicableTo, content);
         }
 

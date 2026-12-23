@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 
 namespace SqlLense.Sql
@@ -117,14 +118,14 @@ namespace SqlLense.Sql
         /// <summary>Formats <paramref name="sql"/>, or returns null when it does not parse or uses Dapper lists (<c>IN @ids</c>).</summary>
         public static SqlFormatResult? Format(string sql, SqlFormatOptions? options = null, string newLine = "\r\n")
         {
-            var parse = SqlParser.Parse(sql);
+            SqlParseResult parse = SqlParser.Parse(sql);
             if (parse.HasErrors || parse.HasListParameters || parse.Fragment == null)
             {
                 return null;
             }
 
-            var generator = new Sql170ScriptGenerator((options ?? SqlFormatOptions.Current).ToGeneratorOptions());
-            generator.GenerateScript(parse.Fragment, out var script);
+            Sql170ScriptGenerator generator = new Sql170ScriptGenerator((options ?? SqlFormatOptions.Current).ToGeneratorOptions());
+            generator.GenerateScript(parse.Fragment, out string? script);
             if (string.IsNullOrWhiteSpace(script))
             {
                 return null;
@@ -136,14 +137,14 @@ namespace SqlLense.Sql
                 script = RemoveSemicolons(script);
             }
 
-            var text = NormalizeNewLines(script.Trim(), newLine);
+            string text = NormalizeNewLines(script.Trim(), newLine);
             return new SqlFormatResult(text, CountComments(text) < CountComments(sql));
         }
 
         private static string RemoveSemicolons(string script)
         {
-            var sb = new System.Text.StringBuilder(script.Length);
-            foreach (var token in SqlParser.Tokenize(script))
+            StringBuilder sb = new System.Text.StringBuilder(script.Length);
+            foreach (TSqlParserToken token in SqlParser.Tokenize(script))
             {
                 if (token.TokenType != TSqlTokenType.Semicolon && token.TokenType != TSqlTokenType.EndOfFile)
                 {
@@ -161,7 +162,7 @@ namespace SqlLense.Sql
         public static string NormalizeNewLines(string text, string newLine)
         {
             // Not trimming line ends: a line can end inside a multi-line SQL string literal.
-            var normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
+            string normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
             return newLine == "\n" ? normalized : normalized.Replace("\n", newLine);
         }
     }

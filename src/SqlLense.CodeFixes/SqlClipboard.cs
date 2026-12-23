@@ -30,7 +30,7 @@ namespace SqlLense.CodeFixes
             }
 
             // Another process may hold the clipboard for a moment.
-            for (var attempt = 0; attempt < 10; attempt++)
+            for (int attempt = 0; attempt < 10; attempt++)
             {
                 if (OpenClipboard(IntPtr.Zero))
                 {
@@ -54,14 +54,14 @@ namespace SqlLense.CodeFixes
 
         private static bool SetUnicodeText(string text)
         {
-            var bytes = (text.Length + 1) * 2;
-            var handle = GlobalAlloc(GmemMoveable, (UIntPtr)bytes);
+            int bytes = (text.Length + 1) * 2;
+            IntPtr handle = GlobalAlloc(GmemMoveable, (UIntPtr)bytes);
             if (handle == IntPtr.Zero)
             {
                 return false;
             }
 
-            var target = GlobalLock(handle);
+            IntPtr target = GlobalLock(handle);
             if (target == IntPtr.Zero)
             {
                 GlobalFree(handle);

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -17,7 +18,7 @@ internal static class AnalyzerHarness
 {
     private static readonly Lazy<string> s_schemaPath = new(() =>
     {
-        var path = Path.Combine(Path.GetTempPath(), "sqllense-tests-" + Guid.NewGuid().ToString("N") + ".json");
+        string path = Path.Combine(Path.GetTempPath(), "sqllense-tests-" + Guid.NewGuid().ToString("N") + ".json");
         SchemaSnapshotSerializer.Save(TestSchema.Shop, path);
         return path;
     });
@@ -50,8 +51,8 @@ internal static class AnalyzerHarness
     public static Document CreateDocument(
         string source, string schemaProperty = SchemaResolver.SchemaPathProperty, LanguageVersion version = LanguageVersion.Latest)
     {
-        var workspace = new AdhocWorkspace(s_host);
-        var project = workspace.AddProject(ProjectInfo.Create(
+        AdhocWorkspace workspace = new AdhocWorkspace(s_host);
+        Project project = workspace.AddProject(ProjectInfo.Create(
                 ProjectId.CreateNewId(), VersionStamp.Create(), "Test", "Test", LanguageNames.CSharp,
                 filePath: "/test/Test.csproj",
                 metadataReferences: References,
@@ -71,12 +72,12 @@ internal static class AnalyzerHarness
 
     public static async Task<ImmutableArray<Diagnostic>> GetDiagnosticsAsync(string source, bool withSchema = true)
     {
-        var compilation = Compile(source);
-        var compileErrors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        CSharpCompilation compilation = Compile(source);
+        List<Diagnostic> compileErrors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(compileErrors.Count == 0, "Test source does not compile:\n" + string.Join("\n", compileErrors));
 
-        var exceptions = new List<Exception>();
-        var diagnostics = await compilation
+        List<Exception> exceptions = new List<Exception>();
+        ImmutableArray<Diagnostic> diagnostics = await compilation
             .WithAnalyzers(
                 ImmutableArray.Create<DiagnosticAnalyzer>(new SqlLenseAnalyzer()),
                 new CompilationWithAnalyzersOptions(Options(withSchema), (ex, _, _) => exceptions.Add(ex), concurrentAnalysis: true, logAnalyzerExecutionTime: false))
@@ -94,11 +95,11 @@ internal static class AnalyzerHarness
 
     public static async Task VerifyAsync(string markup, bool withSchema, params string[] ids)
     {
-        var (source, spans) = ParseMarkup(markup);
-        var diagnostics = await GetDiagnosticsAsync(source, withSchema);
-        var actual = diagnostics.Select(d => $"{d.Id} '{source.Substring(d.Location.SourceSpan.Start, d.Location.SourceSpan.Length)}' {d.GetMessage()}").ToList();
+        (string source, List<TextSpan> spans) = ParseMarkup(markup);
+        ImmutableArray<Diagnostic> diagnostics = await GetDiagnosticsAsync(source, withSchema);
+        List<string> actual = diagnostics.Select(d => $"{d.Id} '{source.Substring(d.Location.SourceSpan.Start, d.Location.SourceSpan.Length)}' {d.GetMessage()}").ToList();
         Assert.True(spans.Count == diagnostics.Length, $"Expected {spans.Count} diagnostics, got:\n{string.Join("\n", actual)}");
-        for (var i = 0; i < spans.Count; i++)
+        for (int i = 0; i < spans.Count; i++)
         {
             Assert.True(spans[i] == diagnostics[i].Location.SourceSpan,
                 $"Diagnostic {i}: expected '{source.Substring(spans[i].Start, spans[i].Length)}' but got {actual[i]}");
@@ -111,10 +112,10 @@ internal static class AnalyzerHarness
 
     public static (string Source, List<TextSpan> Spans) ParseMarkup(string markup)
     {
-        var spans = new List<TextSpan>();
-        var sb = new System.Text.StringBuilder();
-        var starts = new Stack<int>();
-        for (var i = 0; i < markup.Length; i++)
+        List<TextSpan> spans = new List<TextSpan>();
+        StringBuilder sb = new System.Text.StringBuilder();
+        Stack<int> starts = new Stack<int>();
+        for (int i = 0; i < markup.Length; i++)
         {
             if (markup[i] == '[' && i + 1 < markup.Length && markup[i + 1] == '|')
             {
@@ -123,7 +124,7 @@ internal static class AnalyzerHarness
             }
             else if (markup[i] == '|' && i + 1 < markup.Length && markup[i + 1] == ']')
             {
-                var start = starts.Pop();
+                int start = starts.Pop();
                 spans.Add(TextSpan.FromBounds(start, sb.Length));
                 i++;
             }

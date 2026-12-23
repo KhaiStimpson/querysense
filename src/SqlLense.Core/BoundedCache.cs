@@ -23,12 +23,12 @@ namespace SqlLense
 
         public TValue GetOrAdd(TKey key, Func<TKey, TValue> factory)
         {
-            if (_items.TryGetValue(key, out var existing))
+            if (_items.TryGetValue(key, out TValue? existing))
             {
                 return existing;
             }
 
-            var value = factory(key);
+            TValue value = factory(key);
             if (_items.Count >= _capacity)
             {
                 _items.Clear();

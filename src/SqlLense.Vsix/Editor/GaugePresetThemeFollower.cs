@@ -33,7 +33,7 @@ namespace SqlLense.Vsix.Editor
         public static GaugePresetThemeFollower Start(IEditorFormatMapService editorFormatMaps)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var follower = new GaugePresetThemeFollower(editorFormatMaps.GetEditorFormatMap("text"));
+            GaugePresetThemeFollower follower = new GaugePresetThemeFollower(editorFormatMaps.GetEditorFormatMap("text"));
             follower.SeedGaugeDefault();
             follower.ReapplyIfThemeChanged();
             follower._editorFormatMap.FormatMappingChanged += follower.OnFormatMappingChanged;
@@ -54,7 +54,7 @@ namespace SqlLense.Vsix.Editor
 
             try
             {
-                var last = SqlLenseSettings.LastAppliedPreset;
+                SqlColorPreset last = SqlLenseSettings.LastAppliedPreset;
                 if ((last == SqlColorPreset.Custom || last == SqlColorPreset.SqlLense) &&
                     !SystemParameters.HighContrast &&
                     SqlColorPresetApplier.HasOnlyOriginalDefaults())
@@ -101,7 +101,7 @@ namespace SqlLense.Vsix.Editor
                 return;
             }
 
-            var dark = SqlAliasClassifications.GetBackground(_editorFormatMap).IsDark;
+            bool dark = SqlAliasClassifications.GetBackground(_editorFormatMap).IsDark;
             if (dark == _dark)
             {
                 return;

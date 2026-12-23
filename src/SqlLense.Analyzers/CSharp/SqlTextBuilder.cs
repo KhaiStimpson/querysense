@@ -45,9 +45,9 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Adds a string expression: a literal, interpolation, concatenation, format call or operand.</summary>
         public void AddExpression(ExpressionSyntax expression, bool skipFirstLeaf = false)
         {
-            var leaves = new List<ExpressionSyntax>(4);
+            List<ExpressionSyntax> leaves = new List<ExpressionSyntax>(4);
             SqlStringExtractor.CollectLeaves(expression, leaves);
-            for (var i = skipFirstLeaf ? 1 : 0; i < leaves.Count; i++)
+            for (int i = skipFirstLeaf ? 1 : 0; i < leaves.Count; i++)
             {
                 AddLeaf(leaves[i]);
             }
@@ -56,14 +56,14 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Adds the expansion of <c>receiver.AppendFormat(format, args...)</c> or <c>string.Format</c>.</summary>
         public void AddFormatCall(InvocationExpressionSyntax invocation, int formatIndex, bool substituteArguments)
         {
-            var arguments = invocation.ArgumentList.Arguments;
+            SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
             if (formatIndex >= arguments.Count)
             {
                 AddPlaceholder(invocation.Span);
                 return;
             }
 
-            var format = SqlStringExtractor.SkipParentheses(arguments[formatIndex].Expression);
+            ExpressionSyntax format = SqlStringExtractor.SkipParentheses(arguments[formatIndex].Expression);
             if (format is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression))
             {
                 AddFormatLiteral(literal, invocation, formatIndex, substituteArguments);
@@ -89,13 +89,13 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var sb = new StringBuilder();
-            var segments = new List<SqlSourceMap.Segment>(_parts.Count);
-            var placeholderIndex = 0;
-            for (var i = 0; i < _parts.Count; i++)
+            StringBuilder sb = new StringBuilder();
+            List<SqlSourceMap.Segment> segments = new List<SqlSourceMap.Segment>(_parts.Count);
+            int placeholderIndex = 0;
+            for (int i = 0; i < _parts.Count; i++)
             {
-                var part = _parts[i];
-                var start = sb.Length;
+                Part part = _parts[i];
+                int start = sb.Length;
                 if (part.IsLiteral)
                 {
                     sb.Append(part.Text);
@@ -104,7 +104,7 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                var text = part.Text ?? Placeholder(sb, NextText(i), placeholderIndex++);
+                string text = part.Text ?? Placeholder(sb, NextText(i), placeholderIndex++);
                 sb.Append(text);
                 segments.Add(SqlSourceMap.Segment.Opaque(start, text.Length, part.Span, part.Group, part.ReportedElsewhere));
             }
@@ -127,7 +127,7 @@ namespace SqlLense.Analyzers.CSharp
                         return;
                     }
 
-                    if (SqlStringExtractor.TryGetFormatCall(literal, out var call, out var formatIndex, out var substitute))
+                    if (SqlStringExtractor.TryGetFormatCall(literal, out InvocationExpressionSyntax? call, out int formatIndex, out bool substitute))
                     {
                         AddFormatLiteral(literal, call, formatIndex, substitute);
                     }
@@ -146,12 +146,12 @@ namespace SqlLense.Analyzers.CSharp
                     AddInterpolated(interpolated);
                     return;
 
-                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringFormat(invocation, out var index):
+                case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringFormat(invocation, out int index):
                     AddFormatCall(invocation, index, substituteArguments: true);
                     return;
 
                 case InvocationExpressionSyntax invocation when SqlStringExtractor.IsStringConcat(invocation):
-                    foreach (var argument in invocation.ArgumentList.Arguments)
+                    foreach (ArgumentSyntax argument in invocation.ArgumentList.Arguments)
                     {
                         AddExpression(argument.Expression);
                     }
@@ -170,9 +170,9 @@ namespace SqlLense.Analyzers.CSharp
 
         private void AddInterpolated(InterpolatedStringExpressionSyntax interpolated)
         {
-            var flavor = SqlStringExtractor.FlavorOf(interpolated.StringStartToken);
-            var doubledBraces = flavor != LiteralFlavor.Raw;
-            foreach (var content in interpolated.Contents)
+            LiteralFlavor flavor = SqlStringExtractor.FlavorOf(interpolated.StringStartToken);
+            bool doubledBraces = flavor != LiteralFlavor.Raw;
+            foreach (InterpolatedStringContentSyntax content in interpolated.Contents)
             {
                 if (content is InterpolatedStringTextSyntax text)
                 {
@@ -198,10 +198,10 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         private void AddFormatLiteral(LiteralExpressionSyntax literal, InvocationExpressionSyntax? invocation, int formatIndex, bool substituteArguments)
         {
-            var token = literal.Token;
-            var value = token.ValueText;
-            var flavor = SqlStringExtractor.FlavorOf(token);
-            var isFormatCall = invocation != null;
+            SyntaxToken token = literal.Token;
+            string value = token.ValueText;
+            LiteralFlavor flavor = SqlStringExtractor.FlavorOf(token);
+            bool isFormatCall = invocation != null;
             if ((isFormatCall ? value.IndexOf('{') < 0 && value.IndexOf('}') < 0 : !CompositeFormat.MayContainHole(value)) ||
                 !CompositeFormat.TryParse(value, _formatItems ??= new List<CompositeFormat.Item>()))
             {
@@ -209,7 +209,7 @@ namespace SqlLense.Analyzers.CSharp
                 return;
             }
 
-            var items = _formatItems;
+            List<CompositeFormat.Item> items = _formatItems;
             if (!isFormatCall && !HasHole(items))
             {
                 AddLiteral(token, value, flavor, false, 0, null);
@@ -219,18 +219,18 @@ namespace SqlLense.Analyzers.CSharp
             // Take the list: operands may be inlined recursively, and those need a list of their own.
             _formatItems = null;
             int[]? offsets = null;
-            foreach (var item in items)
+            foreach (CompositeFormat.Item item in items)
             {
                 if (!item.IsHole)
                 {
-                    var contiguous = item.End - item.Start == item.Text!.Length;
+                    bool contiguous = item.End - item.Start == item.Text!.Length;
                     AddLiteral(token, item.Text, flavor, false, contiguous ? item.Start : 0, contiguous ? null : item.ValueMap);
                     continue;
                 }
 
                 offsets ??= SqlSourceMap.ComputeTokenOffsets(token, flavor, doubledBraces: false);
-                var span = TextSpan.FromBounds(token.SpanStart + offsets[item.Start], token.SpanStart + offsets[item.End]);
-                var argumentIndex = formatIndex + 1 + item.ArgumentIndex;
+                TextSpan span = TextSpan.FromBounds(token.SpanStart + offsets[item.Start], token.SpanStart + offsets[item.End]);
+                int argumentIndex = formatIndex + 1 + item.ArgumentIndex;
                 if (substituteArguments && invocation != null && argumentIndex < invocation.ArgumentList.Arguments.Count)
                 {
                     AddOperand(invocation.ArgumentList.Arguments[argumentIndex].Expression, span);
@@ -246,7 +246,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool HasHole(List<CompositeFormat.Item> items)
         {
-            foreach (var item in items)
+            foreach (CompositeFormat.Item item in items)
             {
                 if (item.IsHole)
                 {
@@ -262,7 +262,7 @@ namespace SqlLense.Analyzers.CSharp
         {
             if (_semanticModel != null)
             {
-                var constant = _semanticModel.GetConstantValue(operand, _cancellationToken);
+                Optional<object?> constant = _semanticModel.GetConstantValue(operand, _cancellationToken);
                 if (constant.HasValue && constant.Value is string text)
                 {
                     AddText(text, span);
@@ -272,11 +272,11 @@ namespace SqlLense.Analyzers.CSharp
 
             if (operand is IdentifierNameSyntax identifier &&
                 _depth + _inlineDepth < MaxInlineDepth &&
-                SqlStringFlow.TryFindInlinableLocal(identifier, out var initializer) &&
+                SqlStringFlow.TryFindInlinableLocal(identifier, out ExpressionSyntax? initializer) &&
                 !SqlStringExtractor.IsIgnored(initializer))
             {
-                var savedGroup = _group;
-                var savedReported = _reportedElsewhere;
+                int savedGroup = _group;
+                bool savedReported = _reportedElsewhere;
                 _group = ++_nextGroup;
                 _reportedElsewhere |= SqlStringExtractor.IsAnalyzedOnItsOwn(initializer, _semanticModel, _depth + _inlineDepth + 1, _cancellationToken);
                 _inlineDepth++;
@@ -292,9 +292,9 @@ namespace SqlLense.Analyzers.CSharp
 
         private string? NextText(int index)
         {
-            for (var i = index + 1; i < _parts.Count; i++)
+            for (int i = index + 1; i < _parts.Count; i++)
             {
-                var text = _parts[i].Text;
+                string? text = _parts[i].Text;
                 if (text == null || text.Length > 0)
                 {
                     return text;
@@ -312,9 +312,9 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         internal static string Placeholder(StringBuilder before, string? after, int index)
         {
-            var previous = LastNonWhitespace(before);
-            var next = after == null ? '\0' : FirstNonWhitespace(after);
-            var name = SqlEngine.PlaceholderMarker + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            char previous = LastNonWhitespace(before);
+            char next = after == null ? '\0' : FirstNonWhitespace(after);
+            string name = SqlEngine.PlaceholderMarker + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             if (InsideQuotes(before))
             {
@@ -337,8 +337,8 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool InsideQuotes(StringBuilder sb)
         {
-            var quotes = 0;
-            for (var i = 0; i < sb.Length; i++)
+            int quotes = 0;
+            for (int i = 0; i < sb.Length; i++)
             {
                 if (sb[i] == '\'')
                 {
@@ -351,7 +351,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static char LastNonWhitespace(StringBuilder sb)
         {
-            for (var i = sb.Length - 1; i >= 0; i--)
+            for (int i = sb.Length - 1; i >= 0; i--)
             {
                 if (!char.IsWhiteSpace(sb[i]))
                 {
@@ -364,7 +364,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static char FirstNonWhitespace(string text)
         {
-            foreach (var c in text)
+            foreach (char c in text)
             {
                 if (!char.IsWhiteSpace(c))
                 {
@@ -377,19 +377,19 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool EndsWithWord(StringBuilder sb, string word)
         {
-            var end = sb.Length;
+            int end = sb.Length;
             while (end > 0 && char.IsWhiteSpace(sb[end - 1]))
             {
                 end--;
             }
 
-            var start = end - word.Length;
+            int start = end - word.Length;
             if (start < 0 || (start > 0 && char.IsLetterOrDigit(sb[start - 1])))
             {
                 return false;
             }
 
-            for (var i = 0; i < word.Length; i++)
+            for (int i = 0; i < word.Length; i++)
             {
                 if (char.ToUpperInvariant(sb[start + i]) != word[i])
                 {

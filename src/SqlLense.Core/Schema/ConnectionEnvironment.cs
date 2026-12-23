@@ -12,9 +12,9 @@ namespace SqlLense.Schema
 
         public static string? GetConnectionString()
         {
-            foreach (var variable in new[] { Variable, LegacyVariable })
+            foreach (string variable in new[] { Variable, LegacyVariable })
             {
-                var value = Environment.GetEnvironmentVariable(variable);
+                string value = Environment.GetEnvironmentVariable(variable);
                 if (!string.IsNullOrWhiteSpace(value))
                 {
                     return value;

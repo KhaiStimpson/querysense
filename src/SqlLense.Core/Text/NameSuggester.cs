@@ -14,18 +14,18 @@ namespace SqlLense.Text
             }
 
             // Allow roughly one edit per three characters, at least one and at most three.
-            var threshold = Math.Min(3, Math.Max(1, name.Length / 3));
-            var best = new List<(string Name, int Distance)>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int threshold = Math.Min(3, Math.Max(1, name.Length / 3));
+            List<(string Name, int Distance)> best = new List<(string Name, int Distance)>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var candidate in candidates)
+            foreach (string candidate in candidates)
             {
                 if (candidate.Length == 0 || Math.Abs(candidate.Length - name.Length) > threshold || !seen.Add(candidate))
                 {
                     continue;
                 }
 
-                var distance = Distance(name, candidate, threshold);
+                int distance = Distance(name, candidate, threshold);
                 if (distance <= threshold && !string.Equals(candidate, name, StringComparison.Ordinal))
                 {
                     best.Add((candidate, distance));
@@ -41,9 +41,9 @@ namespace SqlLense.Text
                 ? a.Distance.CompareTo(b.Distance)
                 : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
 
-            var count = Math.Min(maxResults, best.Count);
-            var result = new string[count];
-            for (var i = 0; i < count; i++)
+            int count = Math.Min(maxResults, best.Count);
+            string[] result = new string[count];
+            for (int i = 0; i < count; i++)
             {
                 result[i] = best[i].Name;
             }
@@ -54,26 +54,26 @@ namespace SqlLense.Text
         /// <summary>Optimal string alignment distance, bailing out early once it exceeds <paramref name="max"/>.</summary>
         internal static int Distance(string a, string b, int max)
         {
-            var n = a.Length;
-            var m = b.Length;
-            var prev2 = new int[m + 1];
-            var prev = new int[m + 1];
-            var curr = new int[m + 1];
-            for (var j = 0; j <= m; j++)
+            int n = a.Length;
+            int m = b.Length;
+            int[] prev2 = new int[m + 1];
+            int[] prev = new int[m + 1];
+            int[] curr = new int[m + 1];
+            for (int j = 0; j <= m; j++)
             {
                 prev[j] = j;
             }
 
-            for (var i = 1; i <= n; i++)
+            for (int i = 1; i <= n; i++)
             {
                 curr[0] = i;
-                var rowMin = curr[0];
-                var ca = char.ToUpperInvariant(a[i - 1]);
-                for (var j = 1; j <= m; j++)
+                int rowMin = curr[0];
+                char ca = char.ToUpperInvariant(a[i - 1]);
+                for (int j = 1; j <= m; j++)
                 {
-                    var cb = char.ToUpperInvariant(b[j - 1]);
-                    var cost = ca == cb ? 0 : 1;
-                    var value = Math.Min(Math.Min(prev[j] + 1, curr[j - 1] + 1), prev[j - 1] + cost);
+                    char cb = char.ToUpperInvariant(b[j - 1]);
+                    int cost = ca == cb ? 0 : 1;
+                    int value = Math.Min(Math.Min(prev[j] + 1, curr[j - 1] + 1), prev[j - 1] + cost);
                     if (i > 1 && j > 1 && ca == char.ToUpperInvariant(b[j - 2]) && char.ToUpperInvariant(a[i - 2]) == cb)
                     {
                         value = Math.Min(value, prev2[j - 2] + 1);
@@ -91,7 +91,7 @@ namespace SqlLense.Text
                     return max + 1;
                 }
 
-                var tmp = prev2;
+                int[] tmp = prev2;
                 prev2 = prev;
                 prev = curr;
                 curr = tmp;

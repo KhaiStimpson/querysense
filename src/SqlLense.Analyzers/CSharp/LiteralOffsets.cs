@@ -33,16 +33,16 @@ namespace SqlLense.Analyzers.CSharp
         /// <param name="doubledBraces">True for interpolated text, where <c>{{</c>/<c>}}</c> are escapes.</param>
         public static int[] Compute(string value, string source, int contentStart, int contentEnd, LiteralFlavor flavor, bool doubledBraces)
         {
-            var offsets = new int[value.Length + 1];
-            var ok = flavor == LiteralFlavor.Raw
+            int[] offsets = new int[value.Length + 1];
+            bool ok = flavor == LiteralFlavor.Raw
                 ? AlignGreedy(value, source, contentStart, contentEnd, offsets)
                 : Scan(value, source, contentStart, contentEnd, flavor, doubledBraces, offsets);
 
             if (!ok)
             {
                 // Unexpected shape: degrade to a proportional mapping inside the content rather than fail.
-                var span = Math.Max(0, contentEnd - contentStart);
-                for (var i = 0; i <= value.Length; i++)
+                int span = Math.Max(0, contentEnd - contentStart);
+                for (int i = 0; i <= value.Length; i++)
                 {
                     offsets[i] = contentStart + (value.Length == 0 ? 0 : (int)((long)span * i / value.Length));
                 }
@@ -53,8 +53,8 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool Scan(string value, string source, int start, int end, LiteralFlavor flavor, bool doubledBraces, int[] offsets)
         {
-            var j = start;
-            var i = 0;
+            int j = start;
+            int i = 0;
             while (i < value.Length)
             {
                 if (j >= end)
@@ -62,9 +62,9 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
-                var c = source[j];
+                char c = source[j];
                 int consumed;
-                var produced = 1;
+                int produced = 1;
 
                 if (flavor == LiteralFlavor.Regular && c == '\\' && j + 1 < end)
                 {
@@ -76,7 +76,7 @@ namespace SqlLense.Analyzers.CSharp
                         case 'U':
                             consumed = 10;
                             if (j + 10 <= end &&
-                                uint.TryParse(source.Substring(j + 2, 8), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var codePoint) &&
+                                uint.TryParse(source.Substring(j + 2, 8), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out uint codePoint) &&
                                 codePoint > 0xFFFF)
                             {
                                 produced = 2;
@@ -109,7 +109,7 @@ namespace SqlLense.Analyzers.CSharp
                     consumed = 1;
                 }
 
-                for (var k = 0; k < produced && i < value.Length; k++)
+                for (int k = 0; k < produced && i < value.Length; k++)
                 {
                     offsets[i++] = j;
                 }
@@ -127,8 +127,8 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         private static bool AlignGreedy(string value, string source, int start, int end, int[] offsets)
         {
-            var j = start;
-            for (var i = 0; i < value.Length; i++)
+            int j = start;
+            for (int i = 0; i < value.Length; i++)
             {
                 while (j < end && source[j] != value[i])
                 {

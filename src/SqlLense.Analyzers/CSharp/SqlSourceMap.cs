@@ -21,9 +21,9 @@ namespace SqlLense.Analyzers.CSharp
             _segments = segments;
             if (segments.Count > 0)
             {
-                var start = int.MaxValue;
-                var end = 0;
-                foreach (var segment in segments)
+                int start = int.MaxValue;
+                int end = 0;
+                foreach (Segment segment in segments)
                 {
                     start = Math.Min(start, segment.SourceSpan.Start);
                     end = Math.Max(end, segment.SourceSpan.End);
@@ -47,10 +47,10 @@ namespace SqlLense.Analyzers.CSharp
                 return default;
             }
 
-            var start = MapPosition(sqlStart, isEnd: false);
-            var endOffset = sqlStart + Math.Max(sqlLength, 0);
-            var first = FindSegment(sqlStart);
-            var last = FindSegment(endOffset > 0 ? endOffset - 1 : endOffset);
+            int start = MapPosition(sqlStart, isEnd: false);
+            int endOffset = sqlStart + Math.Max(sqlLength, 0);
+            Segment? first = FindSegment(sqlStart);
+            Segment? last = FindSegment(endOffset > 0 ? endOffset - 1 : endOffset);
             int end;
             if (first != null && last != null && first.Group != last.Group)
             {
@@ -70,17 +70,17 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public bool IsReportedElsewhere(int sqlOffset)
         {
-            var segment = FindSegment(sqlOffset);
+            Segment? segment = FindSegment(sqlOffset);
             return segment != null && segment.ReportedElsewhere;
         }
 
         private int LastSourceEndInGroup(Segment first)
         {
-            var index = _segments.IndexOf(first);
-            var end = first.IsLiteral ? first.SourceSpan.Start + first.GetOffsets()[first.SqlLength] : first.SourceSpan.End;
-            for (var i = index + 1; i < _segments.Count && _segments[i].Group == first.Group; i++)
+            int index = _segments.IndexOf(first);
+            int end = first.IsLiteral ? first.SourceSpan.Start + first.GetOffsets()[first.SqlLength] : first.SourceSpan.End;
+            for (int i = index + 1; i < _segments.Count && _segments[i].Group == first.Group; i++)
             {
-                var s = _segments[i];
+                Segment s = _segments[i];
                 end = s.IsLiteral ? s.SourceSpan.Start + s.GetOffsets()[s.SqlLength] : s.SourceSpan.End;
             }
 
@@ -94,16 +94,16 @@ namespace SqlLense.Analyzers.CSharp
         public bool TryMapWithinLiteral(int sqlStart, int sqlLength, out TextSpan span)
         {
             span = default;
-            var segment = FindSegment(sqlStart);
+            Segment? segment = FindSegment(sqlStart);
             if (segment == null || !segment.IsLiteral || segment.ReportedElsewhere || sqlLength <= 0 ||
                 sqlStart + sqlLength > segment.SqlStart + segment.SqlLength)
             {
                 return false;
             }
 
-            var offsets = segment.GetOffsets();
-            var start = segment.SourceSpan.Start + offsets[sqlStart - segment.SqlStart];
-            var end = segment.SourceSpan.Start + offsets[sqlStart - segment.SqlStart + sqlLength];
+            int[] offsets = segment.GetOffsets();
+            int start = segment.SourceSpan.Start + offsets[sqlStart - segment.SqlStart];
+            int end = segment.SourceSpan.Start + offsets[sqlStart - segment.SqlStart + sqlLength];
             if (end <= start)
             {
                 return false;
@@ -119,21 +119,21 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public int MapToSql(int sourcePosition)
         {
-            foreach (var segment in _segments)
+            foreach (Segment segment in _segments)
             {
                 if (!segment.IsLiteral || sourcePosition < segment.SourceSpan.Start || sourcePosition > segment.SourceSpan.End)
                 {
                     continue;
                 }
 
-                var offsets = segment.GetOffsets();
-                var relative = sourcePosition - segment.SourceSpan.Start;
+                int[] offsets = segment.GetOffsets();
+                int relative = sourcePosition - segment.SourceSpan.Start;
 
                 // First value index whose source offset is >= the position.
                 int lo = 0, hi = offsets.Length - 1;
                 while (lo < hi)
                 {
-                    var mid = (lo + hi) >> 1;
+                    int mid = (lo + hi) >> 1;
                     if (offsets[mid] < relative)
                     {
                         lo = mid + 1;
@@ -162,16 +162,16 @@ namespace SqlLense.Analyzers.CSharp
 
         private int MapPosition(int sqlOffset, bool isEnd)
         {
-            var segment = FindSegment(isEnd && sqlOffset > 0 ? sqlOffset - 1 : sqlOffset) ?? _segments[_segments.Count - 1];
+            Segment segment = FindSegment(isEnd && sqlOffset > 0 ? sqlOffset - 1 : sqlOffset) ?? _segments[_segments.Count - 1];
             if (!segment.IsLiteral)
             {
                 return isEnd ? segment.SourceSpan.End : segment.SourceSpan.Start;
             }
 
-            var offsets = segment.GetOffsets();
+            int[] offsets = segment.GetOffsets();
             // offsets[i + 1] is where character i's (possibly multi-character) escape ends, so the same
             // lookup serves both as a start and as an end position.
-            var local = Math.Max(0, Math.Min(sqlOffset - segment.SqlStart, segment.SqlLength));
+            int local = Math.Max(0, Math.Min(sqlOffset - segment.SqlStart, segment.SqlLength));
             return segment.SourceSpan.Start + offsets[local];
         }
 
@@ -180,8 +180,8 @@ namespace SqlLense.Analyzers.CSharp
             int lo = 0, hi = _segments.Count - 1;
             while (lo <= hi)
             {
-                var mid = (lo + hi) >> 1;
-                var s = _segments[mid];
+                int mid = (lo + hi) >> 1;
+                Segment s = _segments[mid];
                 if (sqlOffset < s.SqlStart)
                 {
                     hi = mid - 1;
@@ -255,7 +255,7 @@ namespace SqlLense.Analyzers.CSharp
             /// <summary>Offsets relative to <see cref="SourceSpan"/>.Start, one per SQL char plus an end offset.</summary>
             public int[] GetOffsets()
             {
-                var offsets = _offsets;
+                int[]? offsets = _offsets;
                 if (offsets != null)
                 {
                     return offsets;
@@ -264,8 +264,8 @@ namespace SqlLense.Analyzers.CSharp
                 offsets = ComputeTokenOffsets(_token, _flavor, _doubledBraces);
                 if (_valueMap != null)
                 {
-                    var mapped = new int[SqlLength + 1];
-                    for (var i = 0; i <= SqlLength; i++)
+                    int[] mapped = new int[SqlLength + 1];
+                    for (int i = 0; i <= SqlLength; i++)
                     {
                         mapped[i] = offsets[Math.Min(_valueMap[i], offsets.Length - 1)];
                     }
@@ -274,7 +274,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
                 else if (_valueStart != 0 || SqlLength + 1 != offsets.Length)
                 {
-                    var sliced = new int[SqlLength + 1];
+                    int[] sliced = new int[SqlLength + 1];
                     Array.Copy(offsets, _valueStart, sliced, 0, Math.Min(sliced.Length, offsets.Length - _valueStart));
                     offsets = sliced;
                 }
@@ -287,8 +287,8 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Source offsets (relative to the token start) of each value character, plus an end offset.</summary>
         internal static int[] ComputeTokenOffsets(SyntaxToken token, LiteralFlavor flavor, bool doubledBraces)
         {
-            var text = token.Text;
-            GetContentBounds(token, text, out var contentStart, out var contentEnd);
+            string text = token.Text;
+            GetContentBounds(token, text, out int contentStart, out int contentEnd);
             return LiteralOffsets.Compute(token.ValueText, text, contentStart, contentEnd, flavor, doubledBraces);
         }
 
@@ -304,7 +304,7 @@ namespace SqlLense.Analyzers.CSharp
                     break;
                 case SyntaxKind.SingleLineRawStringLiteralToken:
                 case SyntaxKind.MultiLineRawStringLiteralToken:
-                    var quotes = 0;
+                    int quotes = 0;
                     while (quotes < text.Length && text[quotes] == '"')
                     {
                         quotes++;

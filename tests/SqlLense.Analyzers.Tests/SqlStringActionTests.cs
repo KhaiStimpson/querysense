@@ -26,39 +26,39 @@ public class SqlStringActionTests
 
     private static async Task<List<CodeAction>> GetActionsAsync(Document document, string source, string at)
     {
-        var position = source.Replace("\r\n", "\n").IndexOf(at, StringComparison.Ordinal);
+        int position = source.Replace("\r\n", "\n").IndexOf(at, StringComparison.Ordinal);
         Assert.True(position >= 0, "Marker not found: " + at);
-        var actions = new List<CodeAction>();
-        var context = new CodeRefactoringContext(document, new TextSpan(position, 0), actions.Add, CancellationToken.None);
+        List<CodeAction> actions = new List<CodeAction>();
+        CodeRefactoringContext context = new CodeRefactoringContext(document, new TextSpan(position, 0), actions.Add, CancellationToken.None);
         await new SqlStringRefactoringProvider().ComputeRefactoringsAsync(context);
         return actions;
     }
 
     private static async Task<string> ApplyAsync(string source, string at, string title, LanguageVersion version = LanguageVersion.Latest)
     {
-        var document = CreateDocument(source, version);
-        var actions = await GetActionsAsync(document, source, at);
-        var action = actions.SingleOrDefault(a => a.Title == title);
+        Document document = CreateDocument(source, version);
+        List<CodeAction> actions = await GetActionsAsync(document, source, at);
+        CodeAction? action = actions.SingleOrDefault(a => a.Title == title);
         Assert.True(action != null, "Available actions: " + string.Join(", ", actions.Select(a => a.Title)));
-        var operation = (await action!.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().Single();
-        var changed = operation.ChangedSolution.GetDocument(document.Id)!;
-        var text = (await changed.GetTextAsync()).ToString();
+        ApplyChangesOperation operation = (await action!.GetOperationsAsync(CancellationToken.None)).OfType<ApplyChangesOperation>().Single();
+        Document changed = operation.ChangedSolution.GetDocument(document.Id)!;
+        string text = (await changed.GetTextAsync()).ToString();
 
-        var errors = (await changed.GetSemanticModelAsync())!.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        List<Diagnostic> errors = (await changed.GetSemanticModelAsync())!.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, "The rewritten code does not compile:\n" + string.Join("\n", errors) + "\n" + text);
         return text;
     }
 
     private static async Task<string[]> TitlesAsync(string source, string at, LanguageVersion version = LanguageVersion.Latest)
     {
-        var document = CreateDocument(source, version);
+        Document document = CreateDocument(source, version);
         return (await GetActionsAsync(document, source, at)).Select(a => a.Title).ToArray();
     }
 
     private static async Task<string> CopyAsync(string source, string at)
     {
-        var document = CreateDocument(source);
-        var script = await SqlScriptExporter.ExportAsync(document, source.Replace("\r\n", "\n").IndexOf(at, StringComparison.Ordinal), new SqlFormatOptions(), CancellationToken.None);
+        Document document = CreateDocument(source);
+        SqlScript? script = await SqlScriptExporter.ExportAsync(document, source.Replace("\r\n", "\n").IndexOf(at, StringComparison.Ordinal), new SqlFormatOptions(), CancellationToken.None);
         Assert.NotNull(script);
         Assert.DoesNotContain(SqlEngine.PlaceholderMarker, script!.Text);
         return script.Text.Replace("\r\n", "\n");
@@ -94,7 +94,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Raw_UsesMoreQuotesAndDollarsWhenNeeded()
     {
-        var result = await ApplyAsync(
+        string result = await ApplyAsync(
             "class C { string M(int id) => \"SELECT '\\\"\\\"\\\"' AS [{x}] FROM Customers WHERE Id = \" + id; }",
             "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle);
 
@@ -105,7 +105,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task NumericAddition_StaysOneHole()
     {
-        var result = await ApplyAsync(
+        string result = await ApplyAsync(
             "class C { string M(int a, int b) => \"SELECT * FROM Orders WHERE Id = \" + (a + b) + \" OR Id = \" + a + b; }",
             "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle);
 
@@ -115,7 +115,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task StringFormat_KeepsAlignmentAndFormat()
     {
-        var result = await ApplyAsync(
+        string result = await ApplyAsync(
             "class C { string M(decimal t, bool f) => string.Format(\"SELECT * FROM Orders WHERE Total > {0:F2} AND {1}\", t, f ? 1 : 0); }",
             "SELECT", SqlStringRefactoringProvider.ConvertToVerbatimTitle);
 
@@ -164,7 +164,7 @@ public class SqlStringActionTests
     [InlineData("int a", "\"SELECT Id FROM Customers WHERE Name = '{0}' OR Email = '{0}'\", System.Guid.NewGuid()")]
     public async Task Conversion_NotOfferedWhenFormatArgumentsCannotBeInlined(string parameters, string arguments)
     {
-        var titles = await TitlesAsync("class C { string M(" + parameters + ") => string.Format(" + arguments + "); }", "SELECT");
+        string[] titles = await TitlesAsync("class C { string M(" + parameters + ") => string.Format(" + arguments + "); }", "SELECT");
         Assert.DoesNotContain(SqlStringRefactoringProvider.ConvertToVerbatimTitle, titles);
         Assert.DoesNotContain(SqlStringRefactoringProvider.ConvertToRawTitle, titles);
     }
@@ -178,15 +178,15 @@ public class SqlStringActionTests
     [Fact]
     public async Task Raw_KeepsWhitespaceOnlyLines()
     {
-        var result = await ApplyAsync("class C { string s = \"SELECT 'a\\n   \\nb' FROM Customers\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle);
-        var literal = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantTokens().Single(t => t.IsKind(SyntaxKind.MultiLineRawStringLiteralToken));
+        string result = await ApplyAsync("class C { string s = \"SELECT 'a\\n   \\nb' FROM Customers\"; }", "SELECT", SqlStringRefactoringProvider.ConvertToRawTitle);
+        SyntaxToken literal = CSharpSyntaxTree.ParseText(result).GetRoot().DescendantTokens().Single(t => t.IsKind(SyntaxKind.MultiLineRawStringLiteralToken));
         Assert.Equal("SELECT 'a\n   \nb' FROM Customers", literal.ValueText.ReplaceLineEndings("\n"));
     }
 
     [Fact]
     public async Task Format_KeepsHolesAndWritesRaw()
     {
-        var result = await ApplyAsync(
+        string result = await ApplyAsync(
             """
             class C
             {
@@ -216,7 +216,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Format_UsesVerbatimBeforeCSharp11()
     {
-        var result = await ApplyAsync("class C\n{ string s = \"select Id from Customers\"; }", "select", SqlStringRefactoringProvider.FormatTitle, LanguageVersion.CSharp10);
+        string result = await ApplyAsync("class C\n{ string s = \"select Id from Customers\"; }", "select", SqlStringRefactoringProvider.FormatTitle, LanguageVersion.CSharp10);
 
         Assert.Equal("class C\n{ string s = @\"SELECT Id\nFROM Customers\"; }", result);
     }
@@ -236,7 +236,7 @@ public class SqlStringActionTests
             }
             """;
 
-        var titles = await TitlesAsync(source, "select");
+        string[] titles = await TitlesAsync(source, "select");
         Assert.DoesNotContain(SqlStringRefactoringProvider.FormatTitle, titles);
         Assert.Contains(SqlStringRefactoringProvider.ConvertToVerbatimTitle, titles);
     }
@@ -252,7 +252,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_TypesDapperParametersFromTheSchema()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C
             {
@@ -283,7 +283,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_UsesExplicitSqlDbTypeThenCSharpType()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C
             {
@@ -314,7 +314,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_EfInterpolationHolesBecomeParameters()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C
             {
@@ -334,7 +334,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_ConcatenatedValuesBecomeVariablesAndTextHolesTodos()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C
             {
@@ -396,7 +396,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_FindsParametersInTopLevelStatements()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             object conn = null;
             var sql = "SELECT Id FROM Customers WHERE @x IS NULL";
@@ -408,7 +408,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_WritesMultiLineCSharpOnOneCommentLine()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C
             {
@@ -425,7 +425,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_ReadsInheritedProperties()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C { void M(object conn, Filter filter) => conn.Query("SELECT Id FROM Customers WHERE @Page IS NULL AND @Tag IS NULL", filter); }
             class Paged { public int Page { get; set; } public object Tag { get; set; } }
@@ -438,7 +438,7 @@ public class SqlStringActionTests
     [Fact]
     public async Task Copy_DeclaresAListAddedToDynamicParameters()
     {
-        var text = await CopyAsync(
+        string text = await CopyAsync(
             """
             class C { void M(object conn, DynamicParameters parameters, int[] ids) { parameters.Add("ids", ids); conn.Query("SELECT 1 WHERE 1 IN @ids", parameters); } }
             class DynamicParameters { public void Add(string name, object value) { } }
@@ -459,13 +459,13 @@ public class SqlStringActionTests
     public async Task Copy_ActionPutsTheScriptOnTheClipboard()
     {
         const string source = "class C { string s = \"SELECT Id FROM Customers WHERE Id = @id\"; }";
-        var document = CreateDocument(source);
+        Document document = CreateDocument(source);
         string? copied = null;
         SqlClipboard.Override = t => copied = t;
         try
         {
-            var action = (await GetActionsAsync(document, source, "SELECT")).Single(a => a.Title == SqlStringRefactoringProvider.CopyTitle);
-            var operation = Assert.Single(await action.GetOperationsAsync(CancellationToken.None));
+            CodeAction action = (await GetActionsAsync(document, source, "SELECT")).Single(a => a.Title == SqlStringRefactoringProvider.CopyTitle);
+            CodeActionOperation operation = Assert.Single(await action.GetOperationsAsync(CancellationToken.None));
             operation.Apply(document.Project.Solution.Workspace, CancellationToken.None);
         }
         finally

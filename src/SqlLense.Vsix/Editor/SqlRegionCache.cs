@@ -42,7 +42,7 @@ namespace SqlLense.Vsix.Editor
         /// <summary>Regions for exactly <paramref name="snapshot"/>, computing them now if the cache is stale.</summary>
         public async Task<Result?> GetForSnapshotAsync(ITextSnapshot snapshot, CancellationToken cancellationToken)
         {
-            var current = _current;
+            Result? current = _current;
             if (current != null && current.Snapshot == snapshot)
             {
                 return current;
@@ -53,7 +53,7 @@ namespace SqlLense.Vsix.Editor
 
         private void Schedule(TimeSpan delay)
         {
-            var cts = new CancellationTokenSource();
+            CancellationTokenSource cts = new CancellationTokenSource();
             Interlocked.Exchange(ref _pending, cts)?.Cancel();
             _ = Task.Run(async () =>
             {
@@ -64,8 +64,8 @@ namespace SqlLense.Vsix.Editor
                         await Task.Delay(delay, cts.Token).ConfigureAwait(false);
                     }
 
-                    var snapshot = _buffer.CurrentSnapshot;
-                    var result = await ComputeAsync(snapshot, cts.Token).ConfigureAwait(false);
+                    ITextSnapshot snapshot = _buffer.CurrentSnapshot;
+                    Result? result = await ComputeAsync(snapshot, cts.Token).ConfigureAwait(false);
                     if (result != null && !cts.IsCancellationRequested)
                     {
                         _current = result;
@@ -80,13 +80,13 @@ namespace SqlLense.Vsix.Editor
 
         private static async Task<Result?> ComputeAsync(ITextSnapshot snapshot, CancellationToken cancellationToken)
         {
-            var document = snapshot.GetOpenDocumentInCurrentContextWithChanges();
+            Document? document = snapshot.GetOpenDocumentInCurrentContextWithChanges();
             if (document == null)
             {
                 return null;
             }
 
-            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             if (root == null)
             {
                 return null;

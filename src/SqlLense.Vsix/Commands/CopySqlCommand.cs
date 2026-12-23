@@ -1,11 +1,13 @@
 using System;
 using System.ComponentModel.Design;
 using System.Globalization;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Editor;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.TextManager.Interop;
 using SqlLense.CodeFixes;
@@ -26,8 +28,8 @@ namespace SqlLense.Vsix.Commands
 
         public static void Register(AsyncPackage package, OleMenuCommandService commands)
         {
-            var handler = new CopySqlCommand(package);
-            var command = new OleMenuCommand(
+            CopySqlCommand handler = new CopySqlCommand(package);
+            OleMenuCommand command = new OleMenuCommand(
                 (_, _) => package.JoinableTaskFactory.RunAsync(handler.ExecuteAsync).FileAndForget("SqlLense/CopySql"),
                 new CommandID(PackageIds.CommandSet, PackageIds.CopySqlCommandId));
             command.BeforeQueryStatus += (_, _) =>
@@ -41,21 +43,21 @@ namespace SqlLense.Vsix.Commands
         private async Task ExecuteAsync()
         {
             await _package.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
-            var view = GetActiveView();
+            IWpfTextView? view = GetActiveView();
             if (view == null)
             {
                 return;
             }
 
-            var caret = view.Caret.Position.BufferPosition;
-            var document = caret.Snapshot.GetOpenDocumentInCurrentContextWithChanges();
+            SnapshotPoint caret = view.Caret.Position.BufferPosition;
+            Document? document = caret.Snapshot.GetOpenDocumentInCurrentContextWithChanges();
             if (document == null)
             {
                 await _package.SetStatusAsync("QuerySense: this file is not part of a C# project.", _package.DisposalToken);
                 return;
             }
 
-            var script = await SqlScriptExporter.ExportAsync(document, caret.Position, SqlFormatOptions.Current, _package.DisposalToken).ConfigureAwait(true);
+            SqlScript? script = await SqlScriptExporter.ExportAsync(document, caret.Position, SqlFormatOptions.Current, _package.DisposalToken).ConfigureAwait(true);
             if (script == null)
             {
                 await _package.SetStatusAsync("QuerySense: put the caret in a SQL string to copy it.", _package.DisposalToken);
@@ -68,7 +70,7 @@ namespace SqlLense.Vsix.Commands
                 return;
             }
 
-            var message = script.ParameterCount == 0
+            string message = script.ParameterCount == 0
                 ? "QuerySense: copied the SQL."
                 : string.Format(CultureInfo.CurrentCulture, "QuerySense: copied the SQL with {0} parameter{1}", script.ParameterCount, script.ParameterCount == 1 ? string.Empty : "s") +
                   (script.UntypedCount == 0 ? "." : string.Format(CultureInfo.CurrentCulture, " ({0} with an unknown type, marked TODO).", script.UntypedCount));
@@ -79,7 +81,7 @@ namespace SqlLense.Vsix.Commands
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             if (!(Package.GetGlobalService(typeof(SVsTextManager)) is IVsTextManager textManager) ||
-                textManager.GetActiveView(1, null, out var vsView) != 0 || vsView == null ||
+                textManager.GetActiveView(1, null, out IVsTextView? vsView) != 0 || vsView == null ||
                 !(Package.GetGlobalService(typeof(SComponentModel)) is IComponentModel componentModel))
             {
                 return null;

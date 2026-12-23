@@ -62,13 +62,13 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static bool IsRootStringExpression(ExpressionSyntax node)
         {
-            var parent = SkipParenthesesUp(node).Parent;
+            SyntaxNode? parent = SkipParenthesesUp(node).Parent;
             if (parent is BinaryExpressionSyntax binary && binary.IsKind(SyntaxKind.AddExpression))
             {
                 return false;
             }
 
-            var isCandidate = node.Kind() switch
+            bool isCandidate = node.Kind() switch
             {
                 SyntaxKind.StringLiteralExpression => true,
                 SyntaxKind.InterpolatedStringExpression => true,
@@ -81,16 +81,16 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var outer = Outer(node);
+            ExpressionSyntax outer = Outer(node);
             return outer == node || FirstRootCandidate(outer) == node;
         }
 
         /// <summary>Finds the root string expression containing <paramref name="position"/>, if any.</summary>
         public static ExpressionSyntax? FindRootAt(SyntaxNode root, int position)
         {
-            var token = root.FindToken(position, findInsideTrivia: false);
+            SyntaxToken token = root.FindToken(position, findInsideTrivia: false);
             ExpressionSyntax? candidate = null;
-            for (var node = token.Parent; node != null; node = node.Parent)
+            for (SyntaxNode? node = token.Parent; node != null; node = node.Parent)
             {
                 if (node.IsKind(SyntaxKind.StringLiteralExpression) || node.IsKind(SyntaxKind.InterpolatedStringExpression))
                 {
@@ -120,14 +120,14 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static bool IsPartOfBuiltUpString(ExpressionSyntax expression, SemanticModel? semanticModel, CancellationToken cancellationToken)
         {
-            var outer = Outer(expression);
-            if (!SqlStringFlow.TryGetTarget(outer, out var name, out var statement, out var isDefinition) ||
+            ExpressionSyntax outer = Outer(expression);
+            if (!SqlStringFlow.TryGetTarget(outer, out string? name, out StatementSyntax? statement, out bool isDefinition) ||
                 (isDefinition && !SqlStringFlow.IsAppendedAfter(statement, name)))
             {
                 return false;
             }
 
-            var chain = SqlStringFlow.FindChain(outer, semanticModel, cancellationToken);
+            SqlStringFlow.Chain? chain = SqlStringFlow.FindChain(outer, semanticModel, cancellationToken);
             return chain != null && chain.Fragments.Count > 1;
         }
 
@@ -137,7 +137,7 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>The method name a SQL string is passed to directly (<c>FromSqlRaw</c>, <c>Query</c>, ...), if any.</summary>
         public static InvocationExpressionSyntax? FindConsumingInvocation(ExpressionSyntax outer)
         {
-            var node = SkipParenthesesUp(outer);
+            SyntaxNode node = SkipParenthesesUp(outer);
             return node.Parent is ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } } ? invocation : null;
         }
 
@@ -172,7 +172,7 @@ namespace SqlLense.Analyzers.CSharp
             int depth,
             CancellationToken cancellationToken)
         {
-            var outer = Outer(node);
+            ExpressionSyntax outer = Outer(node);
             if (!SqlStringFlow.IsStringShaped(outer))
             {
                 return null;
@@ -180,9 +180,9 @@ namespace SqlLense.Analyzers.CSharp
 
             // Gate 1 (cheap): does the text start with a statement keyword? Pieces such as " WHERE ..."
             // stop here unless an editor feature asks for the statement they belong to.
-            var prefix = FirstText(outer, semanticModel, depth, cancellationToken);
+            string? prefix = FirstText(outer, semanticModel, depth, cancellationToken);
             Directive? directives = null;
-            var passes = prefix != null && SqlHeuristics.StartsWithStatementKeyword(prefix);
+            bool passes = prefix != null && SqlHeuristics.StartsWithStatementKeyword(prefix);
             if (!passes)
             {
                 directives = GetDirectives(node, outer);
@@ -193,16 +193,16 @@ namespace SqlLense.Analyzers.CSharp
                 return null;
             }
 
-            if (SqlStringFlow.TryGetTarget(outer, out var name, out var statement, out var isDefinition) &&
+            if (SqlStringFlow.TryGetTarget(outer, out string? name, out StatementSyntax? statement, out bool isDefinition) &&
                 (!isDefinition || SqlStringFlow.IsAppendedAfter(statement, name)))
             {
-                var chain = SqlStringFlow.FindChain(outer, semanticModel, cancellationToken);
+                SqlStringFlow.Chain? chain = SqlStringFlow.FindChain(outer, semanticModel, cancellationToken);
                 if (chain != null && chain.Fragments.Count > 1)
                 {
-                    var owner = FindOwner(chain, semanticModel, depth, cancellationToken);
+                    SqlStringFlow.Fragment? owner = FindOwner(chain, semanticModel, depth, cancellationToken);
                     if (owner != null && (owner.Anchor == outer || containing))
                     {
-                        var candidate = TryExtractChain(chain, owner, semanticModel, mode, depth, cancellationToken, out var unknownPrefix);
+                        SqlStringCandidate? candidate = TryExtractChain(chain, owner, semanticModel, mode, depth, cancellationToken, out bool unknownPrefix);
                         if (candidate != null || !unknownPrefix || owner.Anchor != outer)
                         {
                             return candidate;
@@ -229,22 +229,22 @@ namespace SqlLense.Analyzers.CSharp
             int depth,
             CancellationToken cancellationToken)
         {
-            var forced = (directives & Directive.LangSql) != 0;
+            bool forced = (directives & Directive.LangSql) != 0;
             if ((directives & Directive.Ignore) != 0)
             {
                 return null;
             }
 
             // Gate 2: build the text and apply the full heuristics.
-            var builder = new SqlTextBuilder(semanticModel, depth, cancellationToken);
+            SqlTextBuilder builder = new SqlTextBuilder(semanticModel, depth, cancellationToken);
             builder.BeginFragment();
             builder.AddExpression(outer);
-            if (!builder.TryBuild(out var sql, out var map))
+            if (!builder.TryBuild(out string? sql, out SqlSourceMap? map))
             {
                 return null;
             }
 
-            var known = forced || mode == SqlDetectionMode.Lenient || IsSqlContext(outer);
+            bool known = forced || mode == SqlDetectionMode.Lenient || IsSqlContext(outer);
             if (!SqlHeuristics.LooksLikeSql(sql, known) && !forced)
             {
                 return null;
@@ -255,14 +255,14 @@ namespace SqlLense.Analyzers.CSharp
 
         private static SqlStringFlow.Fragment? FindOwner(SqlStringFlow.Chain chain, SemanticModel? semanticModel, int depth, CancellationToken cancellationToken)
         {
-            foreach (var fragment in chain.Fragments)
+            foreach (SqlStringFlow.Fragment fragment in chain.Fragments)
             {
                 if (fragment.Anchor == null || fragment.Kind == SqlStringFlow.FragmentKind.SelfAppend)
                 {
                     continue;
                 }
 
-                var text = FirstText(fragment.Anchor, semanticModel, depth, cancellationToken);
+                string? text = FirstText(fragment.Anchor, semanticModel, depth, cancellationToken);
                 if ((text != null && SqlHeuristics.StartsWithStatementKeyword(text)) || HasDirective(fragment.Anchor, fragment.Anchor, Directive.LangSql))
                 {
                     return fragment;
@@ -282,15 +282,15 @@ namespace SqlLense.Analyzers.CSharp
             out bool unknownPrefix)
         {
             unknownPrefix = false;
-            var forced = false;
-            var start = int.MaxValue;
-            var end = 0;
-            var builder = new SqlTextBuilder(semanticModel, depth, cancellationToken);
-            foreach (var fragment in chain.Fragments)
+            bool forced = false;
+            int start = int.MaxValue;
+            int end = 0;
+            SqlTextBuilder builder = new SqlTextBuilder(semanticModel, depth, cancellationToken);
+            foreach (SqlStringFlow.Fragment fragment in chain.Fragments)
             {
                 if (fragment.Anchor != null)
                 {
-                    var directives = GetDirectives(fragment.Anchor);
+                    Directive directives = GetDirectives(fragment.Anchor);
                     if ((directives & Directive.Ignore) != 0)
                     {
                         return null;
@@ -322,7 +322,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
             }
 
-            if (!builder.TryBuild(out var sql, out var map))
+            if (!builder.TryBuild(out string? sql, out SqlSourceMap? map))
             {
                 return null;
             }
@@ -333,7 +333,7 @@ namespace SqlLense.Analyzers.CSharp
                 return null;
             }
 
-            var known = forced || mode == SqlDetectionMode.Lenient || IsSqlName(chain.Name) || IsSqlContext(owner.Anchor!);
+            bool known = forced || mode == SqlDetectionMode.Lenient || IsSqlName(chain.Name) || IsSqlContext(owner.Anchor!);
             if (!SqlHeuristics.LooksLikeSql(sql, known) && !forced)
             {
                 return null;
@@ -348,7 +348,7 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         internal static bool IsAnalyzedOnItsOwn(ExpressionSyntax expression, SemanticModel? semanticModel, int depth, CancellationToken cancellationToken)
         {
-            var root = FirstRootCandidate(expression);
+            ExpressionSyntax root = FirstRootCandidate(expression);
             return IsRootStringExpression(root) &&
                 TryExtractCore(root, semanticModel, SqlDetectionMode.Diagnostics, containing: false, depth, cancellationToken) != null;
         }
@@ -361,10 +361,10 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         internal static ExpressionSyntax Outer(ExpressionSyntax node)
         {
-            var current = node;
+            ExpressionSyntax current = node;
             while (true)
             {
-                var parent = SkipParenthesesUp(current).Parent;
+                SyntaxNode? parent = SkipParenthesesUp(current).Parent;
                 if (parent is BinaryExpressionSyntax binary && binary.IsKind(SyntaxKind.AddExpression))
                 {
                     current = binary;
@@ -372,7 +372,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
 
                 if (parent is ArgumentSyntax { Parent: ArgumentListSyntax list } argument && list.Parent is InvocationExpressionSyntax invocation &&
-                    (IsStringConcat(invocation) || (IsStringFormat(invocation, out var formatIndex) && list.Arguments.IndexOf(argument) == formatIndex)))
+                    (IsStringConcat(invocation) || (IsStringFormat(invocation, out int formatIndex) && list.Arguments.IndexOf(argument) == formatIndex)))
                 {
                     current = invocation;
                     continue;
@@ -388,14 +388,14 @@ namespace SqlLense.Analyzers.CSharp
             outer = SkipParentheses(outer);
             if (outer is InvocationExpressionSyntax invocation)
             {
-                if (IsStringFormat(invocation, out var formatIndex) && formatIndex < invocation.ArgumentList.Arguments.Count)
+                if (IsStringFormat(invocation, out int formatIndex) && formatIndex < invocation.ArgumentList.Arguments.Count)
                 {
                     return FirstRootCandidate(invocation.ArgumentList.Arguments[formatIndex].Expression);
                 }
 
                 if (IsStringConcat(invocation))
                 {
-                    foreach (var argument in invocation.ArgumentList.Arguments)
+                    foreach (ArgumentSyntax argument in invocation.ArgumentList.Arguments)
                     {
                         if (SqlStringFlow.IsStringShaped(argument.Expression))
                         {
@@ -453,9 +453,9 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool ContainsStringLeafSlow(ExpressionSyntax node)
         {
-            var leaves = new List<ExpressionSyntax>();
+            List<ExpressionSyntax> leaves = new List<ExpressionSyntax>();
             CollectLeaves(node, leaves);
-            foreach (var leaf in leaves)
+            foreach (ExpressionSyntax leaf in leaves)
             {
                 if (IsStringLeaf(leaf))
                 {
@@ -487,7 +487,7 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var arguments = invocation.ArgumentList.Arguments;
+            SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
             formatIndex = FormatIndex(arguments);
             return arguments.Count > 0;
         }
@@ -527,9 +527,9 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var index = list.Arguments.IndexOf(argument);
-            var name = MethodName(call.Expression);
-            if (IsStringFormat(call, out var stringFormatIndex))
+            int index = list.Arguments.IndexOf(argument);
+            string? name = MethodName(call.Expression);
+            if (IsStringFormat(call, out int stringFormatIndex))
             {
                 if (index != stringFormatIndex)
                 {
@@ -573,7 +573,7 @@ namespace SqlLense.Analyzers.CSharp
                         ? text.TextToken.ValueText
                         : null;
 
-                case InvocationExpressionSyntax invocation when IsStringFormat(invocation, out var formatIndex):
+                case InvocationExpressionSyntax invocation when IsStringFormat(invocation, out int formatIndex):
                     return formatIndex < invocation.ArgumentList.Arguments.Count
                         ? FirstText(invocation.ArgumentList.Arguments[formatIndex].Expression, semanticModel, depth, cancellationToken)
                         : null;
@@ -582,7 +582,7 @@ namespace SqlLense.Analyzers.CSharp
                     return FirstText(invocation.ArgumentList.Arguments[0].Expression, semanticModel, depth, cancellationToken);
 
                 case BinaryExpressionSyntax binary when binary.IsKind(SyntaxKind.AddExpression):
-                    var leaves = new List<ExpressionSyntax>(4);
+                    List<ExpressionSyntax> leaves = new List<ExpressionSyntax>(4);
                     CollectLeaves(binary, leaves);
                     if (IsStringLeaf(leaves[0]))
                     {
@@ -603,7 +603,7 @@ namespace SqlLense.Analyzers.CSharp
         {
             if (semanticModel != null)
             {
-                var constant = semanticModel.GetConstantValue(operand, cancellationToken);
+                Optional<object?> constant = semanticModel.GetConstantValue(operand, cancellationToken);
                 if (constant.HasValue)
                 {
                     return constant.Value as string;
@@ -611,18 +611,18 @@ namespace SqlLense.Analyzers.CSharp
             }
 
             return operand is IdentifierNameSyntax identifier && depth < SqlTextBuilder.MaxInlineDepth &&
-                   SqlStringFlow.TryFindInlinableLocal(identifier, out var initializer)
+                   SqlStringFlow.TryFindInlinableLocal(identifier, out ExpressionSyntax? initializer)
                 ? FirstText(initializer, semanticModel, depth + 1, cancellationToken)
                 : null;
         }
 
         private static bool OtherLeavesLookLikeSqlClauses(List<ExpressionSyntax> leaves)
         {
-            for (var i = 1; i < leaves.Count; i++)
+            for (int i = 1; i < leaves.Count; i++)
             {
                 if (leaves[i] is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression))
                 {
-                    var text = literal.Token.ValueText;
+                    string text = literal.Token.ValueText;
                     if (ContainsWord(text, "WHERE") || ContainsWord(text, "FROM") || ContainsWord(text, "JOIN") ||
                         ContainsWord(text, "ORDER") || ContainsWord(text, "GROUP") || ContainsWord(text, "SET") ||
                         ContainsWord(text, "VALUES") || ContainsWord(text, "AND"))
@@ -637,12 +637,12 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool ContainsWord(string text, string word)
         {
-            var index = 0;
+            int index = 0;
             while ((index = text.IndexOf(word, index, StringComparison.OrdinalIgnoreCase)) >= 0)
             {
-                var before = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
-                var afterIndex = index + word.Length;
-                var after = afterIndex >= text.Length || !char.IsLetterOrDigit(text[afterIndex]);
+                bool before = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+                int afterIndex = index + word.Length;
+                bool after = afterIndex >= text.Length || !char.IsLetterOrDigit(text[afterIndex]);
                 if (before && after)
                 {
                     return true;

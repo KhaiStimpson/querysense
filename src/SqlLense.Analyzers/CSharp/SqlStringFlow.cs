@@ -100,7 +100,7 @@ namespace SqlLense.Analyzers.CSharp
             name = string.Empty;
             statement = null!;
             isDefinition = false;
-            var node = SqlStringExtractor.SkipParenthesesUp(outer);
+            SyntaxNode node = SqlStringExtractor.SkipParenthesesUp(outer);
             switch (node.Parent)
             {
                 case EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator } equals
@@ -130,7 +130,7 @@ namespace SqlLense.Analyzers.CSharp
                     }
 
                     if (list.Parent is InvocationExpressionSyntax invocation &&
-                        TryGetBuilderStatement(invocation, out var receiver, out var expressionStatement))
+                        TryGetBuilderStatement(invocation, out string? receiver, out ExpressionStatementSyntax? expressionStatement))
                     {
                         name = receiver;
                         statement = expressionStatement;
@@ -151,31 +151,31 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         public static bool IsAppendedAfter(StatementSyntax statement, string name)
         {
-            var block = statement.Parent;
+            SyntaxNode? block = statement.Parent;
             if ((!(block is BlockSyntax) && !(block is SwitchSectionSyntax)) || name.Length == 0 ||
-                !statement.SyntaxTree.TryGetText(out var text))
+                !statement.SyntaxTree.TryGetText(out SourceText? text))
             {
                 return block is BlockSyntax || block is SwitchSectionSyntax;
             }
 
             // A character scan of the source rather than a token walk: this runs for every string that
             // starts with a keyword, and a false match only costs the (exact) statement walk.
-            var start = statement.Span.End;
-            var length = Math.Min(block.Span.End, text.Length) - start;
+            int start = statement.Span.End;
+            int length = Math.Min(block.Span.End, text.Length) - start;
             if (length <= name.Length)
             {
                 return false;
             }
 
-            var buffer = s_scanBuffer;
+            char[]? buffer = s_scanBuffer;
             if (buffer == null || buffer.Length < length)
             {
                 s_scanBuffer = buffer = new char[Math.Max(length, 1024)];
             }
 
             text.CopyTo(start, buffer, 0, length);
-            var end = length - name.Length;
-            for (var i = 0; i < end; i++)
+            int end = length - name.Length;
+            for (int i = 0; i < end; i++)
             {
                 if (buffer[i] != name[0] || (i > 0 && IsIdentifierChar(buffer[i - 1])) || IsIdentifierChar(buffer[i + name.Length]) ||
                     !Matches(buffer, i, length, name))
@@ -183,7 +183,7 @@ namespace SqlLense.Analyzers.CSharp
                     continue;
                 }
 
-                var j = SkipWhitespace(buffer, i + name.Length, length);
+                int j = SkipWhitespace(buffer, i + name.Length, length);
                 if (j >= length - 1)
                 {
                     continue;
@@ -201,7 +201,7 @@ namespace SqlLense.Analyzers.CSharp
 
                 if (buffer[j] == '=' && buffer[j + 1] != '=')
                 {
-                    var k = SkipWhitespace(buffer, j + 1, length);
+                    int k = SkipWhitespace(buffer, j + 1, length);
                     if (Matches(buffer, k, length, name) && k + name.Length < length && !IsIdentifierChar(buffer[k + name.Length]))
                     {
                         k = SkipWhitespace(buffer, k + name.Length, length);
@@ -225,11 +225,11 @@ namespace SqlLense.Analyzers.CSharp
         /// </summary>
         private static List<int> FindOccurrences(SyntaxNode scope, string name)
         {
-            var result = new List<int>();
-            var start = scope.Span.Start;
-            if (!scope.SyntaxTree.TryGetText(out var text))
+            List<int> result = new List<int>();
+            int start = scope.Span.Start;
+            if (!scope.SyntaxTree.TryGetText(out SourceText? text))
             {
-                foreach (var token in scope.DescendantTokens())
+                foreach (SyntaxToken token in scope.DescendantTokens())
                 {
                     if (token.IsKind(SyntaxKind.IdentifierToken) && token.ValueText == name)
                     {
@@ -240,15 +240,15 @@ namespace SqlLense.Analyzers.CSharp
                 return result;
             }
 
-            var length = Math.Min(scope.Span.End, text.Length) - start;
-            var buffer = s_scanBuffer;
+            int length = Math.Min(scope.Span.End, text.Length) - start;
+            char[]? buffer = s_scanBuffer;
             if (buffer == null || buffer.Length < length)
             {
                 s_scanBuffer = buffer = new char[Math.Max(length, 1024)];
             }
 
             text.CopyTo(start, buffer, 0, length);
-            for (var i = 0; i + name.Length <= length; i++)
+            for (int i = 0; i + name.Length <= length; i++)
             {
                 if (buffer[i] == name[0] && (i == 0 || !IsIdentifierChar(buffer[i - 1])) &&
                     (i + name.Length == length || !IsIdentifierChar(buffer[i + name.Length])) && Matches(buffer, i, length, name))
@@ -268,7 +268,7 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            for (var i = 0; i < value.Length; i++)
+            for (int i = 0; i < value.Length; i++)
             {
                 if (buffer[index + i] != value[i])
                 {
@@ -305,15 +305,15 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Finds the chain that <paramref name="outer"/> is a fragment of, or null.</summary>
         public static Chain? FindChain(ExpressionSyntax outer, SemanticModel? semanticModel, CancellationToken cancellationToken)
         {
-            if (!TryGetTarget(outer, out var name, out var statement) ||
-                !TryFindDeclaration(statement, name, out _, out var statements, out var index))
+            if (!TryGetTarget(outer, out string? name, out StatementSyntax? statement) ||
+                !TryFindDeclaration(statement, name, out _, out SyntaxList<StatementSyntax> statements, out int index))
             {
                 return null;
             }
 
-            var walker = new Walker(name, outer, statements[index].Parent!, semanticModel, cancellationToken);
+            Walker walker = new Walker(name, outer, statements[index].Parent!, semanticModel, cancellationToken);
             walker.WalkStatements(statements, index, conditional: false);
-            var target = walker.Target;
+            Chain? target = walker.Target;
             return target == null || target.Truncated ? null : target;
         }
 
@@ -329,14 +329,14 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var name = identifier.Identifier.ValueText;
-            if (!TryFindDeclaration(identifier, name, out var declaration, out _, out _))
+            string name = identifier.Identifier.ValueText;
+            if (!TryFindDeclaration(identifier, name, out LocalDeclarationStatementSyntax? declaration, out _, out _))
             {
                 return false;
             }
 
             VariableDeclaratorSyntax? declarator = null;
-            foreach (var variable in declaration.Declaration.Variables)
+            foreach (VariableDeclaratorSyntax variable in declaration.Declaration.Variables)
             {
                 if (variable.Identifier.ValueText == name)
                 {
@@ -344,14 +344,14 @@ namespace SqlLense.Analyzers.CSharp
                 }
             }
 
-            var value = declarator?.Initializer?.Value;
+            ExpressionSyntax? value = declarator?.Initializer?.Value;
             if (value == null || !IsStringShaped(value))
             {
                 return false;
             }
 
-            var scope = (SyntaxNode?)declaration.Parent;
-            for (var node = scope; node != null; node = node.Parent)
+            SyntaxNode? scope = (SyntaxNode?)declaration.Parent;
+            for (SyntaxNode? node = scope; node != null; node = node.Parent)
             {
                 if (node is MemberDeclarationSyntax || node is AnonymousFunctionExpressionSyntax || node is LocalFunctionStatementSyntax)
                 {
@@ -394,8 +394,8 @@ namespace SqlLense.Analyzers.CSharp
             declaration = null!;
             statements = default;
             index = -1;
-            var child = node;
-            for (var parent = node.Parent; parent != null; child = parent, parent = parent.Parent)
+            SyntaxNode child = node;
+            for (SyntaxNode? parent = node.Parent; parent != null; child = parent, parent = parent.Parent)
             {
                 SyntaxList<StatementSyntax> list;
                 switch (parent)
@@ -417,12 +417,12 @@ namespace SqlLense.Analyzers.CSharp
                 }
 
                 // The statement itself counts: a declaration is where a built-up string starts.
-                var childIndex = child is StatementSyntax statement ? list.IndexOf(statement) : -1;
-                for (var i = childIndex; i >= 0; i--)
+                int childIndex = child is StatementSyntax statement ? list.IndexOf(statement) : -1;
+                for (int i = childIndex; i >= 0; i--)
                 {
                     if (list[i] is LocalDeclarationStatementSyntax local)
                     {
-                        foreach (var variable in local.Declaration.Variables)
+                        foreach (VariableDeclaratorSyntax variable in local.Declaration.Variables)
                         {
                             if (variable.Identifier.ValueText == name)
                             {
@@ -449,7 +449,7 @@ namespace SqlLense.Analyzers.CSharp
 
         private static bool DeclaresParameter(ParameterListSyntax parameters, string name)
         {
-            foreach (var parameter in parameters.Parameters)
+            foreach (ParameterSyntax parameter in parameters.Parameters)
             {
                 if (parameter.Identifier.ValueText == name)
                 {
@@ -463,14 +463,14 @@ namespace SqlLense.Analyzers.CSharp
         /// <summary>Any assignment, increment, or <c>ref</c>/<c>out</c> use of the name in <paramref name="scope"/>.</summary>
         private static bool IsWritten(SyntaxNode scope, string name)
         {
-            foreach (var token in scope.DescendantTokens())
+            foreach (SyntaxToken token in scope.DescendantTokens())
             {
                 if (!token.IsKind(SyntaxKind.IdentifierToken) || token.ValueText != name || !(token.Parent is IdentifierNameSyntax identifier))
                 {
                     continue;
                 }
 
-                var node = SqlStringExtractor.SkipParenthesesUp(identifier);
+                SyntaxNode node = SqlStringExtractor.SkipParenthesesUp(identifier);
                 switch (node.Parent)
                 {
                     case AssignmentExpressionSyntax assignment when assignment.Left == node:
@@ -519,8 +519,8 @@ namespace SqlLense.Analyzers.CSharp
                 return false;
             }
 
-            var calls = new List<InvocationExpressionSyntax>();
-            if (!TryCollectBuilderCalls((InvocationExpressionSyntax)outermost, calls, out var name))
+            List<InvocationExpressionSyntax> calls = new List<InvocationExpressionSyntax>();
+            if (!TryCollectBuilderCalls((InvocationExpressionSyntax)outermost, calls, out string? name))
             {
                 return false;
             }
@@ -581,7 +581,7 @@ namespace SqlLense.Analyzers.CSharp
 
             public void WalkStatements(SyntaxList<StatementSyntax> statements, int start, bool conditional)
             {
-                for (var i = start; i < statements.Count && !Done; i++)
+                for (int i = start; i < statements.Count && !Done; i++)
                 {
                     if (--_budget < 0)
                     {
@@ -600,7 +600,7 @@ namespace SqlLense.Analyzers.CSharp
                 {
                     case LocalDeclarationStatementSyntax local:
                         VariableDeclaratorSyntax? declarator = null;
-                        foreach (var variable in local.Declaration.Variables)
+                        foreach (VariableDeclaratorSyntax variable in local.Declaration.Variables)
                         {
                             if (variable.Identifier.ValueText == _name)
                             {
@@ -658,7 +658,7 @@ namespace SqlLense.Analyzers.CSharp
                             break;
                         }
 
-                        for (var i = 0; i < switchStatement.Sections.Count; i++)
+                        for (int i = 0; i < switchStatement.Sections.Count; i++)
                         {
                             if (i == 0)
                             {
@@ -695,7 +695,7 @@ namespace SqlLense.Analyzers.CSharp
 
                     case TryStatementSyntax tryStatement:
                         WalkStatement(tryStatement.Block, conditional);
-                        foreach (var @catch in tryStatement.Catches)
+                        foreach (CatchClauseSyntax @catch in tryStatement.Catches)
                         {
                             if (References(@catch))
                             {
@@ -747,15 +747,15 @@ namespace SqlLense.Analyzers.CSharp
 
             private void WalkExpressionStatement(ExpressionStatementSyntax statement, bool conditional)
             {
-                var expression = statement.Expression;
+                ExpressionSyntax expression = statement.Expression;
                 if (expression is AssignmentExpressionSyntax { Left: IdentifierNameSyntax left } assignment && left.Identifier.ValueText == _name)
                 {
-                    var right = SqlStringExtractor.SkipParentheses(assignment.Right);
+                    ExpressionSyntax right = SqlStringExtractor.SkipParentheses(assignment.Right);
                     if (assignment.IsKind(SyntaxKind.AddAssignmentExpression) && _current != null && !_current.IsBuilder && !References(assignment.Right))
                     {
                         Add(new Fragment(FragmentKind.Expression, right, null, 0, null, right.Span));
                     }
-                    else if (assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && IsSelfAppend(right, out var clean))
+                    else if (assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && IsSelfAppend(right, out bool clean))
                     {
                         if (_current != null && !_current.IsBuilder && clean)
                         {
@@ -780,7 +780,7 @@ namespace SqlLense.Analyzers.CSharp
 
                 List<InvocationExpressionSyntax>? calls = null;
                 if (expression is InvocationExpressionSyntax &&
-                    TryCollectBuilderCalls(expression, calls = new List<InvocationExpressionSyntax>(2), out var receiver) && receiver == _name)
+                    TryCollectBuilderCalls(expression, calls = new List<InvocationExpressionSyntax>(2), out string? receiver) && receiver == _name)
                 {
                     if (_current == null || !_current.IsBuilder)
                     {
@@ -788,7 +788,7 @@ namespace SqlLense.Analyzers.CSharp
                         return;
                     }
 
-                    foreach (var call in calls)
+                    foreach (InvocationExpressionSyntax call in calls)
                     {
                         if (!AddBuilderCall(call))
                         {
@@ -815,7 +815,7 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
-                var leaves = new List<ExpressionSyntax>(4);
+                List<ExpressionSyntax> leaves = new List<ExpressionSyntax>(4);
                 SqlStringExtractor.CollectLeaves(binary, leaves);
                 if (!(leaves[0] is IdentifierNameSyntax first) || first.Identifier.ValueText != _name)
                 {
@@ -823,7 +823,7 @@ namespace SqlLense.Analyzers.CSharp
                 }
 
                 clean = true;
-                for (var i = 1; i < leaves.Count; i++)
+                for (int i = 1; i < leaves.Count; i++)
                 {
                     clean &= !References(leaves[i]);
                 }
@@ -833,9 +833,9 @@ namespace SqlLense.Analyzers.CSharp
 
             private bool AddBuilderCall(InvocationExpressionSyntax call)
             {
-                var method = ((MemberAccessExpressionSyntax)call.Expression).Name.Identifier.ValueText;
-                var arguments = call.ArgumentList.Arguments;
-                foreach (var argument in arguments)
+                string method = ((MemberAccessExpressionSyntax)call.Expression).Name.Identifier.ValueText;
+                SeparatedSyntaxList<ArgumentSyntax> arguments = call.ArgumentList.Arguments;
+                foreach (ArgumentSyntax argument in arguments)
                 {
                     if (References(argument))
                     {
@@ -846,7 +846,7 @@ namespace SqlLense.Analyzers.CSharp
                 switch (method)
                 {
                     case "Append" when arguments.Count == 1:
-                        var value = SqlStringExtractor.SkipParentheses(arguments[0].Expression);
+                        ExpressionSyntax value = SqlStringExtractor.SkipParentheses(arguments[0].Expression);
                         Add(new Fragment(FragmentKind.Expression, value, null, 0, null, value.Span));
                         return true;
 
@@ -858,7 +858,7 @@ namespace SqlLense.Analyzers.CSharp
                     case "AppendLine":
                         if (arguments.Count == 1)
                         {
-                            var line = SqlStringExtractor.SkipParentheses(arguments[0].Expression);
+                            ExpressionSyntax line = SqlStringExtractor.SkipParentheses(arguments[0].Expression);
                             Add(new Fragment(FragmentKind.Expression, line, null, 0, null, line.Span));
                         }
 
@@ -866,8 +866,8 @@ namespace SqlLense.Analyzers.CSharp
                         return true;
 
                     case "AppendFormat" when arguments.Count >= 1:
-                        var formatIndex = SqlStringExtractor.FormatIndex(arguments);
-                        var format = SqlStringExtractor.SkipParentheses(arguments[formatIndex].Expression);
+                        int formatIndex = SqlStringExtractor.FormatIndex(arguments);
+                        ExpressionSyntax format = SqlStringExtractor.SkipParentheses(arguments[formatIndex].Expression);
                         Add(new Fragment(FragmentKind.Format, format, call, formatIndex, null, format.Span));
                         return true;
 
@@ -884,14 +884,14 @@ namespace SqlLense.Analyzers.CSharp
                     return;
                 }
 
-                var value = SqlStringExtractor.SkipParentheses(initializer);
+                ExpressionSyntax value = SqlStringExtractor.SkipParentheses(initializer);
                 if (value is BaseObjectCreationExpressionSyntax creation && IsStringBuilderCreation(creation, declarator))
                 {
                     _current = new Chain(_name, isBuilder: true);
-                    var arguments = creation.ArgumentList?.Arguments ?? default;
+                    SeparatedSyntaxList<ArgumentSyntax> arguments = creation.ArgumentList?.Arguments ?? default;
                     if (arguments.Count > 0)
                     {
-                        var first = SqlStringExtractor.SkipParentheses(arguments[0].Expression);
+                        ExpressionSyntax first = SqlStringExtractor.SkipParentheses(arguments[0].Expression);
                         if (IsStringShaped(first) || (first is IdentifierNameSyntax id && TryFindInlinableLocal(id, out _)))
                         {
                             Add(new Fragment(FragmentKind.Expression, first, null, 0, null, first.Span));
@@ -921,7 +921,7 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
-                var type = _semanticModel.GetTypeInfo(argument, _cancellationToken).Type;
+                ITypeSymbol? type = _semanticModel.GetTypeInfo(argument, _cancellationToken).Type;
                 return type != null && type.SpecialType == SpecialType.System_Int32;
             }
 
@@ -965,7 +965,7 @@ namespace SqlLense.Analyzers.CSharp
                     return;
                 }
 
-                foreach (var identifier in FindReferences(statement))
+                foreach (IdentifierNameSyntax identifier in FindReferences(statement))
                 {
                     if (!IsRead(identifier))
                     {
@@ -983,7 +983,7 @@ namespace SqlLense.Analyzers.CSharp
             /// </summary>
             private bool IsRead(IdentifierNameSyntax identifier)
             {
-                var node = SqlStringExtractor.SkipParenthesesUp(identifier);
+                SyntaxNode node = SqlStringExtractor.SkipParenthesesUp(identifier);
                 switch (node.Parent)
                 {
                     case AssignmentExpressionSyntax assignment when assignment.Left == node:
@@ -996,7 +996,7 @@ namespace SqlLense.Analyzers.CSharp
 
                 if (_current == null || !_current.IsBuilder)
                 {
-                    for (var parent = node.Parent; parent != null; parent = parent.Parent)
+                    for (SyntaxNode? parent = node.Parent; parent != null; parent = parent.Parent)
                     {
                         if (parent is AnonymousFunctionExpressionSyntax || parent is LocalFunctionStatementSyntax)
                         {
@@ -1029,9 +1029,9 @@ namespace SqlLense.Analyzers.CSharp
             /// <summary>Every use of the variable in <paramref name="node"/> appends to it or reads it in a condition.</summary>
             private bool OnlyAppends(SyntaxNode node)
             {
-                foreach (var identifier in FindReferences(node))
+                foreach (IdentifierNameSyntax identifier in FindReferences(node))
                 {
-                    var parent = SqlStringExtractor.SkipParenthesesUp(identifier).Parent;
+                    SyntaxNode? parent = SqlStringExtractor.SkipParenthesesUp(identifier).Parent;
                     switch (parent)
                     {
                         case AssignmentExpressionSyntax assignment when assignment.Left == identifier:
@@ -1041,7 +1041,7 @@ namespace SqlLense.Analyzers.CSharp
                             }
 
                             if (assignment.IsKind(SyntaxKind.SimpleAssignmentExpression) && _current is { IsBuilder: false } &&
-                                IsSelfAppend(SqlStringExtractor.SkipParentheses(assignment.Right), out var clean) && clean)
+                                IsSelfAppend(SqlStringExtractor.SkipParentheses(assignment.Right), out bool clean) && clean)
                             {
                                 continue;
                             }
@@ -1052,14 +1052,14 @@ namespace SqlLense.Analyzers.CSharp
                             continue;
 
                         case MemberAccessExpressionSyntax access when access.Expression == identifier:
-                            var member = access.Name.Identifier.ValueText;
+                            string member = access.Name.Identifier.ValueText;
                             if (member == "Length")
                             {
                                 continue;
                             }
 
                             if (_current is { IsBuilder: true } && IsAppendName(member) && access.Parent is InvocationExpressionSyntax invocation &&
-                                TryGetBuilderStatement(invocation, out var receiver, out _) && receiver == _name)
+                                TryGetBuilderStatement(invocation, out string? receiver, out _) && receiver == _name)
                             {
                                 continue;
                             }
@@ -1094,8 +1094,8 @@ namespace SqlLense.Analyzers.CSharp
                     return false;
                 }
 
-                var span = node.Span;
-                for (var i = LowerBound(_occurrences, span.Start); i < _occurrences.Count && _occurrences[i] < span.End; i++)
+                TextSpan span = node.Span;
+                for (int i = LowerBound(_occurrences, span.Start); i < _occurrences.Count && _occurrences[i] < span.End; i++)
                 {
                     if (IsReferenceAt(node, _occurrences[i]))
                     {
@@ -1108,7 +1108,7 @@ namespace SqlLense.Analyzers.CSharp
 
             private bool IsReferenceAt(SyntaxNode node, int position)
             {
-                var token = node.FindToken(position);
+                SyntaxToken token = node.FindToken(position);
                 return token.IsKind(SyntaxKind.IdentifierToken) && token.ValueText == _name && IsReference(token);
             }
 
@@ -1120,8 +1120,8 @@ namespace SqlLense.Analyzers.CSharp
             /// <summary>Uses of the variable in <paramref name="node"/>, found through the occurrence index.</summary>
             private IEnumerable<IdentifierNameSyntax> FindReferences(SyntaxNode node)
             {
-                var span = node.Span;
-                for (var i = LowerBound(_occurrences, span.Start); i < _occurrences.Count && _occurrences[i] < span.End; i++)
+                TextSpan span = node.Span;
+                for (int i = LowerBound(_occurrences, span.Start); i < _occurrences.Count && _occurrences[i] < span.End; i++)
                 {
                     if (IsReferenceAt(node, _occurrences[i]))
                     {
@@ -1135,7 +1135,7 @@ namespace SqlLense.Analyzers.CSharp
                 int lo = 0, hi = values.Count;
                 while (lo < hi)
                 {
-                    var mid = (lo + hi) >> 1;
+                    int mid = (lo + hi) >> 1;
                     if (values[mid] < value)
                     {
                         lo = mid + 1;

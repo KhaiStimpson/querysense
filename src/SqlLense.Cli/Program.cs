@@ -47,10 +47,10 @@ internal static class Program
             return 1;
         }
 
-        var solution = options.GetValueOrDefault("solution");
-        var solutionDir = (File.Exists(solution) ? Path.GetDirectoryName(Path.GetFullPath(solution)) : solution) ?? SchemaLocator.FindSolutionDirectory(Environment.CurrentDirectory);
-        var database = options.GetValueOrDefault("database");
-        var path = SchemaLocator.GetSnapshotPath(options.GetValueOrDefault("out"), solutionDir, database);
+        string? solution = options.GetValueOrDefault("solution");
+        string? solutionDir = (File.Exists(solution) ? Path.GetDirectoryName(Path.GetFullPath(solution)) : solution) ?? SchemaLocator.FindSolutionDirectory(Environment.CurrentDirectory);
+        string? database = options.GetValueOrDefault("database");
+        string? path = SchemaLocator.GetSnapshotPath(options.GetValueOrDefault("out"), solutionDir, database);
 
         switch (args[0])
         {
@@ -65,7 +65,7 @@ internal static class Program
                 return 0;
 
             case "refresh":
-                var connectionString = options.GetValueOrDefault("connection") ?? ConnectionEnvironment.GetConnectionString();
+                string? connectionString = options.GetValueOrDefault("connection") ?? ConnectionEnvironment.GetConnectionString();
                 if (string.IsNullOrWhiteSpace(connectionString))
                 {
                     Console.Error.WriteLine("Missing --connection (or QUERYSENSE_CONNECTION).");
@@ -80,8 +80,8 @@ internal static class Program
 
                 try
                 {
-                    await using var connection = new SqlConnection(connectionString);
-                    var schema = await SqlServerSchemaReader.ReadAsync(connection);
+                    await using SqlConnection connection = new SqlConnection(connectionString);
+                    DatabaseSchema schema = await SqlServerSchemaReader.ReadAsync(connection);
                     SchemaSnapshotSerializer.Save(schema, path);
                     Console.WriteLine($"Wrote {schema.Objects.Count} objects from '{schema.DatabaseName}' to {path}");
                     return 0;
@@ -101,15 +101,15 @@ internal static class Program
 
     private static Dictionary<string, string> ParseOptions(string[] args)
     {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < args.Length; i++)
+        Dictionary<string, string> result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < args.Length; i++)
         {
             if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length)
             {
                 throw new ArgumentException($"Unexpected argument '{args[i]}'.");
             }
 
-            var name = args[i].Substring(2);
+            string name = args[i].Substring(2);
             if (!s_options.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 throw new ArgumentException($"Unknown option '{args[i]}'.");

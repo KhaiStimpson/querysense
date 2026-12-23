@@ -55,10 +55,10 @@ namespace SqlLense.SchemaReader
             string database = connection.Database;
             string defaultSchema = "dbo";
             string? server = null;
-            var caseSensitive = false;
+            bool caseSensitive = false;
 
-            using (var command = Create(connection, DatabaseInfoQuery))
-            using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            using (DbCommand command = Create(connection, DatabaseInfoQuery))
+            using (DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
                 if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
@@ -69,18 +69,18 @@ namespace SqlLense.SchemaReader
                 }
             }
 
-            var builders = new List<ObjectBuilder>();
-            var byName = new Dictionary<string, ObjectBuilder>(StringComparer.Ordinal);
+            List<ObjectBuilder> builders = new List<ObjectBuilder>();
+            Dictionary<string, ObjectBuilder> byName = new Dictionary<string, ObjectBuilder>(StringComparer.Ordinal);
 
-            using (var command = Create(connection, ObjectsQuery))
-            using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            using (DbCommand command = Create(connection, ObjectsQuery))
+            using (DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    var schema = reader.GetString(0);
-                    var name = reader.GetString(1);
-                    var key = schema + "." + name;
-                    if (!byName.TryGetValue(key, out var builder))
+                    string schema = reader.GetString(0);
+                    string name = reader.GetString(1);
+                    string key = schema + "." + name;
+                    if (!byName.TryGetValue(key, out ObjectBuilder? builder))
                     {
                         builder = new ObjectBuilder(schema, name, MapKind(reader.GetString(2)));
                         byName[key] = builder;
@@ -97,12 +97,12 @@ namespace SqlLense.SchemaReader
                 }
             }
 
-            using (var command = Create(connection, ParametersQuery))
-            using (var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
+            using (DbCommand command = Create(connection, ParametersQuery))
+            using (DbDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false))
             {
                 while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    if (byName.TryGetValue(reader.GetString(0) + "." + reader.GetString(1), out var builder))
+                    if (byName.TryGetValue(reader.GetString(0) + "." + reader.GetString(1), out ObjectBuilder? builder))
                     {
                         builder.Parameters.Add(new SchemaParameter(
                             reader.GetString(2),
@@ -112,8 +112,8 @@ namespace SqlLense.SchemaReader
                 }
             }
 
-            var objects = new List<SchemaObject>(builders.Count);
-            foreach (var builder in builders)
+            List<SchemaObject> objects = new List<SchemaObject>(builders.Count);
+            foreach (ObjectBuilder builder in builders)
             {
                 objects.Add(new SchemaObject(builder.Schema, builder.Name, builder.Kind, builder.Columns, builder.Parameters));
             }
@@ -161,7 +161,7 @@ namespace SqlLense.SchemaReader
 
         private static DbCommand Create(DbConnection connection, string sql)
         {
-            var command = connection.CreateCommand();
+            DbCommand command = connection.CreateCommand();
             command.CommandText = sql;
             command.CommandTimeout = 120;
             return command;

@@ -9,7 +9,7 @@ public class SqlParameterInferenceTests
 
     private static void AssertTypes(string sql, params (string Name, string? Type)[] expected)
     {
-        var actual = Infer(sql).Select(p => (p.Name, p.SqlType)).ToArray();
+        (string Name, string? SqlType)[] actual = Infer(sql).Select(p => (p.Name, p.SqlType)).ToArray();
         Assert.Equal(expected, actual);
     }
 
@@ -34,7 +34,7 @@ public class SqlParameterInferenceTests
     [Fact]
     public void ProcedureArguments_TakeTheParameterType()
     {
-        var usage = Assert.Single(Infer("EXEC GetCustomer @id = @customer"));
+        SqlParameterUsage usage = Assert.Single(Infer("EXEC GetCustomer @id = @customer"));
         Assert.Equal("int", usage.SqlType);
         Assert.Equal("GetCustomer @id", usage.TypeSource);
     }

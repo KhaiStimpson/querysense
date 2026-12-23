@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.Linq;
 using System.Windows;
@@ -58,7 +59,7 @@ namespace SqlLense.Vsix.Editor
                 return null;
             }
 
-            var tags = _tags;
+            ClassificationTag[] tags = _tags;
             if (index < tags.Length)
             {
                 return tags[index];
@@ -70,17 +71,17 @@ namespace SqlLense.Vsix.Editor
             }
 
             EnsureInitialized();
-            var grown = new ClassificationTag[Math.Max(index + 1, tags.Length * 2)];
+            ClassificationTag[] grown = new ClassificationTag[Math.Max(index + 1, tags.Length * 2)];
             Array.Copy(tags, grown, tags.Length);
 
-            var identifier = _registry.GetClassificationType(SqlClassificationDefinitions.Identifier);
+            IClassificationType? identifier = _registry.GetClassificationType(SqlClassificationDefinitions.Identifier);
             _formatMap!.BeginBatchUpdate();
             try
             {
-                for (var i = tags.Length; i < grown.Length; i++)
+                for (int i = tags.Length; i < grown.Length; i++)
                 {
-                    var name = "SqlLense.Alias." + i;
-                    var type = _registry.GetClassificationType(name) ??
+                    string name = "SqlLense.Alias." + i;
+                    IClassificationType type = _registry.GetClassificationType(name) ??
                         _registry.CreateClassificationType(name, identifier == null ? Array.Empty<IClassificationType>() : new[] { identifier });
                     _formatMap.AddExplicitTextProperties(type, Properties(i));
                     grown[i] = new ClassificationTag(type);
@@ -101,8 +102,8 @@ namespace SqlLense.Vsix.Editor
         /// <summary>The editor background for the current theme.</summary>
         public static SqlRgb GetBackground(IEditorFormatMap editorFormatMap)
         {
-            var properties = editorFormatMap.GetProperties(BackgroundItem);
-            var color = properties[EditorFormatDefinition.BackgroundColorId] as Color? ??
+            ResourceDictionary properties = editorFormatMap.GetProperties(BackgroundItem);
+            Color color = properties[EditorFormatDefinition.BackgroundColorId] as Color? ??
                 (properties[EditorFormatDefinition.BackgroundBrushId] as SolidColorBrush)?.Color ??
                 Colors.White;
             return new SqlRgb(color.R, color.G, color.B);
@@ -161,8 +162,8 @@ namespace SqlLense.Vsix.Editor
         private void Recolor()
         {
             _background = GetBackground(_editorFormatMap!);
-            var tags = _tags;
-            var stale = Enumerable.Range(0, tags.Length).Where(i => !HasExpectedColor(i, tags[i])).ToList();
+            ClassificationTag[] tags = _tags;
+            List<int> stale = Enumerable.Range(0, tags.Length).Where(i => !HasExpectedColor(i, tags[i])).ToList();
             if (stale.Count == 0)
             {
                 return;
@@ -172,7 +173,7 @@ namespace SqlLense.Vsix.Editor
             _formatMap!.BeginBatchUpdate();
             try
             {
-                foreach (var i in stale)
+                foreach (int i in stale)
                 {
                     _formatMap.SetExplicitTextProperties(tags[i].ClassificationType, Properties(i));
                 }
@@ -186,15 +187,15 @@ namespace SqlLense.Vsix.Editor
 
         private bool HasExpectedColor(int index, ClassificationTag tag)
         {
-            var expected = SqlAliasPalette.GetColor(index, _background);
-            var brush = _formatMap!.GetExplicitTextProperties(tag.ClassificationType).ForegroundBrush as SolidColorBrush;
+            SqlRgb expected = SqlAliasPalette.GetColor(index, _background);
+            SolidColorBrush? brush = _formatMap!.GetExplicitTextProperties(tag.ClassificationType).ForegroundBrush as SolidColorBrush;
             return brush != null && brush.Color.R == expected.R && brush.Color.G == expected.G && brush.Color.B == expected.B;
         }
 
         private TextFormattingRunProperties Properties(int index)
         {
-            var rgb = SqlAliasPalette.GetColor(index, _background);
-            var brush = new SolidColorBrush(Color.FromRgb(rgb.R, rgb.G, rgb.B));
+            SqlRgb rgb = SqlAliasPalette.GetColor(index, _background);
+            SolidColorBrush brush = new SolidColorBrush(Color.FromRgb(rgb.R, rgb.G, rgb.B));
             brush.Freeze();
             return TextFormattingRunProperties.CreateTextFormattingRunProperties().SetForegroundBrush(brush);
         }

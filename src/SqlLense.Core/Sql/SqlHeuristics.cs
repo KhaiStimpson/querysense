@@ -54,7 +54,7 @@ namespace SqlLense.Sql
         {
             start = SkipTrivia(text, 0);
             length = 0;
-            var end = start;
+            int end = start;
             while (end < text.Length && IsAsciiLetter(text[end]))
             {
                 end++;
@@ -66,7 +66,7 @@ namespace SqlLense.Sql
                 return false;
             }
 
-            foreach (var keyword in s_statementKeywords)
+            foreach (string keyword in s_statementKeywords)
             {
                 if (keyword.Length == length && string.Compare(text, start, keyword, 0, length, StringComparison.OrdinalIgnoreCase) == 0)
                 {
@@ -83,7 +83,7 @@ namespace SqlLense.Sql
         /// </summary>
         public static bool LooksLikeSql(string text, bool knownSqlContext)
         {
-            if (!TryGetLeadingKeyword(text, out var start, out var length))
+            if (!TryGetLeadingKeyword(text, out int start, out int length))
             {
                 return false;
             }
@@ -98,8 +98,8 @@ namespace SqlLense.Sql
                 return false;
             }
 
-            var statement = start == 0 ? text : text.Substring(start);
-            var regex = char.ToUpperInvariant(text[start]) switch
+            string statement = start == 0 ? text : text.Substring(start);
+            Regex? regex = char.ToUpperInvariant(text[start]) switch
             {
                 'S' => length == 3 ? s_set : s_select,
                 'I' => length == 2 ? s_if : s_insert,
@@ -121,9 +121,9 @@ namespace SqlLense.Sql
         private static bool IsUniformCase(string text, int start, int length)
         {
             bool allUpper = true, allLower = true;
-            for (var i = start; i < start + length; i++)
+            for (int i = start; i < start + length; i++)
             {
-                var c = text[i];
+                char c = text[i];
                 allUpper &= c >= 'A' && c <= 'Z';
                 allLower &= c >= 'a' && c <= 'z';
             }
@@ -135,19 +135,19 @@ namespace SqlLense.Sql
         {
             while (i < text.Length)
             {
-                var c = text[i];
+                char c = text[i];
                 if (char.IsWhiteSpace(c) || c == '(' || c == ';')
                 {
                     i++;
                 }
                 else if (c == '-' && i + 1 < text.Length && text[i + 1] == '-')
                 {
-                    var newline = text.IndexOf('\n', i);
+                    int newline = text.IndexOf('\n', i);
                     i = newline < 0 ? text.Length : newline + 1;
                 }
                 else if (c == '/' && i + 1 < text.Length && text[i + 1] == '*')
                 {
-                    var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                    int close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
                     i = close < 0 ? text.Length : close + 2;
                 }
                 else

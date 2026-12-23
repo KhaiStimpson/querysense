@@ -12,7 +12,7 @@ namespace SqlLense.Vsix
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             if (!(Package.GetGlobalService(typeof(SVsSolution)) is IVsSolution solution) ||
-                solution.GetSolutionInfo(out var directory, out var file, out _) != VSConstants.S_OK)
+                solution.GetSolutionInfo(out string? directory, out string? file, out _) != VSConstants.S_OK)
             {
                 return null;
             }

@@ -77,12 +77,12 @@ namespace SqlLense.Vsix.Editor
         /// <summary>Recolors the buffer when settings change. The static event must not keep closed files alive.</summary>
         private static void FollowSettings(ITextBuffer buffer, WeakReference<SqlClassificationTagger> weakTagger)
         {
-            var weakBuffer = new WeakReference<ITextBuffer>(buffer);
+            WeakReference<ITextBuffer> weakBuffer = new WeakReference<ITextBuffer>(buffer);
             void OnChanged(object? sender, EventArgs e)
             {
-                if (weakTagger.TryGetTarget(out var tagger) && weakBuffer.TryGetTarget(out var target))
+                if (weakTagger.TryGetTarget(out SqlClassificationTagger? tagger) && weakBuffer.TryGetTarget(out ITextBuffer? target))
                 {
-                    var snapshot = target.CurrentSnapshot;
+                    ITextSnapshot snapshot = target.CurrentSnapshot;
                     tagger.TagsChanged?.Invoke(tagger, new SnapshotSpanEventArgs(new SnapshotSpan(snapshot, 0, snapshot.Length)));
                 }
                 else
@@ -103,30 +103,30 @@ namespace SqlLense.Vsix.Editor
                 yield break;
             }
 
-            var current = _cache.Current;
+            SqlRegionCache.Result? current = _cache.Current;
             if (current == null || current.Regions.Candidates.Count == 0)
             {
                 yield break;
             }
 
-            var requestedSnapshot = spans[0].Snapshot;
-            var sourceSnapshot = current.Snapshot;
+            ITextSnapshot requestedSnapshot = spans[0].Snapshot;
+            ITextSnapshot sourceSnapshot = current.Snapshot;
             if (requestedSnapshot.TextBuffer != sourceSnapshot.TextBuffer)
             {
                 yield break;
             }
 
             // Translate the requested range back to the analyzed snapshot.
-            var requested = new SnapshotSpan(spans[0].Start, spans[spans.Count - 1].End);
-            var range = requested.TranslateTo(sourceSnapshot, SpanTrackingMode.EdgeInclusive);
-            var textRange = new TextSpan(range.Start, range.Length);
+            SnapshotSpan requested = new SnapshotSpan(spans[0].Start, spans[spans.Count - 1].End);
+            SnapshotSpan range = requested.TranslateTo(sourceSnapshot, SpanTrackingMode.EdgeInclusive);
+            TextSpan textRange = new TextSpan(range.Start, range.Length);
 
             // Aliases whose color is not registered yet (see GetTag) keep the identifier color instead.
-            var aliasSpans = SqlEditorServices.ClassifyAliases(current.Regions, textRange, SqlLenseSettings.AliasParts)
+            List<(TextSpan Span, IClassificationTag? Tag)> aliasSpans = SqlEditorServices.ClassifyAliases(current.Regions, textRange, SqlLenseSettings.AliasParts)
                 .Select(alias => (alias.Span, Tag: _aliases.GetTag(alias.ColorIndex)))
                 .Where(alias => alias.Tag != null)
                 .ToList();
-            foreach (var alias in aliasSpans)
+            foreach ((TextSpan Span, IClassificationTag? Tag) alias in aliasSpans)
             {
                 if (Translate(alias.Span, sourceSnapshot, requestedSnapshot) is { } span)
                 {
@@ -135,8 +135,8 @@ namespace SqlLense.Vsix.Editor
             }
 
             // Both sequences are sorted by position, so one cursor finds the alias span covering a token.
-            var next = 0;
-            foreach (var classified in SqlEditorServices.Classify(current.Regions, textRange))
+            int next = 0;
+            foreach (SqlClassifiedSourceSpan classified in SqlEditorServices.Classify(current.Regions, textRange))
             {
                 while (next < aliasSpans.Count && aliasSpans[next].Span.End <= classified.Span.Start)
                 {
@@ -148,7 +148,7 @@ namespace SqlLense.Vsix.Editor
                     continue;
                 }
 
-                var tag = _tags[(int)classified.Class];
+                IClassificationTag? tag = _tags[(int)classified.Class];
                 if (tag != null && Translate(classified.Span, sourceSnapshot, requestedSnapshot) is { } span)
                 {
                     yield return new TagSpan<IClassificationTag>(span, tag);
@@ -163,7 +163,7 @@ namespace SqlLense.Vsix.Editor
                 return null;
             }
 
-            var span = new SnapshotSpan(source, textSpan.Start, textSpan.Length);
+            SnapshotSpan span = new SnapshotSpan(source, textSpan.Start, textSpan.Length);
             if (source != requested)
             {
                 span = span.TranslateTo(requested, SpanTrackingMode.EdgeExclusive);
@@ -178,7 +178,7 @@ namespace SqlLense.Vsix.Editor
 
         private static IClassificationTag? Tag(IClassificationTypeRegistryService registry, string name)
         {
-            var type = registry.GetClassificationType(name);
+            IClassificationType type = registry.GetClassificationType(name);
             return type == null ? null : new ClassificationTag(type);
         }
     }

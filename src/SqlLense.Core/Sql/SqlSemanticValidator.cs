@@ -43,10 +43,10 @@ namespace SqlLense.Sql
 
         public static void Validate(TSqlFragment fragment, DatabaseSchema schema, List<SqlDiagnostic> diagnostics, List<SqlSymbol> symbols)
         {
-            var declarations = new DeclarationCollector(schema);
+            DeclarationCollector declarations = new DeclarationCollector(schema);
             fragment.Accept(declarations);
 
-            var validator = new SqlSemanticValidator(schema, declarations);
+            SqlSemanticValidator validator = new SqlSemanticValidator(schema, declarations);
             fragment.Accept(validator);
 
             diagnostics.AddRange(validator._diagnostics);
@@ -68,7 +68,7 @@ namespace SqlLense.Sql
         private void WithCtes(StatementWithCtesAndXmlNamespaces statement, Action visit)
         {
             _ctes.Clear();
-            foreach (var cte in statement.WithCtesAndXmlNamespaces?.CommonTableExpressions ?? Enumerable.Empty<CommonTableExpression>())
+            foreach (CommonTableExpression cte in statement.WithCtesAndXmlNamespaces?.CommonTableExpressions ?? Enumerable.Empty<CommonTableExpression>())
             {
                 _ctes[cte.ExpressionName.Value] = cte;
             }
@@ -79,16 +79,16 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(QuerySpecification node)
         {
-            var scope = new Scope(_scope);
+            Scope scope = new Scope(_scope);
             if (node.FromClause != null)
             {
-                foreach (var tableReference in node.FromClause.TableReferences)
+                foreach (TableReference tableReference in node.FromClause.TableReferences)
                 {
                     AddSources(scope, tableReference);
                 }
             }
 
-            foreach (var element in node.SelectElements)
+            foreach (SelectElement element in node.SelectElements)
             {
                 if (element is SelectScalarExpression { ColumnName.Value: { } alias })
                 {
@@ -96,7 +96,7 @@ namespace SqlLense.Sql
                 }
             }
 
-            foreach (var element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
+            foreach (ExpressionWithSortOrder element in node.OrderByClause?.OrderByElements ?? Enumerable.Empty<ExpressionWithSortOrder>())
             {
                 // A bare name in ORDER BY means the output column first, even when several tables have it.
                 if (GetUnqualifiedName(element.Expression) is { } name && node.SelectElements.Sum(e => CountOutputs(e, name, scope)) == 1)
@@ -118,7 +118,7 @@ namespace SqlLense.Sql
         {
             if (element is SelectStarExpression star)
             {
-                var qualifier = star.Qualifier?.Identifiers.Select(i => i.Value).ToList();
+                List<string>? qualifier = star.Qualifier?.Identifiers.Select(i => i.Value).ToList();
                 return scope.Sources.Count(s => (qualifier == null || s.MatchesQualifier(qualifier, _cmp)) && s.HasColumn(name, _cmp) == true);
             }
 
@@ -134,9 +134,9 @@ namespace SqlLense.Sql
             // ORDER BY after UNION names output columns, which no table in an enclosing scope provides.
             if (node.OrderByClause != null)
             {
-                var selected = new HashSet<string>(_cmp);
-                var allKnown = AddSelectedNames(node, selected);
-                foreach (var element in node.OrderByClause.OrderByElements)
+                HashSet<string> selected = new HashSet<string>(_cmp);
+                bool allKnown = AddSelectedNames(node, selected);
+                foreach (ExpressionWithSortOrder element in node.OrderByClause.OrderByElements)
                 {
                     _handled.Add(element.Expression);
                     if (allKnown && GetUnqualifiedName(element.Expression) is { } name && !SqlEngine.IsPlaceholder(name) && !selected.Contains(name))
@@ -158,7 +158,7 @@ namespace SqlLense.Sql
             switch (query)
             {
                 case QuerySpecification specification:
-                    foreach (var element in specification.SelectElements)
+                    foreach (SelectElement element in specification.SelectElements)
                     {
                         if (element is not SelectScalarExpression scalar || IsPlaceholder(scalar.Expression))
                         {
@@ -188,9 +188,9 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(UpdateSpecification node)
         {
-            var scope = new Scope(_scope);
-            var target = BuildDmlTarget(scope, node.Target, node.FromClause);
-            foreach (var clause in node.SetClauses)
+            Scope scope = new Scope(_scope);
+            RowSource target = BuildDmlTarget(scope, node.Target, node.FromClause);
+            foreach (SetClause clause in node.SetClauses)
             {
                 if (clause is AssignmentSetClause { Column: { } column })
                 {
@@ -203,17 +203,17 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(DeleteSpecification node)
         {
-            var scope = new Scope(_scope);
+            Scope scope = new Scope(_scope);
             BuildDmlTarget(scope, node.Target, node.FromClause);
             WithScope(scope, () => base.ExplicitVisit(node));
         }
 
         public override void ExplicitVisit(InsertSpecification node)
         {
-            var scope = new Scope(_scope);
-            var target = BuildSource(node.Target);
+            Scope scope = new Scope(_scope);
+            RowSource target = BuildSource(node.Target);
             AddPseudoSources(scope, target);
-            foreach (var column in node.Columns)
+            foreach (ColumnReferenceExpression column in node.Columns)
             {
                 ValidateTargetColumn(column, target);
             }
@@ -223,8 +223,8 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(MergeSpecification node)
         {
-            var scope = new Scope(_scope);
-            var target = BuildSource(node.Target);
+            Scope scope = new Scope(_scope);
+            RowSource target = BuildSource(node.Target);
             if (node.TableAlias != null)
             {
                 target = target.WithAlias(node.TableAlias.Value);
@@ -237,19 +237,19 @@ namespace SqlLense.Sql
             }
 
             AddPseudoSources(scope, target);
-            foreach (var clause in node.ActionClauses)
+            foreach (MergeActionClause clause in node.ActionClauses)
             {
                 switch (clause.Action)
                 {
                     case InsertMergeAction insert:
-                        foreach (var column in insert.Columns)
+                        foreach (ColumnReferenceExpression column in insert.Columns)
                         {
                             ValidateTargetColumn(column, target);
                         }
 
                         break;
                     case UpdateMergeAction update:
-                        foreach (var set in update.SetClauses)
+                        foreach (SetClause set in update.SetClauses)
                         {
                             if (set is AssignmentSetClause { Column: { } column })
                             {
@@ -266,8 +266,8 @@ namespace SqlLense.Sql
 
         public override void ExplicitVisit(OutputIntoClause node)
         {
-            var target = BuildSource(node.IntoTable);
-            foreach (var column in node.IntoTableColumns)
+            RowSource target = BuildSource(node.IntoTable);
+            foreach (ColumnReferenceExpression column in node.IntoTableColumns)
             {
                 ValidateTargetColumn(column, target);
             }
@@ -290,7 +290,7 @@ namespace SqlLense.Sql
 
         private void WithScope(Scope scope, Action visit)
         {
-            var saved = _scope;
+            Scope? saved = _scope;
             _scope = scope;
             try
             {
@@ -306,7 +306,7 @@ namespace SqlLense.Sql
         {
             if (from != null)
             {
-                foreach (var tableReference in from.TableReferences)
+                foreach (TableReference tableReference in from.TableReferences)
                 {
                     AddSources(scope, tableReference);
                 }
@@ -317,7 +317,7 @@ namespace SqlLense.Sql
             // "UPDATE u SET ... FROM Users u": the target names an alias (or table) from the FROM clause.
             if (target is NamedTableReference { Alias: null } named && named.SchemaObject.Count <= 2)
             {
-                var qualifier = named.SchemaObject.Identifiers.Select(i => i.Value).ToList();
+                List<string> qualifier = named.SchemaObject.Identifiers.Select(i => i.Value).ToList();
                 resolved = scope.Sources.FirstOrDefault(s => s.MatchesQualifier(qualifier, _cmp));
                 if (resolved != null)
                 {
@@ -330,7 +330,7 @@ namespace SqlLense.Sql
                 resolved = BuildSource(target);
 
                 // "UPDATE Users SET ... FROM Users u": both are the same rows, so the target adds no second source.
-                var sameTable = resolved.Name != null &&
+                bool sameTable = resolved.Name != null &&
                     scope.Sources.Count(s => s.Object == resolved.Object && s.Name != null && _cmp.Equals(s.Name, resolved.Name)) == 1;
                 scope.Sources.Add(sameTable ? resolved.QualifiedOnly() : resolved);
             }
@@ -378,18 +378,18 @@ namespace SqlLense.Sql
 
         private RowSource BuildSource(TableReference tableReference)
         {
-            if (_sources.TryGetValue(tableReference, out var existing))
+            if (_sources.TryGetValue(tableReference, out RowSource? existing))
             {
                 return existing;
             }
 
-            var alias = (tableReference as TableReferenceWithAlias)?.Alias?.Value;
-            var source = tableReference switch
+            string? alias = (tableReference as TableReferenceWithAlias)?.Alias?.Value;
+            RowSource source = tableReference switch
             {
                 NamedTableReference named => BuildNamedSource(named, alias),
                 SchemaObjectFunctionTableReference function => BuildFunctionSource(function, alias),
                 VariableTableReference variable => new RowSource(alias, variable.Variable.Name, null,
-                    _declarations.TableVariables.TryGetValue(variable.Variable.Name, out var variableColumns) ? variableColumns : null),
+                    _declarations.TableVariables.TryGetValue(variable.Variable.Name, out HashSet<string>? variableColumns) ? variableColumns : null),
                 QueryDerivedTable derived => new RowSource(alias, null, null,
                     derived.Columns.Count > 0 ? ToSet(derived.Columns.Select(c => c.Value)) : OutputColumns(derived.QueryExpression)),
                 InlineDerivedTable inline => new RowSource(alias, null, null,
@@ -403,8 +403,8 @@ namespace SqlLense.Sql
 
         private RowSource BuildNamedSource(NamedTableReference node, string? alias)
         {
-            var name = node.SchemaObject;
-            var baseName = name.BaseIdentifier.Value;
+            SchemaObjectName name = node.SchemaObject;
+            string baseName = name.BaseIdentifier.Value;
 
             if (IsExternal(name) || name.Identifiers.Any(i => SqlEngine.IsPlaceholder(i.Value)))
             {
@@ -414,24 +414,24 @@ namespace SqlLense.Sql
             if (baseName.StartsWith("#", StringComparison.Ordinal))
             {
                 return new RowSource(alias, baseName, null,
-                    _declarations.TryGetCreatedTable(name, out var tempColumns) ? tempColumns : null);
+                    _declarations.TryGetCreatedTable(name, out HashSet<string>? tempColumns) ? tempColumns : null);
             }
 
-            if (name.SchemaIdentifier == null && _ctes.TryGetValue(baseName, out var cte))
+            if (name.SchemaIdentifier == null && _ctes.TryGetValue(baseName, out CommonTableExpression? cte))
             {
-                var columns = cte.Columns.Count > 0 ? ToSet(cte.Columns.Select(c => c.Value)) : OutputColumns(cte.QueryExpression);
+                HashSet<string>? columns = cte.Columns.Count > 0 ? ToSet(cte.Columns.Select(c => c.Value)) : OutputColumns(cte.QueryExpression);
                 return new RowSource(alias, baseName, null, columns);
             }
 
             if (_trigger != null && name.SchemaIdentifier == null &&
                 (baseName.Equals("inserted", StringComparison.OrdinalIgnoreCase) || baseName.Equals("deleted", StringComparison.OrdinalIgnoreCase)))
             {
-                var table = _trigger.TriggerObject?.Name;
+                SchemaObjectName? table = _trigger.TriggerObject?.Name;
                 return new RowSource(alias, baseName, table == null || IsExternal(table) ? null : _schema.Find(table.SchemaIdentifier?.Value, table.BaseIdentifier.Value), null);
             }
 
-            var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
-            if (obj == null && _declarations.TryGetCreatedTable(name, out var createdColumns))
+            SchemaObject? obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
+            if (obj == null && _declarations.TryGetCreatedTable(name, out HashSet<string>? createdColumns))
             {
                 return new RowSource(alias, baseName, null, createdColumns);
             }
@@ -448,8 +448,8 @@ namespace SqlLense.Sql
 
         private RowSource BuildFunctionSource(SchemaObjectFunctionTableReference node, string? alias)
         {
-            var name = node.SchemaObject;
-            var baseName = name.BaseIdentifier.Value;
+            SchemaObjectName name = node.SchemaObject;
+            string baseName = name.BaseIdentifier.Value;
             if (IsExternal(name) || name.Identifiers.Any(i => SqlEngine.IsPlaceholder(i.Value)))
             {
                 return new RowSource(alias, baseName, null, null);
@@ -460,7 +460,7 @@ namespace SqlLense.Sql
                 return new RowSource(alias, baseName, null, node.Columns.Count > 0 ? ToSet(node.Columns.Select(c => c.Value)) : null);
             }
 
-            var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
+            SchemaObject? obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
             if (obj == null || obj.Kind is not (SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym))
             {
                 ReportInvalidObject(name, o => o.Kind == SchemaObjectKind.TableFunction);
@@ -468,7 +468,7 @@ namespace SqlLense.Sql
             }
 
             AddSymbol(SqlSymbolKind.Function, name.BaseIdentifier, obj);
-            var explicitColumns = node.Columns.Count > 0 ? ToSet(node.Columns.Select(c => c.Value)) : null;
+            HashSet<string>? explicitColumns = node.Columns.Count > 0 ? ToSet(node.Columns.Select(c => c.Value)) : null;
             return new RowSource(alias, baseName, explicitColumns == null ? obj : null, explicitColumns);
         }
 
@@ -488,8 +488,8 @@ namespace SqlLense.Sql
             switch (query)
             {
                 case QuerySpecification specification:
-                    var result = new HashSet<string>(_cmp);
-                    foreach (var element in specification.SelectElements)
+                    HashSet<string> result = new HashSet<string>(_cmp);
+                    foreach (SelectElement element in specification.SelectElements)
                     {
                         switch (element)
                         {
@@ -582,7 +582,7 @@ namespace SqlLense.Sql
 
         private void ValidateTargetColumn(ColumnReferenceExpression column, RowSource target)
         {
-            var identifiers = column.MultiPartIdentifier?.Identifiers;
+            IList<Identifier>? identifiers = column.MultiPartIdentifier?.Identifiers;
             if (identifiers == null || identifiers.Count != 1)
             {
                 // Qualified targets ("SET u.Name = ...") go through normal scope resolution.
@@ -590,13 +590,13 @@ namespace SqlLense.Sql
             }
 
             _handled.Add(column);
-            var identifier = identifiers[0];
+            Identifier identifier = identifiers[0];
             if (SqlEngine.IsPlaceholder(identifier.Value))
             {
                 return;
             }
 
-            var has = target.HasColumn(identifier.Value, _cmp);
+            bool? has = target.HasColumn(identifier.Value, _cmp);
             if (has == false)
             {
                 ReportInvalidColumn(identifier, target.ColumnNames);
@@ -619,26 +619,26 @@ namespace SqlLense.Sql
                 return;
             }
 
-            var identifiers = node.MultiPartIdentifier?.Identifiers;
+            IList<Identifier>? identifiers = node.MultiPartIdentifier?.Identifiers;
             if (identifiers == null || identifiers.Count == 0 || identifiers.Any(i => SqlEngine.IsPlaceholder(i.Value)))
             {
                 return;
             }
 
-            var column = identifiers[identifiers.Count - 1];
+            Identifier column = identifiers[identifiers.Count - 1];
             if (identifiers.Count == 1)
             {
                 ResolveUnqualified(node, column);
                 return;
             }
 
-            var source = FindSource(identifiers.Take(identifiers.Count - 1).ToList(), column.Value);
+            RowSource? source = FindSource(identifiers.Take(identifiers.Count - 1).ToList(), column.Value);
             if (source == null)
             {
                 return;
             }
 
-            var has = source.HasColumn(column.Value, _cmp);
+            bool? has = source.HasColumn(column.Value, _cmp);
             if (has == false)
             {
                 ReportInvalidColumn(column, source.ColumnNames);
@@ -652,9 +652,9 @@ namespace SqlLense.Sql
         /// <summary>The row source a qualifier names, or null after reporting that there is none.</summary>
         private RowSource? FindSource(IList<Identifier> identifiers, string columnText)
         {
-            var qualifier = identifiers.Select(i => i.Value).ToList();
+            List<string> qualifier = identifiers.Select(i => i.Value).ToList();
             RowSource? source = null;
-            for (var scope = _scope; scope != null && source == null; scope = scope.Parent)
+            for (Scope? scope = _scope; scope != null && source == null; scope = scope.Parent)
             {
                 source = scope.Sources.FirstOrDefault(s => s.MatchesQualifier(qualifier, _cmp));
             }
@@ -667,10 +667,10 @@ namespace SqlLense.Sql
                     return null; // trigger bodies and OUTPUT clauses outside a DML scope
                 }
 
-                var text = string.Join(".", qualifier) + "." + columnText;
-                var first = identifiers[0];
-                var last = identifiers[identifiers.Count - 1];
-                var suggestions = NameSuggester.Suggest(qualifier[qualifier.Count - 1], AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).Select(s => s.ExposedName).Where(n => n != null)!);
+                string text = string.Join(".", qualifier) + "." + columnText;
+                Identifier first = identifiers[0];
+                Identifier last = identifiers[identifiers.Count - 1];
+                IReadOnlyList<string> suggestions = NameSuggester.Suggest(qualifier[qualifier.Count - 1], AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).Select(s => s.ExposedName).Where(n => n != null)!);
                 _diagnostics.Add(new SqlDiagnostic(
                     SqlDiagnosticKind.UnboundIdentifier,
                     first.StartOffset,
@@ -685,20 +685,20 @@ namespace SqlLense.Sql
 
         private void ResolveUnqualified(ColumnReferenceExpression node, Identifier column)
         {
-            var name = column.Value;
-            for (var scope = _scope; scope != null; scope = scope.Parent)
+            string name = column.Value;
+            for (Scope? scope = _scope; scope != null; scope = scope.Parent)
             {
                 RowSource? match = null;
-                var matchCount = 0;
-                var anyUnknown = false;
-                foreach (var source in scope.Sources)
+                int matchCount = 0;
+                bool anyUnknown = false;
+                foreach (RowSource source in scope.Sources)
                 {
                     if (source.IsPseudo)
                     {
                         continue;
                     }
 
-                    var has = source.HasColumn(name, _cmp);
+                    bool? has = source.HasColumn(name, _cmp);
                     if (has == null)
                     {
                         anyUnknown = true;
@@ -738,13 +738,13 @@ namespace SqlLense.Sql
                 }
             }
 
-            var candidates = AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).SelectMany(s => s.ColumnNames);
+            IEnumerable<string> candidates = AllScopes().SelectMany(s => s.Sources).Where(s => !s.IsPseudo).SelectMany(s => s.ColumnNames);
             ReportInvalidColumn(column, candidates);
         }
 
         private IEnumerable<Scope> AllScopes()
         {
-            for (var scope = _scope; scope != null; scope = scope.Parent)
+            for (Scope? scope = _scope; scope != null; scope = scope.Parent)
             {
                 yield return scope;
             }
@@ -754,14 +754,14 @@ namespace SqlLense.Sql
 
         private void ValidateProcedure(ExecutableProcedureReference procedure)
         {
-            var name = procedure.ProcedureReference?.ProcedureReference?.Name;
+            SchemaObjectName? name = procedure.ProcedureReference?.ProcedureReference?.Name;
             if (name == null || IsExternal(name) || name.Identifiers.Any(i => SqlEngine.IsPlaceholder(i.Value)))
             {
                 return;
             }
 
-            var baseName = name.BaseIdentifier.Value;
-            var obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
+            string baseName = name.BaseIdentifier.Value;
+            SchemaObject? obj = _schema.Find(name.SchemaIdentifier?.Value, baseName);
             if (obj == null || obj.Kind is not (SchemaObjectKind.Procedure or SchemaObjectKind.Synonym))
             {
                 // System procedures (sp_executesql, sp_rename, xp_...) live in master/sys and are not captured.
@@ -772,7 +772,7 @@ namespace SqlLense.Sql
                     return;
                 }
 
-                var suggestions = NameSuggester.Suggest(baseName, _schema.Objects.Where(o => o.Kind == SchemaObjectKind.Procedure).Select(o => o.Name));
+                IReadOnlyList<string> suggestions = NameSuggester.Suggest(baseName, _schema.Objects.Where(o => o.Kind == SchemaObjectKind.Procedure).Select(o => o.Name));
                 _diagnostics.Add(new SqlDiagnostic(
                     SqlDiagnosticKind.UnknownProcedure,
                     name.BaseIdentifier.StartOffset,
@@ -789,15 +789,15 @@ namespace SqlLense.Sql
                 return;
             }
 
-            foreach (var parameter in procedure.Parameters)
+            foreach (ExecuteParameter parameter in procedure.Parameters)
             {
-                var variable = parameter.Variable;
+                VariableReference variable = parameter.Variable;
                 if (variable == null || obj.Parameters.Any(p => _cmp.Equals(p.Name, variable.Name)))
                 {
                     continue;
                 }
 
-                var suggestions = NameSuggester.Suggest(variable.Name, obj.Parameters.Select(p => p.Name));
+                IReadOnlyList<string> suggestions = NameSuggester.Suggest(variable.Name, obj.Parameters.Select(p => p.Name));
                 _diagnostics.Add(new SqlDiagnostic(
                     SqlDiagnosticKind.UnknownParameter,
                     variable.StartOffset,
@@ -816,14 +816,14 @@ namespace SqlLense.Sql
                 return;
             }
 
-            var obj = _schema.Find(schemaIdentifier.Value, functionName.Value);
+            SchemaObject? obj = _schema.Find(schemaIdentifier.Value, functionName.Value);
             if (obj != null && obj.Kind is SchemaObjectKind.ScalarFunction or SchemaObjectKind.TableFunction or SchemaObjectKind.Synonym)
             {
                 AddSymbol(SqlSymbolKind.Function, functionName, obj);
                 return;
             }
 
-            var suggestions = NameSuggester.Suggest(
+            IReadOnlyList<string> suggestions = NameSuggester.Suggest(
                 functionName.Value,
                 _schema.Objects.Where(o => o.Kind == SchemaObjectKind.ScalarFunction && _cmp.Equals(o.Schema, schemaIdentifier.Value)).Select(o => o.Name));
             _diagnostics.Add(new SqlDiagnostic(
@@ -839,13 +839,13 @@ namespace SqlLense.Sql
 
         private void ReportInvalidObject(SchemaObjectName name, Func<SchemaObject, bool> isApplicable)
         {
-            var baseName = name.BaseIdentifier.Value;
-            var suggestions = new List<string>();
+            string baseName = name.BaseIdentifier.Value;
+            List<string> suggestions = new List<string>();
 
             // Exact name in another schema: suggest the qualified name.
             if (name.SchemaIdentifier == null)
             {
-                foreach (var candidate in _schema.FindAnySchema(baseName))
+                foreach (SchemaObject candidate in _schema.FindAnySchema(baseName))
                 {
                     if (isApplicable(candidate))
                     {
@@ -854,12 +854,12 @@ namespace SqlLense.Sql
                 }
             }
 
-            var schemaFilter = name.SchemaIdentifier?.Value;
-            var pool = _schema.Objects.Where(o => isApplicable(o) &&
+            string? schemaFilter = name.SchemaIdentifier?.Value;
+            IEnumerable<SchemaObject> pool = _schema.Objects.Where(o => isApplicable(o) &&
                 (schemaFilter != null
                     ? _cmp.Equals(o.Schema, schemaFilter)
                     : _cmp.Equals(o.Schema, _schema.DefaultSchema) || _cmp.Equals(o.Schema, "dbo")));
-            foreach (var suggestion in NameSuggester.Suggest(baseName, pool.Select(o => o.Name)))
+            foreach (string suggestion in NameSuggester.Suggest(baseName, pool.Select(o => o.Name)))
             {
                 if (!suggestions.Contains(suggestion))
                 {
@@ -878,7 +878,7 @@ namespace SqlLense.Sql
 
         private void ReportInvalidColumn(Identifier column, IEnumerable<string> candidates)
         {
-            var suggestions = NameSuggester.Suggest(column.Value, candidates);
+            IReadOnlyList<string> suggestions = NameSuggester.Suggest(column.Value, candidates);
             _diagnostics.Add(new SqlDiagnostic(
                 SqlDiagnosticKind.InvalidColumn,
                 column.StartOffset,
@@ -973,7 +973,7 @@ namespace SqlLense.Sql
 
             public bool MatchesQualifier(IReadOnlyList<string> qualifier, StringComparer comparer)
             {
-                var last = qualifier[qualifier.Count - 1];
+                string last = qualifier[qualifier.Count - 1];
                 if (Alias != null)
                 {
                     // Once aliased, a table can only be referenced through its alias.
@@ -1011,8 +1011,8 @@ namespace SqlLense.Sql
             /// <summary>The schema and name. Temp tables ignore the schema, and <c>dbo</c> stands in for the default one, as in <see cref="DatabaseSchema.Find"/>.</summary>
             private string Key(SchemaObjectName name)
             {
-                var table = name.BaseIdentifier.Value;
-                var schema = name.SchemaIdentifier?.Value;
+                string table = name.BaseIdentifier.Value;
+                string? schema = name.SchemaIdentifier?.Value;
                 return table.StartsWith("#", StringComparison.Ordinal) || string.IsNullOrEmpty(schema) || _cmp.Equals(schema, "dbo") || _cmp.Equals(schema, _defaultSchema)
                     ? table
                     : schema + "." + table;
@@ -1025,7 +1025,7 @@ namespace SqlLense.Sql
 
             public override void Visit(AlterTableAddTableElementStatement node)
             {
-                if (TryGetCreatedTable(node.SchemaObjectName, out var columns))
+                if (TryGetCreatedTable(node.SchemaObjectName, out HashSet<string>? columns))
                 {
                     columns?.UnionWith(node.Definition.ColumnDefinitions.Select(c => c.ColumnIdentifier.Value));
                 }

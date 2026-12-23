@@ -30,35 +30,35 @@ namespace SqlLense.CodeFixes
 
         public override async Task ComputeRefactoringsAsync(CodeRefactoringContext context)
         {
-            var document = context.Document;
-            var cancellationToken = context.CancellationToken;
-            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            Document document = context.Document;
+            CancellationToken cancellationToken = context.CancellationToken;
+            SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             if (root == null)
             {
                 return;
             }
 
-            var expression = SqlStringExtractor.FindRootAt(root, context.Span.Start);
+            ExpressionSyntax? expression = SqlStringExtractor.FindRootAt(root, context.Span.Start);
             if (expression == null || !expression.Span.IntersectsWith(context.Span) && expression.Span.End != context.Span.Start)
             {
                 return;
             }
 
-            var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-            var candidate = SqlStringExtractor.TryExtractContaining(expression, semanticModel, SqlDetectionMode.Lenient, cancellationToken);
+            SemanticModel? semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            SqlStringCandidate? candidate = SqlStringExtractor.TryExtractContaining(expression, semanticModel, SqlDetectionMode.Lenient, cancellationToken);
             if (candidate == null)
             {
                 return;
             }
 
-            var options = SqlFormatOptions.Current;
-            var pieces = StringPieces.TryDecompose(expression, semanticModel, cancellationToken);
+            SqlFormatOptions options = SqlFormatOptions.Current;
+            List<StringPiece>? pieces = StringPieces.TryDecompose(expression, semanticModel, cancellationToken);
             if (pieces != null && CanRewrite(expression, pieces, semanticModel, cancellationToken))
             {
-                var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-                var parseOptions = expression.SyntaxTree.Options as CSharpParseOptions;
-                var rawSupported = StringLiteralWriter.SupportsRawStrings(parseOptions);
-                var builtUp = SqlStringExtractor.IsPartOfBuiltUpString(expression, semanticModel, cancellationToken);
+                SourceText text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
+                CSharpParseOptions? parseOptions = expression.SyntaxTree.Options as CSharpParseOptions;
+                bool rawSupported = StringLiteralWriter.SupportsRawStrings(parseOptions);
+                bool builtUp = SqlStringExtractor.IsPartOfBuiltUpString(expression, semanticModel, cancellationToken);
 
                 if (!builtUp)
                 {
@@ -85,21 +85,21 @@ namespace SqlLense.CodeFixes
         private static void RegisterFormat(
             CodeRefactoringContext context, SourceText text, ExpressionSyntax expression, List<StringPiece> pieces, StringLiteralKind kind, SqlFormatOptions options)
         {
-            var sql = StringPieces.ToSqlWithPlaceholders(pieces, out var map);
-            var formatted = SqlFormatter.Format(sql, options, "\n");
-            var formattedPieces = formatted == null ? null : StringPieces.FromSqlWithPlaceholders(formatted.Text, pieces, map);
+            string sql = StringPieces.ToSqlWithPlaceholders(pieces, out PlaceholderMap map);
+            SqlFormatResult? formatted = SqlFormatter.Format(sql, options, "\n");
+            List<StringPiece>? formattedPieces = formatted == null ? null : StringPieces.FromSqlWithPlaceholders(formatted.Text, pieces, map);
             if (formattedPieces == null)
             {
                 return;
             }
 
-            var literal = Write(text, expression, formattedPieces, kind);
+            string? literal = Write(text, expression, formattedPieces, kind);
             if (literal == null || literal == expression.ToString())
             {
                 return;
             }
 
-            var title = formatted!.RemovedComments ? FormatRemovingCommentsTitle : FormatTitle;
+            string title = formatted!.RemovedComments ? FormatRemovingCommentsTitle : FormatTitle;
             context.RegisterRefactoring(
                 CodeAction.Create(title, _ => Task.FromResult(context.Document.WithText(text.Replace(expression.Span, literal))), "SqlLense.FormatSql"));
         }
@@ -107,7 +107,7 @@ namespace SqlLense.CodeFixes
         private static void RegisterRewrite(
             CodeRefactoringContext context, SourceText text, ExpressionSyntax expression, List<StringPiece> pieces, StringLiteralKind kind, string title)
         {
-            var literal = Write(text, expression, pieces, kind);
+            string? literal = Write(text, expression, pieces, kind);
             if (literal == null)
             {
                 return;
@@ -119,18 +119,18 @@ namespace SqlLense.CodeFixes
 
         private static string? Write(SourceText text, ExpressionSyntax expression, List<StringPiece> pieces, StringLiteralKind kind)
         {
-            var line = text.Lines.GetLineFromPosition(expression.SpanStart);
-            var lineText = line.ToString();
-            var indentation = lineText.Substring(0, lineText.Length - lineText.TrimStart().Length);
-            var unit = indentation.IndexOf('\t') >= 0 ? "\t" : "    ";
-            var newLine = NewLineOf(text);
+            TextLine line = text.Lines.GetLineFromPosition(expression.SpanStart);
+            string lineText = line.ToString();
+            string indentation = lineText.Substring(0, lineText.Length - lineText.TrimStart().Length);
+            string unit = indentation.IndexOf('\t') >= 0 ? "\t" : "    ";
+            string newLine = NewLineOf(text);
             return StringLiteralWriter.Write(pieces, kind, indentation + unit, newLine);
         }
 
         /// <summary>The document's line break, from its first line that has one.</summary>
         private static string NewLineOf(SourceText text)
         {
-            foreach (var line in text.Lines)
+            foreach (TextLine line in text.Lines)
             {
                 if (line.EndIncludingLineBreak > line.End)
                 {
@@ -225,7 +225,7 @@ namespace SqlLense.CodeFixes
 
             protected override async Task<IEnumerable<CodeActionOperation>> ComputeOperationsAsync(CancellationToken cancellationToken)
             {
-                var script = await SqlScriptExporter.ExportAsync(_document, _position, _options, cancellationToken).ConfigureAwait(false);
+                SqlScript? script = await SqlScriptExporter.ExportAsync(_document, _position, _options, cancellationToken).ConfigureAwait(false);
                 return script == null
                     ? Enumerable.Empty<CodeActionOperation>()
                     : new CodeActionOperation[] { new CopyOperation(script.Text) };

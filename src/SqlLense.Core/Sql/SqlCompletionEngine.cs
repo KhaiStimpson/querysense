@@ -85,13 +85,13 @@ namespace SqlLense.Sql
                 return null;
             }
 
-            var tokens = SqlParser.Tokenize(sql);
+            IList<TSqlParserToken> tokens = SqlParser.Tokenize(sql);
             if (IsInsideStringOrComment(tokens, offset))
             {
                 return null;
             }
 
-            var wordStart = offset;
+            int wordStart = offset;
             while (wordStart > 0 && IsWordChar(sql[wordStart - 1]))
             {
                 wordStart--;
@@ -102,8 +102,8 @@ namespace SqlLense.Sql
                 return null; // variables and parameters
             }
 
-            var replaceStart = wordStart;
-            var replaceEnd = offset;
+            int replaceStart = wordStart;
+            int replaceEnd = offset;
             while (replaceEnd < sql.Length && IsWordChar(sql[replaceEnd]))
             {
                 replaceEnd++;
@@ -114,9 +114,9 @@ namespace SqlLense.Sql
                 replaceEnd++;
             }
 
-            var references = CollectReferences(tokens, schema);
-            var items = new List<SqlCompletionItem>();
-            var qualifier = ReadQualifier(sql, wordStart, out var qualifierStart);
+            References references = CollectReferences(tokens, schema);
+            List<SqlCompletionItem> items = new List<SqlCompletionItem>();
+            string? qualifier = ReadQualifier(sql, wordStart, out int qualifierStart);
 
             if (qualifier != null)
             {
@@ -124,7 +124,7 @@ namespace SqlLense.Sql
             }
             else
             {
-                var previous = PreviousKeyword(tokens, wordStart);
+                string? previous = PreviousKeyword(tokens, wordStart);
                 if (previous == "EXEC" || previous == "EXECUTE")
                 {
                     AddObjects(items, schema, o => o.Kind == SchemaObjectKind.Procedure);
@@ -150,32 +150,32 @@ namespace SqlLense.Sql
         /// </summary>
         public static SqlSymbol? FindSymbol(string sql, int offset, DatabaseSchema schema)
         {
-            var analyzed = SqlEngine.Analyze(sql, schema).FindSymbolAt(offset);
+            SqlSymbol? analyzed = SqlEngine.Analyze(sql, schema).FindSymbolAt(offset);
             if (analyzed != null)
             {
                 return analyzed;
             }
 
-            var tokens = SqlParser.Parse(sql).Tokens;
-            var index = SqlEngine.FindTokenIndex(tokens, offset);
+            IList<TSqlParserToken> tokens = SqlParser.Parse(sql).Tokens;
+            int index = SqlEngine.FindTokenIndex(tokens, offset);
             if (index < 0 || index >= tokens.Count)
             {
                 return null;
             }
 
-            var token = tokens[index];
+            TSqlParserToken token = tokens[index];
             if (token.TokenType is not (TSqlTokenType.Identifier or TSqlTokenType.QuotedIdentifier) ||
                 offset < token.Offset || offset > token.Offset + token.Text.Length)
             {
                 return null;
             }
 
-            var name = Unquote(token.Text);
-            var references = CollectReferences(tokens, schema);
+            string name = Unquote(token.Text);
+            References references = CollectReferences(tokens, schema);
             if (index >= 2 && tokens[index - 1].TokenType == TSqlTokenType.Dot)
             {
-                var qualifier = Unquote(tokens[index - 2].Text);
-                if (references.Aliases.TryGetValue(qualifier, out var aliased) &&
+                string qualifier = Unquote(tokens[index - 2].Text);
+                if (references.Aliases.TryGetValue(qualifier, out SchemaObject? aliased) &&
                     aliased.FindColumn(name, schema.Comparer) is { } qualifiedColumn)
                 {
                     return new SqlSymbol(SqlSymbolKind.Column, token.Offset, token.Text.Length, aliased, qualifiedColumn);
@@ -194,7 +194,7 @@ namespace SqlLense.Sql
                 return new SqlSymbol(KindOf(obj), token.Offset, token.Text.Length, obj);
             }
 
-            foreach (var referenced in references.Objects)
+            foreach (SchemaObject referenced in references.Objects)
             {
                 if (referenced.FindColumn(name, schema.Comparer) is { } column)
                 {
@@ -214,7 +214,7 @@ namespace SqlLense.Sql
 
         private static void AddQualifiedItems(List<SqlCompletionItem> items, string qualifier, References references, DatabaseSchema schema, string? previousKeyword)
         {
-            if (references.Aliases.TryGetValue(qualifier, out var aliased))
+            if (references.Aliases.TryGetValue(qualifier, out SchemaObject? aliased))
             {
                 AddColumnsOf(items, aliased, includeTable: false);
                 return;
@@ -227,7 +227,7 @@ namespace SqlLense.Sql
                     : previousKeyword != null && s_tableContextKeywords.Contains(previousKeyword)
                         ? o => o.IsRowSource
                         : o => o.Kind != SchemaObjectKind.Procedure;
-                foreach (var obj in schema.Objects)
+                foreach (SchemaObject obj in schema.Objects)
                 {
                     if (schema.Comparer.Equals(obj.Schema, qualifier) && filter(obj))
                     {
@@ -246,7 +246,7 @@ namespace SqlLense.Sql
 
         private static void AddColumns(List<SqlCompletionItem> items, References references, DatabaseSchema schema)
         {
-            foreach (var alias in references.Aliases)
+            foreach (KeyValuePair<string, SchemaObject> alias in references.Aliases)
             {
                 if (!schema.Comparer.Equals(alias.Key, alias.Value.Name))
                 {
@@ -254,8 +254,8 @@ namespace SqlLense.Sql
                 }
             }
 
-            var includeTable = references.Objects.Count > 1;
-            foreach (var obj in references.Objects)
+            bool includeTable = references.Objects.Count > 1;
+            foreach (SchemaObject obj in references.Objects)
             {
                 AddColumnsOf(items, obj, includeTable);
             }
@@ -263,20 +263,20 @@ namespace SqlLense.Sql
 
         private static void AddColumnsOf(List<SqlCompletionItem> items, SchemaObject obj, bool includeTable)
         {
-            foreach (var column in obj.Columns)
+            foreach (SchemaColumn column in obj.Columns)
             {
-                var detail = (includeTable ? obj.Name + "." : string.Empty) + column;
+                string detail = (includeTable ? obj.Name + "." : string.Empty) + column;
                 items.Add(new SqlCompletionItem(column.Name, Quote(column.Name), SqlCompletionKind.Column, detail, "0"));
             }
         }
 
         private static void AddObjects(List<SqlCompletionItem> items, DatabaseSchema schema, Func<SchemaObject, bool> filter)
         {
-            foreach (var obj in schema.Objects)
+            foreach (SchemaObject obj in schema.Objects)
             {
                 if (filter(obj))
                 {
-                    var inDefault = schema.Comparer.Equals(obj.Schema, schema.DefaultSchema) || schema.Comparer.Equals(obj.Schema, "dbo");
+                    bool inDefault = schema.Comparer.Equals(obj.Schema, schema.DefaultSchema) || schema.Comparer.Equals(obj.Schema, "dbo");
                     items.Add(ObjectItem(obj, qualify: !inDefault));
                 }
             }
@@ -284,7 +284,7 @@ namespace SqlLense.Sql
 
         private static void AddSchemas(List<SqlCompletionItem> items, DatabaseSchema schema)
         {
-            foreach (var name in schema.SchemaNames)
+            foreach (string name in schema.SchemaNames)
             {
                 items.Add(new SqlCompletionItem(name, Quote(name), SqlCompletionKind.Schema, "schema", "2"));
             }
@@ -292,7 +292,7 @@ namespace SqlLense.Sql
 
         private static SqlCompletionItem ObjectItem(SchemaObject obj, bool qualify)
         {
-            var kind = obj.Kind switch
+            SqlCompletionKind kind = obj.Kind switch
             {
                 SchemaObjectKind.View => SqlCompletionKind.View,
                 SchemaObjectKind.Procedure => SqlCompletionKind.Procedure,
@@ -300,9 +300,9 @@ namespace SqlLense.Sql
                 _ => SqlCompletionKind.Table,
             };
 
-            var display = qualify ? obj.Schema + "." + obj.Name : obj.Name;
-            var insert = qualify ? Quote(obj.Schema) + "." + Quote(obj.Name) : Quote(obj.Name);
-            var detail = obj.Kind.ToString().ToLowerInvariant() + " " + obj.QualifiedName +
+            string display = qualify ? obj.Schema + "." + obj.Name : obj.Name;
+            string insert = qualify ? Quote(obj.Schema) + "." + Quote(obj.Name) : Quote(obj.Name);
+            string detail = obj.Kind.ToString().ToLowerInvariant() + " " + obj.QualifiedName +
                 (obj.Columns.Count > 0 ? $" ({obj.Columns.Count} columns)" : string.Empty);
             return new SqlCompletionItem(display, insert, kind, detail, qualify ? "1" : "0");
         }
@@ -331,11 +331,11 @@ namespace SqlLense.Sql
                 return null;
             }
 
-            var end = wordStart - 1;
+            int end = wordStart - 1;
             start = end;
             if (start > 0 && sql[start - 1] == ']')
             {
-                var open = sql.LastIndexOf('[', start - 1);
+                int open = sql.LastIndexOf('[', start - 1);
                 if (open < 0)
                 {
                     return null;
@@ -355,9 +355,9 @@ namespace SqlLense.Sql
 
         private static string? PreviousKeyword(IList<TSqlParserToken> tokens, int qualifierStart)
         {
-            for (var i = tokens.Count - 1; i >= 0; i--)
+            for (int i = tokens.Count - 1; i >= 0; i--)
             {
-                var token = tokens[i];
+                TSqlParserToken token = tokens[i];
                 if (token.Offset >= qualifierStart || !token.IsSignificant())
                 {
                     continue;
@@ -377,9 +377,9 @@ namespace SqlLense.Sql
 
         private static bool InFromList(IList<TSqlParserToken> tokens, int commaIndex)
         {
-            for (var i = commaIndex - 1; i >= 0; i--)
+            for (int i = commaIndex - 1; i >= 0; i--)
             {
-                var text = tokens[i].Text;
+                string text = tokens[i].Text;
                 if (tokens[i].TokenType is TSqlTokenType.WhiteSpace || text == null)
                 {
                     continue;
@@ -401,12 +401,12 @@ namespace SqlLense.Sql
 
         private static bool IsInsideStringOrComment(IList<TSqlParserToken> tokens, int offset)
         {
-            foreach (var token in tokens)
+            foreach (TSqlParserToken token in tokens)
             {
                 if (token.TokenType is TSqlTokenType.AsciiStringLiteral or TSqlTokenType.UnicodeStringLiteral
                     or TSqlTokenType.SingleLineComment or TSqlTokenType.MultilineComment)
                 {
-                    var end = token.Offset + (token.Text?.Length ?? 0);
+                    int end = token.Offset + (token.Text?.Length ?? 0);
                     if (offset > token.Offset && offset < end)
                     {
                         return true;
@@ -434,14 +434,14 @@ namespace SqlLense.Sql
         /// <summary>Finds "&lt;keyword&gt; [schema.]name [AS] alias" table references in a token stream.</summary>
         private static References CollectReferences(IList<TSqlParserToken> tokens, DatabaseSchema schema)
         {
-            var result = new References(schema.Comparer);
-            var significant = tokens.Where(t => t.IsSignificant()).ToList();
-            var inFrom = false;
+            References result = new References(schema.Comparer);
+            List<TSqlParserToken> significant = tokens.Where(t => t.IsSignificant()).ToList();
+            bool inFrom = false;
 
-            for (var i = 0; i < significant.Count; i++)
+            for (int i = 0; i < significant.Count; i++)
             {
-                var text = significant[i].Text ?? string.Empty;
-                var isComma = significant[i].TokenType == TSqlTokenType.Comma;
+                string text = significant[i].Text ?? string.Empty;
+                bool isComma = significant[i].TokenType == TSqlTokenType.Comma;
                 if (text.Equals("FROM", StringComparison.OrdinalIgnoreCase))
                 {
                     inFrom = true;
@@ -457,8 +457,8 @@ namespace SqlLense.Sql
                 }
 
                 // Read a dotted name.
-                var j = i + 1;
-                var parts = new List<string>();
+                int j = i + 1;
+                List<string> parts = new List<string>();
                 while (j < significant.Count && significant[j].TokenType is TSqlTokenType.Identifier or TSqlTokenType.QuotedIdentifier)
                 {
                     parts.Add(Unquote(significant[j].Text));
@@ -477,7 +477,7 @@ namespace SqlLense.Sql
                     continue;
                 }
 
-                var obj = schema.Find(parts.Count >= 2 ? parts[parts.Count - 2] : null, parts[parts.Count - 1]);
+                SchemaObject? obj = schema.Find(parts.Count >= 2 ? parts[parts.Count - 2] : null, parts[parts.Count - 1]);
                 if (obj == null)
                 {
                     continue;

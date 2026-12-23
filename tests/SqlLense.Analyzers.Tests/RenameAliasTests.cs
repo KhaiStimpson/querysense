@@ -41,7 +41,7 @@ public class RenameAliasTests
     [InlineData(SchemaResolver.LegacyDatabaseProperty)]
     public void Database_property_and_its_alias_select_the_snapshot_name(string property)
     {
-        var path = SchemaResolver.GetSnapshotPath(Options((property, "Reporting"), (SchemaResolver.SolutionDirProperty, "/src/app")), null);
+        string? path = SchemaResolver.GetSnapshotPath(Options((property, "Reporting"), (SchemaResolver.SolutionDirProperty, "/src/app")), null);
         Assert.EndsWith("Reporting.json", path);
     }
 
@@ -57,7 +57,7 @@ public class RenameAliasTests
     [Fact]
     public void New_properties_win_over_the_deprecated_ones()
     {
-        var options = Options(
+        AnalyzerConfigOptions options = Options(
             (SchemaResolver.SchemaPathProperty, "/new.json"),
             (SchemaResolver.LegacySchemaPathProperty, "/old.json"),
             (SchemaResolver.EnabledProperty, "true"),

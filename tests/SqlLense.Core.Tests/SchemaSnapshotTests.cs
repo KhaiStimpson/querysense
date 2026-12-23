@@ -8,10 +8,10 @@ public class SchemaSnapshotTests
     [Fact]
     public void Snapshot_RoundTrips()
     {
-        var json = SchemaSnapshotSerializer.Serialize(TestSchema.Shop);
-        var copy = SchemaSnapshotSerializer.Deserialize(json);
+        string json = SchemaSnapshotSerializer.Serialize(TestSchema.Shop);
+        DatabaseSchema copy = SchemaSnapshotSerializer.Deserialize(json);
         Assert.Equal(TestSchema.Shop.Objects.Count, copy.Objects.Count);
-        var customers = copy.Find(null, "customers")!;
+        SchemaObject customers = copy.Find(null, "customers")!;
         Assert.Equal("nvarchar(100)", customers.FindColumn("NAME", copy.Comparer)!.DataType);
         Assert.Equal("@id", copy.Find("dbo", "GetCustomer")!.Parameters[0].Name);
         Assert.Equal(json, SchemaSnapshotSerializer.Serialize(copy));
@@ -20,7 +20,7 @@ public class SchemaSnapshotTests
     [Fact]
     public async Task Snapshot_LockedOnFirstRead_IsRetried()
     {
-        var path = Path.Combine(Path.GetTempPath(), "qs-locked-" + Guid.NewGuid().ToString("N") + ".json");
+        string path = Path.Combine(Path.GetTempPath(), "qs-locked-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
             SchemaSnapshotSerializer.Save(TestSchema.Shop, path);
@@ -41,9 +41,9 @@ public class SchemaSnapshotTests
     [Fact]
     public void Locator_IsStablePerSolutionAndDatabase()
     {
-        var a = SchemaLocator.GetSnapshotPath(null, "/src/app", null);
-        var b = SchemaLocator.GetSnapshotPath(null, "/SRC/app/", "default");
-        var c = SchemaLocator.GetSnapshotPath(null, "/src/app", "Reporting");
+        string? a = SchemaLocator.GetSnapshotPath(null, "/src/app", null);
+        string? b = SchemaLocator.GetSnapshotPath(null, "/SRC/app/", "default");
+        string? c = SchemaLocator.GetSnapshotPath(null, "/src/app", "Reporting");
         Assert.Equal(a, b);
         Assert.NotEqual(a, c);
         Assert.EndsWith("Reporting.json", c);
@@ -55,12 +55,12 @@ public class SchemaSnapshotTests
     [Fact]
     public void Locator_FindsSolutionDirectoryFromSourceFile()
     {
-        var root = Directory.CreateTempSubdirectory("sqllense");
+        DirectoryInfo root = Directory.CreateTempSubdirectory("sqllense");
         try
         {
             File.WriteAllText(Path.Combine(root.FullName, "App.sln"), "");
-            var src = Directory.CreateDirectory(Path.Combine(root.FullName, "src", "App"));
-            var file = Path.Combine(src.FullName, "Repo.cs");
+            DirectoryInfo src = Directory.CreateDirectory(Path.Combine(root.FullName, "src", "App"));
+            string file = Path.Combine(src.FullName, "Repo.cs");
             File.WriteAllText(file, "");
             Assert.Equal(root.FullName, SchemaLocator.FindSolutionDirectory(file));
         }

@@ -331,9 +331,9 @@ public class BuiltUpStringTests
                 }
             }
             """;
-        var regions = Regions(source);
-        var spans = SqlEditorServices.Classify(regions, new TextSpan(0, source.Length)).ToList();
-        var keywords = spans.Where(s => s.Class == SqlTokenClass.Keyword).Select(s => source.Substring(s.Span.Start, s.Span.Length)).ToList();
+        SqlDocumentRegions regions = Regions(source);
+        List<SqlClassifiedSourceSpan> spans = SqlEditorServices.Classify(regions, new TextSpan(0, source.Length)).ToList();
+        List<string> keywords = spans.Where(s => s.Class == SqlTokenClass.Keyword).Select(s => source.Substring(s.Span.Start, s.Span.Length)).ToList();
         Assert.Equal(new[] { "SELECT", "FROM", "WHERE", "SELECT", "FROM", "ORDER", "BY" }, keywords);
         Assert.Equal(spans.OrderBy(s => s.Span.Start).Select(s => s.Span), spans.Select(s => s.Span));
     }
@@ -342,7 +342,7 @@ public class BuiltUpStringTests
     public void Classify_SkipsFormatItems()
     {
         const string source = """class C { string M(int id) => string.Format("SELECT Id FROM T WHERE Id = {0}", id); }""";
-        var spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
+        List<string> spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
             .Select(s => source.Substring(s.Span.Start, s.Span.Length)).ToList();
         Assert.Contains("WHERE", spans);
         Assert.DoesNotContain(spans, s => s.Contains('{'));
@@ -353,8 +353,8 @@ public class BuiltUpStringTests
     [InlineData("string.Empty")]
     public void Classify_FirstTextAfterAnEmptyStart(string start)
     {
-        var source = "class C { string M() { var sql = " + start + "; sql += \"SELECT Id FROM Customers\"; return sql; } }";
-        var spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
+        string source = "class C { string M() { var sql = " + start + "; sql += \"SELECT Id FROM Customers\"; return sql; } }";
+        List<string> spans = SqlEditorServices.Classify(Regions(source), new TextSpan(0, source.Length))
             .Select(s => source.Substring(s.Span.Start, s.Span.Length)).ToList();
         Assert.Equal(new[] { "SELECT", "Id", "FROM", "Customers" }, spans);
     }
@@ -372,8 +372,8 @@ public class BuiltUpStringTests
                 }
             }
             """;
-        var start = source.IndexOf("\"WHERE", StringComparison.Ordinal);
-        var spans = SqlEditorServices.Classify(Regions(source), new TextSpan(start, 10))
+        int start = source.IndexOf("\"WHERE", StringComparison.Ordinal);
+        List<string> spans = SqlEditorServices.Classify(Regions(source), new TextSpan(start, 10))
             .Select(s => source.Substring(s.Span.Start, s.Span.Length)).ToList();
         Assert.Equal(new[] { "WHERE", "Id", "=" }, spans);
     }
@@ -392,7 +392,7 @@ public class BuiltUpStringTests
                 }
             }
             """;
-        var info = SqlEditorServices.GetQuickInfo(Regions(source), source.IndexOf("Email", StringComparison.Ordinal) + 1, Core.Tests.TestSchema.Shop);
+        SqlQuickInfo? info = SqlEditorServices.GetQuickInfo(Regions(source), source.IndexOf("Email", StringComparison.Ordinal) + 1, Core.Tests.TestSchema.Shop);
         Assert.NotNull(info);
         Assert.StartsWith("(column) dbo.Customers.Email", info!.Description);
     }

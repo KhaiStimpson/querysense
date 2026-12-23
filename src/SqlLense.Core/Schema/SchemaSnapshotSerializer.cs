@@ -16,7 +16,7 @@ namespace SqlLense.Schema
 
         public static string Serialize(DatabaseSchema schema)
         {
-            var sb = new StringBuilder(64 * 1024);
+            StringBuilder sb = new StringBuilder(64 * 1024);
             sb.Append("{\n  \"version\": ").Append(FormatVersion);
             sb.Append(",\n  \"database\": ");
             MiniJson.WriteString(sb, schema.DatabaseName);
@@ -29,8 +29,8 @@ namespace SqlLense.Schema
             MiniJson.WriteString(sb, schema.GeneratedUtc?.ToString("o", CultureInfo.InvariantCulture));
             sb.Append(",\n  \"objects\": [");
 
-            var first = true;
-            foreach (var obj in schema.Objects)
+            bool first = true;
+            foreach (SchemaObject obj in schema.Objects)
             {
                 sb.Append(first ? "\n    {" : ",\n    {");
                 first = false;
@@ -44,9 +44,9 @@ namespace SqlLense.Schema
                 if (obj.Columns.Count > 0)
                 {
                     sb.Append(", \"columns\": [");
-                    for (var i = 0; i < obj.Columns.Count; i++)
+                    for (int i = 0; i < obj.Columns.Count; i++)
                     {
-                        var c = obj.Columns[i];
+                        SchemaColumn c = obj.Columns[i];
                         sb.Append(i == 0 ? "\n      [" : ",\n      [");
                         MiniJson.WriteString(sb, c.Name);
                         sb.Append(", ");
@@ -60,9 +60,9 @@ namespace SqlLense.Schema
                 if (obj.Parameters.Count > 0)
                 {
                     sb.Append(", \"parameters\": [");
-                    for (var i = 0; i < obj.Parameters.Count; i++)
+                    for (int i = 0; i < obj.Parameters.Count; i++)
                     {
-                        var p = obj.Parameters[i];
+                        SchemaParameter p = obj.Parameters[i];
                         sb.Append(i == 0 ? "\n      [" : ",\n      [");
                         MiniJson.WriteString(sb, p.Name);
                         sb.Append(", ");
@@ -87,24 +87,24 @@ namespace SqlLense.Schema
                 throw new FormatException("Schema snapshot must be a JSON object.");
             }
 
-            var version = root.TryGetValue("version", out var v) && v is double d ? (int)d : 0;
+            int version = root.TryGetValue("version", out object? v) && v is double d ? (int)d : 0;
             if (version != FormatVersion)
             {
                 throw new FormatException($"Unsupported schema snapshot version {version}; refresh the schema.");
             }
 
-            var objects = new List<SchemaObject>();
-            if (root.TryGetValue("objects", out var rawObjects) && rawObjects is List<object?> list)
+            List<SchemaObject> objects = new List<SchemaObject>();
+            if (root.TryGetValue("objects", out object? rawObjects) && rawObjects is List<object?> list)
             {
-                foreach (var item in list)
+                foreach (object? item in list)
                 {
                     if (item is not Dictionary<string, object?> o)
                     {
                         continue;
                     }
 
-                    var schemaName = GetString(o, "schema") ?? "dbo";
-                    var name = GetString(o, "name");
+                    string schemaName = GetString(o, "schema") ?? "dbo";
+                    string? name = GetString(o, "name");
                     if (string.IsNullOrEmpty(name))
                     {
                         continue;
@@ -121,7 +121,7 @@ namespace SqlLense.Schema
 
             DateTime? generated = null;
             if (GetString(root, "generatedUtc") is { } g &&
-                DateTime.TryParse(g, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed))
+                DateTime.TryParse(g, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsed))
             {
                 generated = parsed;
             }
@@ -130,7 +130,7 @@ namespace SqlLense.Schema
                 GetString(root, "database") ?? string.Empty,
                 objects,
                 GetString(root, "defaultSchema") ?? "dbo",
-                root.TryGetValue("caseSensitive", out var cs) && cs is true,
+                root.TryGetValue("caseSensitive", out object? cs) && cs is true,
                 generated,
                 GetString(root, "server"));
         }
@@ -141,13 +141,13 @@ namespace SqlLense.Schema
         /// <summary>Writes atomically so a concurrently running analyzer never sees a half-written file.</summary>
         public static void Save(DatabaseSchema schema, string path)
         {
-            var directory = Path.GetDirectoryName(path);
+            string directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
             }
 
-            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllText(temp, Serialize(schema), new UTF8Encoding(false));
             if (File.Exists(path))
             {
@@ -161,13 +161,13 @@ namespace SqlLense.Schema
 
         private static IReadOnlyList<T>? ReadTuples<T>(Dictionary<string, object?> o, string key, Func<string, string, bool, T> factory)
         {
-            if (!o.TryGetValue(key, out var raw) || raw is not List<object?> items || items.Count == 0)
+            if (!o.TryGetValue(key, out object? raw) || raw is not List<object?> items || items.Count == 0)
             {
                 return null;
             }
 
-            var result = new List<T>(items.Count);
-            foreach (var item in items)
+            List<T> result = new List<T>(items.Count);
+            foreach (object? item in items)
             {
                 if (item is List<object?> tuple && tuple.Count >= 2 && tuple[0] is string name)
                 {
@@ -179,7 +179,7 @@ namespace SqlLense.Schema
         }
 
         private static string? GetString(Dictionary<string, object?> o, string key) =>
-            o.TryGetValue(key, out var value) ? value as string : null;
+            o.TryGetValue(key, out object? value) ? value as string : null;
 
         private static string KindToString(SchemaObjectKind kind) => kind switch
         {

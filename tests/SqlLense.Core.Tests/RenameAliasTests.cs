@@ -26,7 +26,7 @@ public sealed class RenameAliasTests : IDisposable
 
     public RenameAliasTests()
     {
-        foreach (var variable in Variables)
+        foreach (string variable in Variables)
         {
             Environment.SetEnvironmentVariable(variable, null);
         }
@@ -34,7 +34,7 @@ public sealed class RenameAliasTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var (variable, value) in _saved)
+        foreach ((string variable, string? value) in _saved)
         {
             Environment.SetEnvironmentVariable(variable, value);
         }
@@ -45,7 +45,7 @@ public sealed class RenameAliasTests : IDisposable
     [InlineData("SQLLENSE_SCHEMA_DIR")] // deprecated
     public void Schema_dir_variable_and_its_alias_set_the_root(string variable)
     {
-        var root = Path.Combine(Path.GetTempPath(), "qs-root");
+        string root = Path.Combine(Path.GetTempPath(), "qs-root");
         Environment.SetEnvironmentVariable(variable, root);
         Assert.Equal(root, SchemaLocator.GetRootDirectory());
         Assert.StartsWith(root, SchemaLocator.GetSnapshotPath(null, "/src/app", null));
@@ -62,18 +62,18 @@ public sealed class RenameAliasTests : IDisposable
     [Fact]
     public void Default_root_is_under_Sagaro_QuerySense_and_never_the_old_folder()
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrEmpty(localAppData))
         {
             localAppData = Path.GetTempPath();
         }
 
-        var expected = Path.Combine(localAppData, "Sagaro", "QuerySense", "schemas");
+        string expected = Path.Combine(localAppData, "Sagaro", "QuerySense", "schemas");
         Assert.Equal(expected, SchemaLocator.GetRootDirectory());
 
         // Snapshots are only ever read from the path the locator returns, so one left under the old
         // %LOCALAPPDATA%\SqlLense\schemas root is not read.
-        var path = SchemaLocator.GetSnapshotPath(null, "/src/app", null)!;
+        string path = SchemaLocator.GetSnapshotPath(null, "/src/app", null)!;
         Assert.StartsWith(expected, path);
         Assert.DoesNotContain(Path.Combine(localAppData, "SqlLense"), path, StringComparison.OrdinalIgnoreCase);
     }

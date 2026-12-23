@@ -96,8 +96,8 @@ namespace SqlLense.Vsix.Options
         public static EditorSettings LoadEditorSettings()
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var store = GetStore();
-            var settings = new EditorSettings
+            WritableSettingsStore store = GetStore();
+            EditorSettings settings = new EditorSettings
             {
                 Highlighting = store.GetBoolean(EditorCollection, "Highlighting", true),
                 QuickInfo = store.GetBoolean(EditorCollection, "QuickInfo", true),
@@ -106,7 +106,7 @@ namespace SqlLense.Vsix.Options
                 AliasReferences = store.GetBoolean(EditorCollection, "AliasReferences", true),
                 AliasedTableNames = store.GetBoolean(EditorCollection, "AliasedTableNames", true),
                 ColumnAndCteAliases = store.GetBoolean(EditorCollection, "ColumnAndCteAliases", true),
-                LastAppliedPreset = Enum.TryParse<SqlColorPreset>(store.GetString(EditorCollection, "LastAppliedPreset", string.Empty), out var preset)
+                LastAppliedPreset = Enum.TryParse<SqlColorPreset>(store.GetString(EditorCollection, "LastAppliedPreset", string.Empty), out SqlColorPreset preset)
                     ? preset
                     : SqlColorPreset.Custom,
                 Format = LoadFormatOptions(store),
@@ -126,7 +126,7 @@ namespace SqlLense.Vsix.Options
         public static void SaveEditorSettings(EditorSettings settings)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var store = GetStore();
+            WritableSettingsStore store = GetStore();
             EnsureCollection(store, EditorCollection);
             store.SetBoolean(EditorCollection, "Highlighting", settings.Highlighting);
             store.SetBoolean(EditorCollection, "QuickInfo", settings.QuickInfo);
@@ -142,10 +142,10 @@ namespace SqlLense.Vsix.Options
 
         private static SqlFormatOptions LoadFormatOptions(WritableSettingsStore store)
         {
-            var defaults = new SqlFormatOptions();
+            SqlFormatOptions defaults = new SqlFormatOptions();
             return new SqlFormatOptions
             {
-                KeywordCase = Enum.TryParse<SqlKeywordCase>(store.GetString(EditorCollection, "Format.KeywordCase", string.Empty), out var keywordCase)
+                KeywordCase = Enum.TryParse<SqlKeywordCase>(store.GetString(EditorCollection, "Format.KeywordCase", string.Empty), out SqlKeywordCase keywordCase)
                     ? keywordCase
                     : defaults.KeywordCase,
                 IndentSize = store.GetInt32(EditorCollection, "Format.IndentSize", defaults.IndentSize),
@@ -176,10 +176,10 @@ namespace SqlLense.Vsix.Options
         public static void SaveLastAppliedPreset(SqlColorPreset preset)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var store = GetStore();
+            WritableSettingsStore store = GetStore();
             EnsureCollection(store, EditorCollection);
             store.SetString(EditorCollection, "LastAppliedPreset", preset.ToString());
-            var settings = s_editor;
+            EditorSettings settings = s_editor;
             s_editor = new EditorSettings
             {
                 Highlighting = settings.Highlighting,
@@ -209,7 +209,7 @@ namespace SqlLense.Vsix.Options
             set
             {
                 ThreadHelper.ThrowIfNotOnUIThread();
-                var store = GetStore();
+                WritableSettingsStore store = GetStore();
                 EnsureCollection(store, EditorCollection);
                 store.SetBoolean(EditorCollection, "GaugeDefaultSeeded", value);
             }
@@ -221,7 +221,7 @@ namespace SqlLense.Vsix.Options
             get
             {
                 ThreadHelper.ThrowIfNotOnUIThread();
-                var store = GetStore();
+                WritableSettingsStore store = GetStore();
                 return store.CollectionExists(EditorCollection) && store.PropertyExists(EditorCollection, "GaugeAppliedDark")
                     ? store.GetBoolean(EditorCollection, "GaugeAppliedDark")
                     : null;
@@ -230,7 +230,7 @@ namespace SqlLense.Vsix.Options
             set
             {
                 ThreadHelper.ThrowIfNotOnUIThread();
-                var store = GetStore();
+                WritableSettingsStore store = GetStore();
                 EnsureCollection(store, EditorCollection);
                 store.SetBoolean(EditorCollection, "GaugeAppliedDark", value == true);
             }
@@ -239,8 +239,8 @@ namespace SqlLense.Vsix.Options
         public static SolutionSettings Load(string solutionDir)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var store = GetStore();
-            var collection = SolutionCollection(solutionDir);
+            WritableSettingsStore store = GetStore();
+            string collection = SolutionCollection(solutionDir);
             if (!store.CollectionExists(collection))
             {
                 return new SolutionSettings();
@@ -258,8 +258,8 @@ namespace SqlLense.Vsix.Options
         public static void Save(string solutionDir, SolutionSettings settings)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var store = GetStore();
-            var collection = SolutionCollection(solutionDir);
+            WritableSettingsStore store = GetStore();
+            string collection = SolutionCollection(solutionDir);
             EnsureCollection(store, collection);
             store.SetString(collection, "SolutionDir", solutionDir);
             store.SetString(collection, "ConnectionString", Protect(settings.ConnectionString));
@@ -289,7 +289,7 @@ namespace SqlLense.Vsix.Options
                 return string.Empty;
             }
 
-            var bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), s_entropy, DataProtectionScope.CurrentUser);
+            byte[] bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), s_entropy, DataProtectionScope.CurrentUser);
             return Convert.ToBase64String(bytes);
         }
 
@@ -302,7 +302,7 @@ namespace SqlLense.Vsix.Options
 
             try
             {
-                var bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), s_entropy, DataProtectionScope.CurrentUser);
+                byte[] bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), s_entropy, DataProtectionScope.CurrentUser);
                 return Encoding.UTF8.GetString(bytes);
             }
             catch (Exception ex) when (ex is CryptographicException or FormatException)

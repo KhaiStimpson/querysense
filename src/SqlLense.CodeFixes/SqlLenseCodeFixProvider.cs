@@ -8,6 +8,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using SqlLense.Analyzers;
 using SqlLense.Analyzers.CSharp;
@@ -31,18 +32,18 @@ namespace SqlLense.CodeFixes
 
         public override async Task RegisterCodeFixesAsync(CodeFixContext context)
         {
-            var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
-            var text = await context.Document.GetTextAsync(context.CancellationToken).ConfigureAwait(false);
+            SyntaxNode? root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+            SourceText text = await context.Document.GetTextAsync(context.CancellationToken).ConfigureAwait(false);
             if (root == null)
             {
                 return;
             }
 
-            foreach (var diagnostic in context.Diagnostics)
+            foreach (Diagnostic diagnostic in context.Diagnostics)
             {
                 RegisterRenames(context, diagnostic, text);
 
-                var expression = SqlStringExtractor.FindRootAt(root, diagnostic.Location.SourceSpan.Start);
+                ExpressionSyntax? expression = SqlStringExtractor.FindRootAt(root, diagnostic.Location.SourceSpan.Start);
                 if (expression != null)
                 {
                     context.RegisterCodeFix(
@@ -57,16 +58,16 @@ namespace SqlLense.CodeFixes
 
         private static void RegisterRenames(CodeFixContext context, Diagnostic diagnostic, SourceText text)
         {
-            if (!diagnostic.Properties.TryGetValue(Descriptors.SuggestionsProperty, out var joined) || string.IsNullOrEmpty(joined) ||
-                !diagnostic.Properties.TryGetValue(Descriptors.NameProperty, out var name) || name == null)
+            if (!diagnostic.Properties.TryGetValue(Descriptors.SuggestionsProperty, out string? joined) || string.IsNullOrEmpty(joined) ||
+                !diagnostic.Properties.TryGetValue(Descriptors.NameProperty, out string? name) || name == null)
             {
                 return;
             }
 
-            var span = diagnostic.Location.SourceSpan;
-            var written = text.ToString(span);
-            var bracketed = written.Length >= 2 && written[0] == '[' && written[written.Length - 1] == ']';
-            var unquoted = bracketed ? written.Substring(1, written.Length - 2) : written;
+            TextSpan span = diagnostic.Location.SourceSpan;
+            string written = text.ToString(span);
+            bool bracketed = written.Length >= 2 && written[0] == '[' && written[written.Length - 1] == ']';
+            string unquoted = bracketed ? written.Substring(1, written.Length - 2) : written;
 
             // Only offer the rename when the name is written plainly in the literal (no escapes, not a
             // constant defined elsewhere), so replacing the span is guaranteed to be correct.
@@ -75,9 +76,9 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            foreach (var suggestion in joined!.Split('|'))
+            foreach (string suggestion in joined!.Split('|'))
             {
-                var replacement = bracketed
+                string replacement = bracketed
                     ? string.Join(".", suggestion.Split('.').Select(part => "[" + part + "]"))
                     : suggestion.StartsWith("@", StringComparison.Ordinal)
                         ? suggestion
@@ -93,26 +94,26 @@ namespace SqlLense.CodeFixes
 
         private static async Task<Document> AddIgnoreCommentAsync(Document document, int position, CancellationToken cancellationToken)
         {
-            var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             if (root == null)
             {
                 return document;
             }
 
             // Re-resolve by position so batch fix-all works on the updated tree.
-            var expression = SqlStringExtractor.FindRootAt(root, position);
+            ExpressionSyntax? expression = SqlStringExtractor.FindRootAt(root, position);
             if (expression == null)
             {
                 return document;
             }
 
-            var first = expression.GetFirstToken();
+            SyntaxToken first = expression.GetFirstToken();
             if (SqlStringExtractor.ContainsIgnoreDirective(first.LeadingTrivia.ToString()))
             {
                 return document;
             }
 
-            var updated = first.WithLeadingTrivia(first.LeadingTrivia
+            SyntaxToken updated = first.WithLeadingTrivia(first.LeadingTrivia
                 .Add(SyntaxFactory.Comment(IgnoreComment))
                 .Add(SyntaxFactory.Space));
             return document.WithSyntaxRoot(root.ReplaceToken(first, updated));

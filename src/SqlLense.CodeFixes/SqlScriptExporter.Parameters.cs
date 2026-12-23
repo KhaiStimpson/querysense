@@ -34,7 +34,7 @@ namespace SqlLense.CodeFixes
         private static Dictionary<string, CSharpParameter> CollectCSharpParameters(
             ExpressionSyntax expression, InvocationExpressionSyntax? consumer, SemanticModel? semanticModel, CancellationToken cancellationToken)
         {
-            var result = new Dictionary<string, CSharpParameter>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, CSharpParameter> result = new Dictionary<string, CSharpParameter>(StringComparer.OrdinalIgnoreCase);
             if (semanticModel == null)
             {
                 return result;
@@ -45,8 +45,8 @@ namespace SqlLense.CodeFixes
                 AddParameterObject(param, semanticModel, result, cancellationToken);
             }
 
-            var body = Body(consumer ?? expression);
-            foreach (var invocation in Invocations(body))
+            SyntaxNode body = Body(consumer ?? expression);
+            foreach (InvocationExpressionSyntax invocation in Invocations(body))
             {
                 if (IsParametersAdd(invocation))
                 {
@@ -60,8 +60,8 @@ namespace SqlLense.CodeFixes
         /// <summary>Dapper's <c>param</c>: named, or the argument after the SQL.</summary>
         private static ExpressionSyntax? FindParamArgument(InvocationExpressionSyntax consumer)
         {
-            var arguments = consumer.ArgumentList.Arguments;
-            foreach (var argument in arguments)
+            SeparatedSyntaxList<ArgumentSyntax> arguments = consumer.ArgumentList.Arguments;
+            foreach (ArgumentSyntax argument in arguments)
             {
                 if (argument.NameColon?.Name.Identifier.ValueText == "param")
                 {
@@ -69,7 +69,7 @@ namespace SqlLense.CodeFixes
                 }
             }
 
-            var name = MethodName(consumer);
+            string name = MethodName(consumer);
             if (SqlStringExtractor.IsParameterizingMethod(name))
             {
                 return null;
@@ -82,16 +82,16 @@ namespace SqlLense.CodeFixes
         {
             if (param is AnonymousObjectCreationExpressionSyntax anonymous)
             {
-                foreach (var member in anonymous.Initializers)
+                foreach (AnonymousObjectMemberDeclaratorSyntax member in anonymous.Initializers)
                 {
-                    var name = member.NameEquals?.Name.Identifier.ValueText ?? LastName(member.Expression);
+                    string? name = member.NameEquals?.Name.Identifier.ValueText ?? LastName(member.Expression);
                     if (name == null)
                     {
                         continue;
                     }
 
-                    var parameter = Get(result, name);
-                    parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(member.Expression, cancellationToken).Type, out var isList);
+                    CSharpParameter parameter = Get(result, name);
+                    parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(member.Expression, cancellationToken).Type, out bool isList);
                     parameter.ClrSource = parameter.ClrType == null ? null : "C# " + OneLine(member.Expression);
                     parameter.IsList = isList;
                     SetConstant(parameter, member.Expression, semanticModel, cancellationToken);
@@ -100,15 +100,15 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            var type = semanticModel.GetTypeInfo(param, cancellationToken).Type;
+            ITypeSymbol? type = semanticModel.GetTypeInfo(param, cancellationToken).Type;
             if (type == null || type.SpecialType != SpecialType.None || type.Name == "DynamicParameters" || type.TypeKind == TypeKind.Error)
             {
                 return;
             }
 
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            var properties = BaseTypes(type).SelectMany(t => t.GetMembers()).OfType<IPropertySymbol>();
-            foreach (var property in properties)
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            IEnumerable<IPropertySymbol> properties = BaseTypes(type).SelectMany(t => t.GetMembers()).OfType<IPropertySymbol>();
+            foreach (IPropertySymbol property in properties)
             {
                 // A derived property hides the one it overrides or replaces.
                 if (!seen.Add(property.Name) || property.IsStatic || property.IsIndexer || property.GetMethod == null || property.DeclaredAccessibility != Accessibility.Public)
@@ -116,8 +116,8 @@ namespace SqlLense.CodeFixes
                     continue;
                 }
 
-                var parameter = Get(result, property.Name);
-                parameter.ClrType = SqlTypeMapper.FromClrType(property.Type, out var isList);
+                CSharpParameter parameter = Get(result, property.Name);
+                parameter.ClrType = SqlTypeMapper.FromClrType(property.Type, out bool isList);
                 parameter.ClrSource = parameter.ClrType == null ? null : "C# " + type.Name + "." + property.Name;
                 parameter.IsList = isList;
             }
@@ -141,7 +141,7 @@ namespace SqlLense.CodeFixes
                 return false;
             }
 
-            var first = invocation.ArgumentList.Arguments[0].Expression;
+            ExpressionSyntax first = invocation.ArgumentList.Arguments[0].Expression;
             return first is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression)
                 ? member.Expression.ToString().EndsWith("Parameters", StringComparison.Ordinal) || LooksLikeDynamicParameters(member.Expression)
                 : first is ObjectCreationExpressionSyntax creation && creation.Type.ToString().EndsWith("Parameter", StringComparison.Ordinal);
@@ -158,7 +158,7 @@ namespace SqlLense.CodeFixes
         /// </summary>
         private static void AddParametersCall(InvocationExpressionSyntax invocation, SemanticModel semanticModel, Dictionary<string, CSharpParameter> result, CancellationToken cancellationToken)
         {
-            var arguments = invocation.ArgumentList.Arguments;
+            SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
             if (arguments[0].Expression is ObjectCreationExpressionSyntax creation)
             {
                 if (creation.ArgumentList == null || creation.ArgumentList.Arguments.Count == 0)
@@ -166,7 +166,7 @@ namespace SqlLense.CodeFixes
                     return;
                 }
 
-                var value = creation.Initializer?.Expressions.OfType<AssignmentExpressionSyntax>()
+                ExpressionSyntax? value = creation.Initializer?.Expressions.OfType<AssignmentExpressionSyntax>()
                     .FirstOrDefault(a => a.Left is IdentifierNameSyntax { Identifier.ValueText: "Value" })?.Right;
                 AddFromArguments(creation.ArgumentList.Arguments, value, semanticModel, result, cancellationToken);
                 return;
@@ -184,20 +184,20 @@ namespace SqlLense.CodeFixes
                 return;
             }
 
-            var parameter = Get(result, nameLiteral.Token.ValueText);
-            var typeIsSecond = false;
+            CSharpParameter parameter = Get(result, nameLiteral.Token.ValueText);
+            bool typeIsSecond = false;
             int? size = null;
             ExpressionSyntax? value = initializerValue;
-            for (var i = 1; i < arguments.Count; i++)
+            for (int i = 1; i < arguments.Count; i++)
             {
-                var argument = arguments[i];
-                var argumentName = argument.NameColon?.Name.Identifier.ValueText;
-                var expression = argument.Expression;
+                ArgumentSyntax argument = arguments[i];
+                string? argumentName = argument.NameColon?.Name.Identifier.ValueText;
+                ExpressionSyntax expression = argument.Expression;
                 if (expression is MemberAccessExpressionSyntax { Expression: var enumType, Name: var enumMember } &&
                     (enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal) || enumType.ToString().EndsWith("DbType", StringComparison.Ordinal)))
                 {
                     typeIsSecond |= i == 1;
-                    var isSqlDbType = enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal);
+                    bool isSqlDbType = enumType.ToString().EndsWith("SqlDbType", StringComparison.Ordinal);
                     parameter.ExplicitSource = enumType + "." + enumMember;
                     parameter.ExplicitType = isSqlDbType ? enumMember.Identifier.ValueText : "db:" + enumMember.Identifier.ValueText;
                     continue;
@@ -205,7 +205,7 @@ namespace SqlLense.CodeFixes
 
                 if (argumentName == "size" || (argumentName == null && i == 2 && parameter.ExplicitType != null))
                 {
-                    var constant = semanticModel.GetConstantValue(expression, cancellationToken);
+                    Optional<object?> constant = semanticModel.GetConstantValue(expression, cancellationToken);
                     if (constant.HasValue && constant.Value is int n)
                     {
                         size = n;
@@ -223,7 +223,7 @@ namespace SqlLense.CodeFixes
 
             if (parameter.ExplicitType != null)
             {
-                var name = parameter.ExplicitType;
+                string name = parameter.ExplicitType;
                 parameter.ExplicitType = name.StartsWith("db:", StringComparison.Ordinal)
                     ? SqlTypeMapper.FromDbType(name.Substring(3), size)
                     : SqlTypeMapper.FromSqlDbType(name, size);
@@ -233,7 +233,7 @@ namespace SqlLense.CodeFixes
             {
                 if (parameter.ClrType == null)
                 {
-                    parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out var isList);
+                    parameter.ClrType = SqlTypeMapper.FromClrType(semanticModel.GetTypeInfo(value, cancellationToken).Type, out bool isList);
                     parameter.IsList = isList;
                 }
 
@@ -247,7 +247,7 @@ namespace SqlLense.CodeFixes
 
         private static void SetConstant(CSharpParameter parameter, ExpressionSyntax expression, SemanticModel semanticModel, CancellationToken cancellationToken)
         {
-            var constant = semanticModel.GetConstantValue(expression, cancellationToken);
+            Optional<object?> constant = semanticModel.GetConstantValue(expression, cancellationToken);
             if (!constant.HasValue)
             {
                 return;
@@ -262,8 +262,8 @@ namespace SqlLense.CodeFixes
 
         private static CSharpParameter Get(Dictionary<string, CSharpParameter> result, string name)
         {
-            var key = Bare(name);
-            if (!result.TryGetValue(key, out var parameter))
+            string key = Bare(name);
+            if (!result.TryGetValue(key, out CSharpParameter? parameter))
             {
                 parameter = new CSharpParameter();
                 result.Add(key, parameter);
