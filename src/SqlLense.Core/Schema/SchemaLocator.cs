@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -84,7 +85,7 @@ public static class SchemaLocator
 
         string normalized = NormalizePath(solutionDir);
         string name = normalized.Substring(normalized.LastIndexOf('/') + 1);
-        return SanitizeFileName(name) + "-" + Fnv1a64(normalized).ToString("x16");
+        return SanitizeFileName(name) + "-" + Fnv1a64(normalized).ToString("x16", CultureInfo.InvariantCulture);
     }
 
     /// <summary>

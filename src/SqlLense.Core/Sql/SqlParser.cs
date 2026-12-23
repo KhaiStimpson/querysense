@@ -86,7 +86,7 @@ public static class SqlParser
     /// The tokens with parentheses around each <c>IN @list</c>, or null when there is none. Dapper expands
     /// the list before SQL Server sees it. The added tokens are empty, so all offsets stay those of the text.
     /// </summary>
-    private static IList<TSqlParserToken>? WithParenthesizedLists(string sql)
+    private static List<TSqlParserToken>? WithParenthesizedLists(string sql)
     {
         using StringReader reader = new(sql);
         IList<TSqlParserToken> tokens = Parser.GetTokenStream(reader, out IList<ParseError>? errors);

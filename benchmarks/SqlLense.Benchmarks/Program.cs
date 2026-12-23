@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Running;
@@ -37,7 +38,7 @@ public class AnalyzerBenchmarks
         {
             if (Shape == "BuiltUp")
             {
-                sb.Append($$""""
+                sb.Append(CultureInfo.InvariantCulture, $$""""
                         public string M{{i}}(int id, string name, string[] columns)
                         {
                             var label = "Select an item";
@@ -63,7 +64,7 @@ public class AnalyzerBenchmarks
                 continue;
             }
 
-            sb.Append($$""""
+            sb.Append(CultureInfo.InvariantCulture, $$""""
                     public string M{{i}}(int id, string name)
                     {
                         var label = "Select an item";

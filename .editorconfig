@@ -1,12 +1,14 @@
 # Sagaro code style: the same choices as Lumen's .editorconfig.
 #
-# Severity: `error` fails the build (EnforceCodeStyleInBuild). The rules this code already meets are errors, listed under
-# "Enforced". The others stay at `suggestion`; raise one to `error` in the change that brings the code into line.
+# Severity: `error` and `warning` both fail the build (EnforceCodeStyleInBuild, TreatWarningsAsErrors). The style rules
+# this code already meets are errors, listed under "Enforced". The others stay at `suggestion`; raise one to `error` in
+# the change that brings the code into line.
 
 root = true
 
 [*]
 charset = utf-8
+end_of_line = lf
 indent_style = space
 indent_size = 4
 insert_final_newline = true
@@ -14,6 +16,10 @@ trim_trailing_whitespace = true
 
 [*.{csproj,props,targets,slnf,xml,config,vsct,vsixmanifest,json,yml,yaml}]
 indent_size = 2
+
+# As Visual Studio writes them (.gitattributes).
+[*.sln]
+end_of_line = crlf
 
 # Two trailing spaces are a line break in Markdown.
 [*.md]
@@ -263,6 +269,9 @@ dotnet_diagnostic.CA1031.severity = suggestion
 
 #### Not met by the code yet ####
 
+# Names in the public API: SqlTokenClass.String and SqlSymbol.Object (2). Renaming them would break callers.
+dotnet_diagnostic.CA1720.severity = suggestion
+
 # Simplified null checks: one place left, SqlStringFlow.Truncate. The fix, `_current?.Truncated = true`, needs C# 14, and
 # the README still says the VSIX builds with Visual Studio 2022 (C# 13).
 dotnet_diagnostic.IDE0031.severity = suggestion
@@ -313,13 +322,44 @@ dotnet_diagnostic.IDE0251.severity = error
 dotnet_diagnostic.IDE0270.severity = error
 dotnet_diagnostic.IDE1005.severity = error
 
+# Rules that hold everywhere but in one file.
+
+[src/SqlLense.Core/Sql/SqlColors.cs]
+# SqlRgb has Equals but no == and != (1). Adding them would extend the public API.
+dotnet_diagnostic.CA2231.severity = suggestion
+
+[src/SqlLense.Core/Ui/DelayedIndicator.cs]
+# Making it IDisposable would change the public API (1). Its token source has no timer or wait handle to release.
+dotnet_diagnostic.CA1001.severity = suggestion
+
+[src/SqlLense.Vsix/Options/SqlColorPresetApplier.cs]
+# Services used without a null check (3). Pull request #23 adds the checks; remove this section once it is merged.
+dotnet_diagnostic.VSSDK006.severity = suggestion
+
+[src/SqlLense.Vsix/Options/SqlLenseSettings.cs]
+# The strings are names of stored settings (8). With nameof, renaming a property would lose what users saved.
+dotnet_diagnostic.CA1507.severity = suggestion
+
 [tests/**.cs]
 # Tests own objects that live for one test, so CA2000 is noise there.
 dotnet_diagnostic.CA2000.severity = none
+# Test names separate their parts with underscores (213).
+dotnet_diagnostic.CA1707.severity = suggestion
+# Expected values read best inline, and each test runs once (27).
+dotnet_diagnostic.CA1861.severity = suggestion
+
+[benchmarks/**.cs]
+# Program.cs has top-level statements, and a namespace would rename the benchmarks in results and filters (2).
+dotnet_diagnostic.CA1050.severity = suggestion
+# The benchmark name in the results (1).
+dotnet_diagnostic.CA1707.severity = suggestion
+# BenchmarkDotNet only runs instance methods (2).
+dotnet_diagnostic.CA1822.severity = suggestion
 
 # The vendored Gauge kit: kept byte for byte as gauge-design-kit publishes it (tools/gauge-check.ps1 checks).
 [tools/gauge/**]
 charset = unset
+end_of_line = unset
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset

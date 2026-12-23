@@ -53,7 +53,6 @@ public static class SqlHeuristics
     public static bool TryGetLeadingKeyword(string text, out int start, out int length)
     {
         start = SkipTrivia(text, 0);
-        length = 0;
         int end = start;
         while (end < text.Length && IsAsciiLetter(text[end]))
         {

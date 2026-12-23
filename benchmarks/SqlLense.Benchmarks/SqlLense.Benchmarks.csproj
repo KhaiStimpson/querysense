@@ -5,6 +5,8 @@
     <IsPackable>false</IsPackable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Optimize>true</Optimize>
+    <!-- RS1036 asks for a choice. The do-nothing analyzer in Program.cs is only a baseline; no compiler ever loads it. -->
+    <EnforceExtendedAnalyzerRules>false</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" />

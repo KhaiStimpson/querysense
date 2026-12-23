@@ -35,7 +35,7 @@ internal sealed class CopySqlCommand
         command.BeforeQueryStatus += (_, _) =>
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            command.Visible = command.Enabled = handler.GetActiveView()?.TextBuffer.ContentType.IsOfType("CSharp") == true;
+            command.Visible = command.Enabled = GetActiveView()?.TextBuffer.ContentType.IsOfType("CSharp") == true;
         };
         commands.AddCommand(command);
     }
@@ -77,7 +77,7 @@ internal sealed class CopySqlCommand
         await _package.SetStatusAsync(message, _package.DisposalToken);
     }
 
-    private IWpfTextView? GetActiveView()
+    private static IWpfTextView? GetActiveView()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         if (Package.GetGlobalService(typeof(SVsTextManager)) is not IVsTextManager textManager ||

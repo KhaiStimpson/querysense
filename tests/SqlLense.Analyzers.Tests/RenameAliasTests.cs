@@ -66,6 +66,6 @@ public class RenameAliasTests
         Assert.True(SchemaResolver.IsEnabled(options));
     }
 
-    private static AnalyzerConfigOptions Options(params (string Key, string Value)[] values) =>
-        new DictionaryOptions(values.ToDictionary(v => v.Key, v => v.Value));
+    private static DictionaryOptions Options(params (string Key, string Value)[] values) =>
+        new(values.ToDictionary(v => v.Key, v => v.Value));
 }

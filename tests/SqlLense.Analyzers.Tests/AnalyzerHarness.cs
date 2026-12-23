@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -97,7 +98,7 @@ internal static class AnalyzerHarness
     {
         (string source, List<TextSpan> spans) = ParseMarkup(markup);
         ImmutableArray<Diagnostic> diagnostics = await GetDiagnosticsAsync(source, withSchema);
-        List<string> actual = diagnostics.Select(d => $"{d.Id} '{source.Substring(d.Location.SourceSpan.Start, d.Location.SourceSpan.Length)}' {d.GetMessage()}").ToList();
+        List<string> actual = diagnostics.Select(d => $"{d.Id} '{source.Substring(d.Location.SourceSpan.Start, d.Location.SourceSpan.Length)}' {d.GetMessage(CultureInfo.InvariantCulture)}").ToList();
         Assert.True(spans.Count == diagnostics.Length, $"Expected {spans.Count} diagnostics, got:\n{string.Join("\n", actual)}");
         for (int i = 0; i < spans.Count; i++)
         {
