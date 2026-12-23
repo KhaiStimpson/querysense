@@ -292,10 +292,19 @@ cd querysense
 dotnet test build/Tests.slnf
 ```
 
-The VSIX C# compiles on any OS (`dotnet build src/SqlLense.Vsix`). Producing the `.vsix` and debugging
-it needs Windows with Visual Studio 2022 and the *Visual Studio extension development* workload. Open
-`SqlLense.sln`, set `SqlLense.Vsix` as the startup project and press F5 to launch the experimental
-instance (`/rootSuffix Exp`).
+Building the `.vsix` needs Windows with Visual Studio 2022 or later and the *Visual Studio extension
+development* workload. From the repo root in Developer PowerShell for Visual Studio:
+
+```sh
+dotnet restore src/SqlLense.Vsix -p:Configuration=Release
+msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:DeployExtension=false
+```
+
+The file is written to `src/SqlLense.Vsix/bin/Release/net472`. On Windows, `dotnet build` can't build this
+project or `SqlLense.sln`; use `msbuild`. On Linux, `dotnet build src/SqlLense.Vsix` only checks that the C# compiles.
+
+To debug, open `SqlLense.sln`, set `SqlLense.Vsix` as the startup project and press F5 to launch the
+experimental instance (`/rootSuffix Exp`).
 
 ### Development: the Gauge check
 

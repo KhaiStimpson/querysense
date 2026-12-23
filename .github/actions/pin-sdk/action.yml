@@ -1,0 +1,27 @@
+name: Pin the .NET SDK
+description: Installs the SDK feature band below and makes every later dotnet and MSBuild command in the job use it.
+
+inputs:
+  sdk:
+    description: The feature band. How and when to raise it is in AGENTS.md, "The SDK in CI".
+    default: 10.0.4xx
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ inputs.sdk }}
+    - name: Pin the SDK
+      shell: bash
+      env:
+        SDK: ${{ inputs.sdk }}
+      # The file goes next to the checkout, not in it: dotnet and MSBuild search parent folders,
+      # and git and the packages never see it.
+      run: |
+        echo "Without the pin: $(dotnet --version)"
+        printf '{ "sdk": { "version": "%s", "rollForward": "latestPatch" } }\n' "${SDK/xx/00}" > "$GITHUB_WORKSPACE/../global.json"
+        cat "$GITHUB_WORKSPACE/../global.json"
+        version=$(dotnet --version)
+        echo "Pinned: $version"
+        [[ "$version" == "${SDK%xx}"* ]] || { echo "::error::Expected SDK $SDK, got $version"; exit 1; }
