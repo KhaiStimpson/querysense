@@ -262,10 +262,9 @@ dotnet_diagnostic.CA1031.severity = suggestion
 
 #### Not met by the code yet ####
 
-# Simplified null checks, ranges, unused assignments.
+# Simplified null checks: one place left, SqlStringFlow.Truncate. The fix, `_current?.Truncated = true`, needs C# 14, and
+# the README still says the VSIX builds with Visual Studio 2022 (C# 13).
 dotnet_diagnostic.IDE0031.severity = suggestion
-dotnet_diagnostic.IDE0057.severity = suggestion
-dotnet_diagnostic.IDE0059.severity = suggestion
 
 # No `this.`, and `int` rather than `Int32`. Builds never report these, only editors do.
 dotnet_diagnostic.IDE0003.severity = suggestion
@@ -292,6 +291,8 @@ dotnet_diagnostic.IDE0044.severity = error
 dotnet_diagnostic.IDE0054.severity = error
 dotnet_diagnostic.IDE0055.severity = error
 dotnet_diagnostic.IDE0056.severity = error
+dotnet_diagnostic.IDE0057.severity = error
+dotnet_diagnostic.IDE0059.severity = error
 dotnet_diagnostic.IDE0062.severity = error
 dotnet_diagnostic.IDE0063.severity = error
 dotnet_diagnostic.IDE0065.severity = error

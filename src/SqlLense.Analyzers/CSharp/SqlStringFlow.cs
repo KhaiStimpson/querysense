@@ -103,7 +103,7 @@ internal static class SqlStringFlow
         SyntaxNode node = SqlStringExtractor.SkipParenthesesUp(outer);
         switch (node.Parent)
         {
-            case EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator } equals
+            case EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax declarator }
                 when declarator.Parent?.Parent is LocalDeclarationStatementSyntax local && !local.IsConst:
                 name = declarator.Identifier.ValueText;
                 statement = local;
@@ -778,7 +778,7 @@ internal static class SqlStringFlow
                 return;
             }
 
-            List<InvocationExpressionSyntax>? calls = null;
+            List<InvocationExpressionSyntax> calls;
             if (expression is InvocationExpressionSyntax &&
                 TryCollectBuilderCalls(expression, calls = new List<InvocationExpressionSyntax>(2), out string? receiver) && receiver == _name)
             {

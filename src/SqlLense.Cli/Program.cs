@@ -109,7 +109,7 @@ internal static class Program
                 throw new ArgumentException($"Unexpected argument '{args[i]}'.");
             }
 
-            string name = args[i].Substring(2);
+            string name = args[i][2..];
             if (!s_options.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 throw new ArgumentException($"Unknown option '{args[i]}'.");
