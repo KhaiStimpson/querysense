@@ -1,6 +1,0 @@
-{
-  "ruleId": "SR5000",
-  "entries": [
-    { "file": "src/SqlLense.SchemaReader/SqlServerSchemaReader.cs", "fingerprint": "def53ee1cb435772e231054566ded342", "snippet": "DateTime.UtcNow" }
-  ]
-}

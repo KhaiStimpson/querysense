@@ -39,7 +39,13 @@ namespace SqlLense.SchemaReader
             """;
 
         /// <summary>Reads the schema. The connection is opened if needed and left open.</summary>
-        public static async Task<DatabaseSchema> ReadAsync(DbConnection connection, CancellationToken cancellationToken = default)
+        public static Task<DatabaseSchema> ReadAsync(DbConnection connection, CancellationToken cancellationToken = default) =>
+#pragma warning disable SR5000 // The one real clock behind the overload below: netstandard2.0 has no TimeProvider.
+            ReadAsync(connection, () => DateTime.UtcNow, cancellationToken);
+#pragma warning restore SR5000
+
+        /// <summary>As above, with the clock that dates the snapshot. It is read once, after the last query.</summary>
+        internal static async Task<DatabaseSchema> ReadAsync(DbConnection connection, Func<DateTime> utcNow, CancellationToken cancellationToken)
         {
             if (connection.State != System.Data.ConnectionState.Open)
             {
@@ -112,7 +118,7 @@ namespace SqlLense.SchemaReader
                 objects.Add(new SchemaObject(builder.Schema, builder.Name, builder.Kind, builder.Columns, builder.Parameters));
             }
 
-            return new DatabaseSchema(database, objects, defaultSchema, caseSensitive, DateTime.UtcNow, server);
+            return new DatabaseSchema(database, objects, defaultSchema, caseSensitive, utcNow(), server);
         }
 
         /// <summary>Formats a catalog type as it would be written in DDL, e.g. <c>nvarchar(100)</c>.</summary>

@@ -43,8 +43,7 @@ msbuild src/SqlLense.Vsix/SqlLense.Vsix.csproj -m -p:Configuration=Release -p:De
 | SR5030 | write to the console | on only in projects that load into an IDE, through their `.sagaro/rules/SR5030-on.yaml` |
 
 - **To allow one line**, put `#pragma warning disable SR5010 // <the reason>` above the statement and restore it below.
-- **`.sagaro/baseline/` lists old violations still to fix.** The build ignores those and reports new ones. Never add to it;
-  after a fix, run the `--update` command below.
+- **There is no baseline of old violations.** Don't add one (`.sagaro/baseline/`); fix the finding, or allow the line as above.
 - **`WarningsAsErrors` in `Directory.Build.props` makes these rules errors.** It wins over a severity of `none` in
   `.editorconfig`, so use the `#pragma`.
 - **Code style is in `.editorconfig`.** Rules under "Enforced" fail the build; the rest are suggestions until the code meets them.
@@ -55,7 +54,6 @@ fails on them.
 ```sh
 dotnet tool restore
 dotnet sagaro-rules check SqlLense.sln                     # findings
-dotnet sagaro-rules baseline SR5000 SqlLense.sln --update  # drop fixed entries from the baseline
 dotnet sagaro-rules test build/Tests.slnf                  # rule files are valid; CI runs this
 ```
 
