@@ -10,7 +10,7 @@
     <Copyright>Copyright (c) Khai Stimpson</Copyright>
     <!-- MIT, as in LICENSE. Applies to every NuGet package this repo packs. -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>0.3.1</Version>
+    <Version>0.3.2</Version>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <!-- The .NET analyzers (CA rules). The SDK only turns them on by itself for .NET 5 and later. -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
