@@ -60,14 +60,14 @@ public sealed class SqlParseResult
 public static class SqlParser
 {
     [ThreadStatic]
-    private static TSqlParser? t_parser;
+    private static TSqlParser? _parser;
 
-    private static readonly BoundedCache<string, SqlParseResult> s_cache =
+    private static readonly BoundedCache<string, SqlParseResult> Cache =
         new(4096, StringComparer.Ordinal);
 
-    private static TSqlParser Parser => t_parser ??= new TSql170Parser(initialQuotedIdentifiers: true);
+    private static TSqlParser Parser => _parser ??= new TSql170Parser(initialQuotedIdentifiers: true);
 
-    public static SqlParseResult Parse(string sql) => s_cache.GetOrAdd(sql, static text => ParseUncached(text));
+    public static SqlParseResult Parse(string sql) => Cache.GetOrAdd(sql, static text => ParseUncached(text));
 
     public static SqlParseResult ParseUncached(string sql)
     {
@@ -136,10 +136,10 @@ public static class SqlParser
             or TSqlTokenType.MultilineComment or TSqlTokenType.EndOfFile);
 
     /// <summary>True for T-SQL reserved words, which are only valid as names in brackets.</summary>
-    public static bool IsReservedWord(string name) => s_reservedWords.Value.Contains(name);
+    public static bool IsReservedWord(string name) => ReservedWords.Value.Contains(name);
 
     // ScriptDom has no list of its keywords, but each has a token type: Order, CurrentDate (CURRENT_DATE), ...
-    private static readonly Lazy<HashSet<string>> s_reservedWords = new(() => new HashSet<string>(
+    private static readonly Lazy<HashSet<string>> ReservedWords = new(() => new HashSet<string>(
         Enum.GetNames(typeof(TSqlTokenType))
             .SelectMany(name => new[] { name, Regex.Replace(name, "(?<=[a-z])(?=[A-Z])", "_") })
             .Where(word => Tokenize(word) is { Count: > 0 } tokens && tokens[0].Text == word && tokens[0].IsKeyword()),

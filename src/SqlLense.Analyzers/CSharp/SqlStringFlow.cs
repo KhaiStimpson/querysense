@@ -167,10 +167,10 @@ internal static class SqlStringFlow
             return false;
         }
 
-        char[]? buffer = s_scanBuffer;
+        char[]? buffer = _scanBuffer;
         if (buffer == null || buffer.Length < length)
         {
-            s_scanBuffer = buffer = new char[Math.Max(length, 1024)];
+            _scanBuffer = buffer = new char[Math.Max(length, 1024)];
         }
 
         text.CopyTo(start, buffer, 0, length);
@@ -217,7 +217,7 @@ internal static class SqlStringFlow
     }
 
     [ThreadStatic]
-    private static char[]? s_scanBuffer;
+    private static char[]? _scanBuffer;
 
     /// <summary>
     /// Positions in <paramref name="scope"/> where the name appears as a word. A text scan, so it may
@@ -241,10 +241,10 @@ internal static class SqlStringFlow
         }
 
         int length = Math.Min(scope.Span.End, text.Length) - start;
-        char[]? buffer = s_scanBuffer;
+        char[]? buffer = _scanBuffer;
         if (buffer == null || buffer.Length < length)
         {
-            s_scanBuffer = buffer = new char[Math.Max(length, 1024)];
+            _scanBuffer = buffer = new char[Math.Max(length, 1024)];
         }
 
         text.CopyTo(start, buffer, 0, length);

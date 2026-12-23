@@ -547,7 +547,7 @@ public static partial class SqlStringExtractor
 
             substituteArguments = true;
         }
-        else if (name == null || !s_formatParameterMethodNames.Contains(name) || index > 1)
+        else if (name == null || !FormatParameterMethodNames.Contains(name) || index > 1)
         {
             return false;
         }

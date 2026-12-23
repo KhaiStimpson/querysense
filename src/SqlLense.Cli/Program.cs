@@ -26,7 +26,7 @@ internal static class Program
           --out         Write the snapshot to this file instead of the per-user location.
         """;
 
-    private static readonly string[] s_options = { "connection", "solution", "database", "out" };
+    private static readonly string[] Options = { "connection", "solution", "database", "out" };
 
     public static async Task<int> Main(string[] args)
     {
@@ -110,7 +110,7 @@ internal static class Program
             }
 
             string name = args[i][2..];
-            if (!s_options.Contains(name, StringComparer.OrdinalIgnoreCase))
+            if (!Options.Contains(name, StringComparer.OrdinalIgnoreCase))
             {
                 throw new ArgumentException($"Unknown option '{args[i]}'.");
             }

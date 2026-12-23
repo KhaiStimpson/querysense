@@ -16,7 +16,7 @@ namespace SqlLense.Sql;
 /// </summary>
 internal sealed class SqlSemanticValidator : TSqlFragmentVisitor
 {
-    private static readonly HashSet<string> s_datePartFunctions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> DatePartFunctions = new(StringComparer.OrdinalIgnoreCase)
     {
         "DATEADD", "DATEDIFF", "DATEDIFF_BIG", "DATENAME", "DATEPART", "DATETRUNC", "DATE_BUCKET",
     };
@@ -531,7 +531,7 @@ internal sealed class SqlSemanticValidator : TSqlFragmentVisitor
     public override void ExplicitVisit(FunctionCall node)
     {
         // DATEADD(day, ...) parses "day" as a column reference; it is a date part keyword.
-        if (s_datePartFunctions.Contains(node.FunctionName.Value) && node.Parameters.Count > 0 &&
+        if (DatePartFunctions.Contains(node.FunctionName.Value) && node.Parameters.Count > 0 &&
             node.Parameters[0] is ColumnReferenceExpression datePart)
         {
             _handled.Add(datePart);

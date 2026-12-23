@@ -42,10 +42,10 @@ public sealed class SqlScript
 /// </summary>
 public static partial class SqlScriptExporter
 {
-    private static readonly Regex s_objectKeyword = new(
+    private static readonly Regex ObjectKeyword = new(
         @"\b(FROM|JOIN|INTO|UPDATE|TABLE|EXEC|EXECUTE|APPLY|MERGE|USING)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft);
 
-    private static readonly Regex s_placeholder = new(@"@?" + SqlEngine.PlaceholderMarker + @"(\d+)", RegexOptions.CultureInvariant);
+    private static readonly Regex Placeholder = new(@"@?" + SqlEngine.PlaceholderMarker + @"(\d+)", RegexOptions.CultureInvariant);
 
     /// <summary>The script for the SQL string at <paramref name="position"/>, or null when there is none.</summary>
     public static async Task<SqlScript?> ExportAsync(Document document, int position, SqlFormatOptions? options, CancellationToken cancellationToken)
@@ -91,7 +91,7 @@ public static partial class SqlScriptExporter
         Dictionary<string, Declare> holeVariables = new(StringComparer.OrdinalIgnoreCase);
         List<string> todos = new();
         int efIndex = 0;
-        foreach (Match match in s_placeholder.Matches(sql))
+        foreach (Match match in Placeholder.Matches(sql))
         {
             int number = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
             if (replacements.ContainsKey(number))
@@ -100,7 +100,7 @@ public static partial class SqlScriptExporter
             }
 
             // After FROM/JOIN/INTO/... a "variable" stands for a table name inserted as text.
-            bool isVariable = match.Value[0] == '@' && !s_objectKeyword.IsMatch(sql.Substring(0, match.Index));
+            bool isVariable = match.Value[0] == '@' && !ObjectKeyword.IsMatch(sql.Substring(0, match.Index));
             ExpressionSyntax? hole = FindHoleExpression(root, candidate.Map.MapSpan(match.Index, match.Length));
             if (hole == null)
             {
@@ -138,7 +138,7 @@ public static partial class SqlScriptExporter
         }
 
         // Values in place, so the schema can type them too; text holes stay placeholders so the SQL still parses.
-        string named = s_placeholder.Replace(sql, m =>
+        string named = Placeholder.Replace(sql, m =>
         {
             int number = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             return variableHoles.Contains(number) ? replacements[number] : m.Value;
@@ -166,7 +166,7 @@ public static partial class SqlScriptExporter
         declares.AddRange(holeVariables.Values);
 
         string body = SqlFormatter.Format(named, options, newLine) is { RemovedComments: false } formatted ? formatted.Text : named.Trim();
-        body = s_placeholder.Replace(body, m =>
+        body = Placeholder.Replace(body, m =>
             replacements.TryGetValue(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), out string? replacement) ? replacement : m.Value);
 
         StringBuilder text = new();

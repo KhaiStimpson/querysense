@@ -66,19 +66,19 @@ internal static class SqlLenseSettings
     // root or the entropy would lose every saved setting and connection.
     private const string Root = "SqlLense";
     private const string EditorCollection = Root + "\\Editor";
-    private static readonly byte[] s_entropy = Encoding.UTF8.GetBytes("SqlLense.ConnectionSettings.v1");
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("SqlLense.ConnectionSettings.v1");
 
-    private static volatile EditorSettings s_editor = new();
-    private static bool s_editorLoaded;
+    private static volatile EditorSettings _editor = new();
+    private static bool _editorLoaded;
 
     /// <summary>Read by editor components on any thread; refreshed when the options page is saved.</summary>
-    public static bool HighlightingEnabled => s_editor.Highlighting;
+    public static bool HighlightingEnabled => _editor.Highlighting;
 
-    public static bool QuickInfoEnabled => s_editor.QuickInfo;
+    public static bool QuickInfoEnabled => _editor.QuickInfo;
 
-    public static SqlAliasParts AliasParts => s_editor.AliasParts;
+    public static SqlAliasParts AliasParts => _editor.AliasParts;
 
-    public static SqlColorPreset LastAppliedPreset => s_editor.LastAppliedPreset;
+    public static SqlColorPreset LastAppliedPreset => _editor.LastAppliedPreset;
 
     /// <summary>Raised on the UI thread when the editor settings were loaded or saved.</summary>
     public static event EventHandler? EditorSettingsChanged;
@@ -87,7 +87,7 @@ internal static class SqlLenseSettings
     public static void EnsureEditorSettingsLoaded()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!s_editorLoaded)
+        if (!_editorLoaded)
         {
             LoadEditorSettings();
         }
@@ -117,8 +117,8 @@ internal static class SqlLenseSettings
 
     private static void SetCurrent(EditorSettings settings)
     {
-        s_editor = settings;
-        s_editorLoaded = true;
+        _editor = settings;
+        _editorLoaded = true;
         SqlFormatOptions.Current = settings.Format;
         EditorSettingsChanged?.Invoke(null, EventArgs.Empty);
     }
@@ -179,8 +179,8 @@ internal static class SqlLenseSettings
         WritableSettingsStore store = GetStore();
         EnsureCollection(store, EditorCollection);
         store.SetString(EditorCollection, "LastAppliedPreset", preset.ToString());
-        EditorSettings settings = s_editor;
-        s_editor = new EditorSettings
+        EditorSettings settings = _editor;
+        _editor = new EditorSettings
         {
             Highlighting = settings.Highlighting,
             QuickInfo = settings.QuickInfo,
@@ -289,7 +289,7 @@ internal static class SqlLenseSettings
             return string.Empty;
         }
 
-        byte[] bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), s_entropy, DataProtectionScope.CurrentUser);
+        byte[] bytes = ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser);
         return Convert.ToBase64String(bytes);
     }
 
@@ -302,7 +302,7 @@ internal static class SqlLenseSettings
 
         try
         {
-            byte[] bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), s_entropy, DataProtectionScope.CurrentUser);
+            byte[] bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), Entropy, DataProtectionScope.CurrentUser);
             return Encoding.UTF8.GetString(bytes);
         }
         catch (Exception ex) when (ex is CryptographicException or FormatException)

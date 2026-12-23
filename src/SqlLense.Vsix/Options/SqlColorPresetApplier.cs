@@ -19,10 +19,10 @@ namespace SqlLense.Vsix.Options;
 internal static class SqlColorPresetApplier
 {
     // Fonts and Colors category "Text Editor".
-    private static readonly Guid s_textEditorCategory = new("A27B4E24-A735-4D1D-B8E7-9716E1E3D8E0");
+    private static readonly Guid TextEditorCategory = new("A27B4E24-A735-4D1D-B8E7-9716E1E3D8E0");
 
     /// <summary>The first default's colors (keyword ... comment), before any preset was adjusted.</summary>
-    private static readonly string[] s_originalDefaults = { "3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A" };
+    private static readonly string[] OriginalDefaults = { "3E8EDE", "1FA09A", "B06AC8", "C77C1E", "3A9A5C", "6A8F5A" };
 
     public static void Apply(SqlColorPreset preset)
     {
@@ -42,7 +42,7 @@ internal static class SqlColorPresetApplier
         }
 
         IVsFontAndColorStorage storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
-        Guid category = s_textEditorCategory;
+        Guid category = TextEditorCategory;
         ErrorHandler.ThrowOnFailure(storage.OpenCategory(
             ref category,
             (uint)(__FCSTORAGEFLAGS.FCSF_LOADDEFAULTS | __FCSTORAGEFLAGS.FCSF_PROPAGATECHANGES)));
@@ -92,7 +92,7 @@ internal static class SqlColorPresetApplier
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         IVsFontAndColorStorage storage = (IVsFontAndColorStorage)ServiceProvider.GlobalProvider.GetService(typeof(SVsFontAndColorStorage));
-        Guid category = s_textEditorCategory;
+        Guid category = TextEditorCategory;
 
         // Without FCSF_LOADDEFAULTS only what the user (or a preset) stored is returned.
         ErrorHandler.ThrowOnFailure(storage.OpenCategory(ref category, (uint)__FCSTORAGEFLAGS.FCSF_READONLY));
@@ -107,7 +107,7 @@ internal static class SqlColorPresetApplier
                     continue;
                 }
 
-                SqlRgb original = SqlRgb.FromHex(s_originalDefaults[i]);
+                SqlRgb original = SqlRgb.FromHex(OriginalDefaults[i]);
                 uint stored = item[0].crForeground;
                 if ((stored & 0xFF000000) != 0 ||
                     (stored & 0x00FFFFFF) != ToColorRef(original))

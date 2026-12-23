@@ -38,7 +38,7 @@ public readonly struct SqlClassifiedSpan
 public static class SqlClassifier
 {
     // Words ScriptDom lexes as plain identifiers but users read as keywords.
-    private static readonly HashSet<string> s_softKeywords = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> SoftKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "OFFSET", "ROWS", "ROW", "NEXT", "ONLY", "FIRST", "LAST", "NOCOUNT", "XACT_ABORT", "TRY", "CATCH",
         "THROW", "MATCHED", "TARGET", "SOURCE", "PARTITION", "NOLOCK", "READUNCOMMITTED", "ROWLOCK",
@@ -47,13 +47,13 @@ public static class SqlClassifier
         "UNBOUNDED", "RANGE", "CONCAT", "OUT", "READONLY", "ASC", "DESC", "TIES", "PERCENT",
     };
 
-    private static readonly BoundedCache<string, IReadOnlyList<SqlClassifiedSpan>> s_cache =
+    private static readonly BoundedCache<string, IReadOnlyList<SqlClassifiedSpan>> Cache =
         new(2048, StringComparer.Ordinal);
 
-    internal static bool IsSoftKeyword(string? text) => text != null && s_softKeywords.Contains(text);
+    internal static bool IsSoftKeyword(string? text) => text != null && SoftKeywords.Contains(text);
 
     public static IReadOnlyList<SqlClassifiedSpan> Classify(string sql) =>
-        s_cache.GetOrAdd(sql, static text => ClassifyCore(SqlParser.Parse(text).Tokens));
+        Cache.GetOrAdd(sql, static text => ClassifyCore(SqlParser.Parse(text).Tokens));
 
     internal static IReadOnlyList<SqlClassifiedSpan> ClassifyCore(IList<TSqlParserToken> tokens)
     {
@@ -93,7 +93,7 @@ public static class SqlClassifier
                     tokenClass = SqlTokenClass.Variable;
                     break;
                 case TSqlTokenType.Identifier:
-                    tokenClass = s_softKeywords.Contains(text) ? SqlTokenClass.Keyword
+                    tokenClass = SoftKeywords.Contains(text) ? SqlTokenClass.Keyword
                         : IsFollowedByParenthesis(tokens, i) ? SqlTokenClass.Function
                         : SqlTokenClass.Identifier;
                     break;

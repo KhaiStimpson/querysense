@@ -18,31 +18,31 @@ public static class SqlHeuristics
 {
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled;
 
-    private static readonly string[] s_statementKeywords =
+    private static readonly string[] StatementKeywords =
     {
         "SELECT", "INSERT", "UPDATE", "DELETE", "MERGE", "WITH", "EXEC", "EXECUTE", "CREATE", "ALTER",
         "DROP", "TRUNCATE", "DECLARE", "SET", "IF", "BEGIN",
     };
 
-    private static readonly Regex s_select = new(
+    private static readonly Regex Select = new(
         @"^SELECT\s+(?:[@*('\d]|N'|TOP\b|DISTINCT\b|ALL\b|[\w\[\]\.]+\s*\()|^SELECT\s.*\bFROM\s", Options | RegexOptions.Singleline);
 
-    private static readonly Regex s_insert = new(@"^INSERT\s+(?:INTO\b|.*\b(?:VALUES|SELECT|EXEC|EXECUTE|DEFAULT\s+VALUES)\b)", Options | RegexOptions.Singleline);
-    private static readonly Regex s_update = new(@"^UPDATE\s+\S.*\bSET\s", Options | RegexOptions.Singleline);
-    private static readonly Regex s_delete = new(@"^DELETE\s+(?:FROM\b|TOP\b|.*\bWHERE\b)", Options | RegexOptions.Singleline);
-    private static readonly Regex s_merge = new(@"^MERGE\s.*\bUSING\b", Options | RegexOptions.Singleline);
-    private static readonly Regex s_with = new(@"^WITH\s+[\w\[\]""#]+\s*(?:\([^)]*\))?\s*AS\s*\(", Options);
-    private static readonly Regex s_exec = new(@"^EXEC(?:UTE)?\s+(?:\(|@|[\w\[\]\.#]+\s*(?:$|;|@|N?'|\d|,|\r|\n))", Options);
-    private static readonly Regex s_create = new(
+    private static readonly Regex Insert = new(@"^INSERT\s+(?:INTO\b|.*\b(?:VALUES|SELECT|EXEC|EXECUTE|DEFAULT\s+VALUES)\b)", Options | RegexOptions.Singleline);
+    private static readonly Regex Update = new(@"^UPDATE\s+\S.*\bSET\s", Options | RegexOptions.Singleline);
+    private static readonly Regex Delete = new(@"^DELETE\s+(?:FROM\b|TOP\b|.*\bWHERE\b)", Options | RegexOptions.Singleline);
+    private static readonly Regex Merge = new(@"^MERGE\s.*\bUSING\b", Options | RegexOptions.Singleline);
+    private static readonly Regex With = new(@"^WITH\s+[\w\[\]""#]+\s*(?:\([^)]*\))?\s*AS\s*\(", Options);
+    private static readonly Regex Exec = new(@"^EXEC(?:UTE)?\s+(?:\(|@|[\w\[\]\.#]+\s*(?:$|;|@|N?'|\d|,|\r|\n))", Options);
+    private static readonly Regex Create = new(
         @"^(?:CREATE|ALTER)\s+(?:OR\s+ALTER\s+)?(?:TABLE|VIEW|PROCEDURE|PROC|FUNCTION|INDEX|UNIQUE|CLUSTERED|NONCLUSTERED|TRIGGER|SCHEMA|TYPE|SEQUENCE|SYNONYM)\b", Options);
-    private static readonly Regex s_drop = new(
+    private static readonly Regex Drop = new(
         @"^DROP\s+(?:TABLE|VIEW|PROCEDURE|PROC|FUNCTION|INDEX|TRIGGER|SCHEMA|TYPE|SEQUENCE|SYNONYM)\b", Options);
-    private static readonly Regex s_truncate = new(@"^TRUNCATE\s+TABLE\b", Options);
-    private static readonly Regex s_declare = new(@"^DECLARE\s+@", Options);
-    private static readonly Regex s_set = new(
+    private static readonly Regex Truncate = new(@"^TRUNCATE\s+TABLE\b", Options);
+    private static readonly Regex Declare = new(@"^DECLARE\s+@", Options);
+    private static readonly Regex Set = new(
         @"^SET\s+(?:@|NOCOUNT\b|XACT_ABORT\b|IDENTITY_INSERT\b|TRANSACTION\b|ANSI_\w+\b|QUOTED_IDENTIFIER\b|ARITHABORT\b|LOCK_TIMEOUT\b|DEADLOCK_PRIORITY\b|DATEFIRST\b|DATEFORMAT\b|LANGUAGE\b|ROWCOUNT\b|STATISTICS\b)", Options);
-    private static readonly Regex s_if = new(@"^IF\s*(?:\(\s*)?(?:NOT\s+)?(?:EXISTS\b|OBJECT_ID\s*\(|@)", Options);
-    private static readonly Regex s_begin = new(@"^BEGIN\s+(?:TRAN|TRANSACTION|TRY|DISTRIBUTED)\b", Options);
+    private static readonly Regex If = new(@"^IF\s*(?:\(\s*)?(?:NOT\s+)?(?:EXISTS\b|OBJECT_ID\s*\(|@)", Options);
+    private static readonly Regex Begin = new(@"^BEGIN\s+(?:TRAN|TRANSACTION|TRY|DISTRIBUTED)\b", Options);
 
     /// <summary>
     /// Cheap first gate: does the text start with a statement keyword (any case)? Allocation-free.
@@ -66,7 +66,7 @@ public static class SqlHeuristics
             return false;
         }
 
-        foreach (string keyword in s_statementKeywords)
+        foreach (string keyword in StatementKeywords)
         {
             if (keyword.Length == length && string.Compare(text, start, keyword, 0, length, StringComparison.OrdinalIgnoreCase) == 0)
             {
@@ -101,17 +101,17 @@ public static class SqlHeuristics
         string statement = start == 0 ? text : text.Substring(start);
         Regex? regex = char.ToUpperInvariant(text[start]) switch
         {
-            'S' => length == 3 ? s_set : s_select,
-            'I' => length == 2 ? s_if : s_insert,
-            'U' => s_update,
-            'D' => length == 7 && char.ToUpperInvariant(text[start + 2]) == 'C' ? s_declare : length == 4 ? s_drop : s_delete,
-            'M' => s_merge,
-            'W' => s_with,
-            'E' => s_exec,
-            'C' => s_create,
-            'A' => s_create,
-            'T' => s_truncate,
-            'B' => s_begin,
+            'S' => length == 3 ? Set : Select,
+            'I' => length == 2 ? If : Insert,
+            'U' => Update,
+            'D' => length == 7 && char.ToUpperInvariant(text[start + 2]) == 'C' ? Declare : length == 4 ? Drop : Delete,
+            'M' => Merge,
+            'W' => With,
+            'E' => Exec,
+            'C' => Create,
+            'A' => Create,
+            'T' => Truncate,
+            'B' => Begin,
             _ => null,
         };
 

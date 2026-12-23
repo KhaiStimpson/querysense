@@ -15,7 +15,7 @@ namespace SqlLense.Vsix.Editor;
 /// </summary>
 internal sealed class SqlRegionCache
 {
-    private static readonly TimeSpan s_debounce = TimeSpan.FromMilliseconds(150);
+    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(150);
 
     private readonly ITextBuffer _buffer;
     private CancellationTokenSource? _pending;
@@ -24,10 +24,10 @@ internal sealed class SqlRegionCache
     private SqlRegionCache(ITextBuffer buffer)
     {
         _buffer = buffer;
-        _buffer.Changed += (_, _) => Schedule(s_debounce);
+        _buffer.Changed += (_, _) => Schedule(Debounce);
 
         // Files that Visual Studio reopens with a solution exist before Roslyn has a document for them.
-        Workspace.GetWorkspaceRegistration(buffer.AsTextContainer()).WorkspaceChanged += (_, _) => Schedule(s_debounce);
+        Workspace.GetWorkspaceRegistration(buffer.AsTextContainer()).WorkspaceChanged += (_, _) => Schedule(Debounce);
         Schedule(TimeSpan.Zero);
     }
 

@@ -11,7 +11,7 @@ namespace SqlLense.Sql;
 /// </summary>
 public static partial class SqlAliasResolver
 {
-    private static readonly BoundedCache<string, Resolution> s_cache =
+    private static readonly BoundedCache<string, Resolution> Cache =
         new(2048, StringComparer.Ordinal);
 
     /// <summary>
@@ -25,7 +25,7 @@ public static partial class SqlAliasResolver
             return Array.Empty<SqlAliasSpan>();
         }
 
-        Resolution resolution = s_cache.GetOrAdd(sql, static text => Resolve(text));
+        Resolution resolution = Cache.GetOrAdd(sql, static text => Resolve(text));
         if (resolution.Spans.Count == 0)
         {
             return Array.Empty<SqlAliasSpan>();

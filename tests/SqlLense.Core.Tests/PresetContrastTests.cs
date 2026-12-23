@@ -120,10 +120,10 @@ public class PresetContrastTests
 /// <summary>Reads the vendored tools/gauge/tokens.json, resolving "{role}" references as the kit does.</summary>
 internal static class GaugeTokens
 {
-    private static readonly Lazy<JsonDocument> s_tokens = new(() =>
+    private static readonly Lazy<JsonDocument> Tokens = new(() =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "gauge", "tokens.json"))));
 
-    public static JsonElement Root => s_tokens.Value.RootElement;
+    public static JsonElement Root => Tokens.Value.RootElement;
 
     public static string Resolve(string theme, string role)
     {

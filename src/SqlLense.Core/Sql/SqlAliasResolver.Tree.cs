@@ -10,10 +10,10 @@ public static partial class SqlAliasResolver
     /// <summary>Resolves aliases with T-SQL scoping: each query block sees its own FROM clause and the enclosing ones.</summary>
     private sealed class TreeCollector : TSqlFragmentVisitor
     {
-        private static readonly StringComparer s_cmp = StringComparer.OrdinalIgnoreCase;
+        private static readonly StringComparer Cmp = StringComparer.OrdinalIgnoreCase;
 
         private readonly Dictionary<TSqlFragment, int> _declared = new();
-        private Dictionary<string, Source> _ctes = new(s_cmp);
+        private Dictionary<string, Source> _ctes = new(Cmp);
         private Scope? _scope;
         private int _orderBy;
 
@@ -23,7 +23,7 @@ public static partial class SqlAliasResolver
 
         public override void Visit(StatementWithCtesAndXmlNamespaces node)
         {
-            _ctes = new Dictionary<string, Source>(s_cmp);
+            _ctes = new Dictionary<string, Source>(Cmp);
             IList<CommonTableExpression>? ctes = node.WithCtesAndXmlNamespaces?.CommonTableExpressions;
             if (ctes == null)
             {
@@ -345,7 +345,7 @@ public static partial class SqlAliasResolver
             {
                 if (element is SelectScalarExpression { ColumnName: { } name } && !string.IsNullOrEmpty(name.Value))
                 {
-                    (result ??= new Dictionary<string, int>(s_cmp))[name.Value] = Declare(SqlAliasKind.Column, name);
+                    (result ??= new Dictionary<string, int>(Cmp))[name.Value] = Declare(SqlAliasKind.Column, name);
                 }
             }
 
@@ -354,7 +354,7 @@ public static partial class SqlAliasResolver
 
         private Dictionary<string, int> DeclareColumns(IList<Identifier> columns)
         {
-            Dictionary<string, int> result = new(s_cmp);
+            Dictionary<string, int> result = new(Cmp);
             foreach (Identifier column in columns)
             {
                 result[column.Value] = Declare(SqlAliasKind.Column, column);
@@ -401,9 +401,9 @@ public static partial class SqlAliasResolver
 
             public Scope? Parent { get; }
 
-            public Dictionary<string, Source> Sources { get; } = new Dictionary<string, Source>(s_cmp);
+            public Dictionary<string, Source> Sources { get; } = new Dictionary<string, Source>(Cmp);
 
-            public Dictionary<string, int> SelectAliases { get; } = new Dictionary<string, int>(s_cmp);
+            public Dictionary<string, int> SelectAliases { get; } = new Dictionary<string, int>(Cmp);
         }
 
         private sealed class Source

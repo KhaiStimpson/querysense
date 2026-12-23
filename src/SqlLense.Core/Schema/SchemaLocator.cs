@@ -108,10 +108,10 @@ public static class SchemaLocator
             return null;
         }
 
-        return directory == null ? null : s_solutionDirectories.GetOrAdd(directory, FindSolutionDirectoryUncached);
+        return directory == null ? null : SolutionDirectories.GetOrAdd(directory, FindSolutionDirectoryUncached);
     }
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> s_solutionDirectories =
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> SolutionDirectories =
         new(StringComparer.OrdinalIgnoreCase);
 
     private static string? FindSolutionDirectoryUncached(string directory)

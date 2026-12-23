@@ -22,13 +22,13 @@ public static class SqlEngine
 
     private const int CacheCapacity = 4096;
 
-    private static readonly Regex s_expectedButEncountered =
+    private static readonly Regex ExpectedButEncountered =
         new(@"^Expected .+ but encountered (?<token>.+) instead\.$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    private static readonly BoundedCache<string, SqlAnalysisResult> s_syntaxOnlyCache =
+    private static readonly BoundedCache<string, SqlAnalysisResult> SyntaxOnlyCache =
         new(CacheCapacity, StringComparer.Ordinal);
 
-    private static readonly ConditionalWeakTable<DatabaseSchema, BoundedCache<string, SqlAnalysisResult>> s_schemaCaches =
+    private static readonly ConditionalWeakTable<DatabaseSchema, BoundedCache<string, SqlAnalysisResult>> SchemaCaches =
         new();
 
     public static bool IsPlaceholder(string? text) =>
@@ -38,10 +38,10 @@ public static class SqlEngine
     {
         if (schema == null)
         {
-            return s_syntaxOnlyCache.GetOrAdd(sql, static text => AnalyzeCore(text, null));
+            return SyntaxOnlyCache.GetOrAdd(sql, static text => AnalyzeCore(text, null));
         }
 
-        BoundedCache<string, SqlAnalysisResult> cache = s_schemaCaches.GetValue(schema, static _ => new BoundedCache<string, SqlAnalysisResult>(CacheCapacity, StringComparer.Ordinal));
+        BoundedCache<string, SqlAnalysisResult> cache = SchemaCaches.GetValue(schema, static _ => new BoundedCache<string, SqlAnalysisResult>(CacheCapacity, StringComparer.Ordinal));
         return cache.GetOrAdd(sql, text => AnalyzeCore(text, schema));
     }
 
@@ -105,7 +105,7 @@ public static class SqlEngine
     {
         // ScriptDom reports some failures as "Expected WINDOW but encountered FORM instead.", which
         // is confusing; SQL Server itself says "Incorrect syntax near 'FORM'."
-        Match match = s_expectedButEncountered.Match(message);
+        Match match = ExpectedButEncountered.Match(message);
         return match.Success ? $"Incorrect syntax near '{match.Groups["token"].Value}'." : message;
     }
 

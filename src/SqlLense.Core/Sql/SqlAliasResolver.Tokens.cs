@@ -13,12 +13,12 @@ public static partial class SqlAliasResolver
     /// </summary>
     private static class TokenCollector
     {
-        private static readonly HashSet<string> s_tableContext = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> TableContext = new(StringComparer.OrdinalIgnoreCase)
         {
             "FROM", "JOIN", "UPDATE", "INTO", "USING", "APPLY", "DELETE",
         };
 
-        private static readonly HashSet<string> s_clauseEnd = new(StringComparer.OrdinalIgnoreCase)
+        private static readonly HashSet<string> ClauseEnd = new(StringComparer.OrdinalIgnoreCase)
         {
             "WHERE", "GROUP", "ORDER", "HAVING", "UNION", "EXCEPT", "INTERSECT", "SELECT", "SET", "VALUES",
             "OPTION", "FOR", "WINDOW", "OUTPUT", "WHEN",
@@ -81,7 +81,7 @@ public static partial class SqlAliasResolver
                     inSelectList.Remove(depth);
                     fromDepth = depth;
                 }
-                else if (fromDepth == depth && s_clauseEnd.Contains(text))
+                else if (fromDepth == depth && ClauseEnd.Contains(text))
                 {
                     fromDepth = -1;
                 }
@@ -121,7 +121,7 @@ public static partial class SqlAliasResolver
                     continue;
                 }
 
-                if (!(s_tableContext.Contains(text) || (token.TokenType == TSqlTokenType.Comma && fromDepth == depth)))
+                if (!(TableContext.Contains(text) || (token.TokenType == TSqlTokenType.Comma && fromDepth == depth)))
                 {
                     continue;
                 }

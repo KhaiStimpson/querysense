@@ -14,7 +14,7 @@ public static class SchemaCache
 {
     public static readonly TimeSpan RecheckInterval = TimeSpan.FromSeconds(2);
 
-    private static readonly ConcurrentDictionary<string, Entry> s_entries =
+    private static readonly ConcurrentDictionary<string, Entry> Entries =
         new(StringComparer.OrdinalIgnoreCase);
 
     public static DatabaseSchema? TryGet(string? path)
@@ -25,7 +25,7 @@ public static class SchemaCache
         }
 
         long now = Stopwatch.GetTimestamp();
-        if (s_entries.TryGetValue(path!, out Entry? entry) &&
+        if (Entries.TryGetValue(path!, out Entry? entry) &&
             now - entry.CheckedAt < RecheckInterval.TotalSeconds * Stopwatch.Frequency)
         {
             return entry.Schema;
@@ -38,7 +38,7 @@ public static class SchemaCache
             FileInfo info = new(path);
             if (!info.Exists)
             {
-                s_entries[path!] = new Entry(null, default, 0, now);
+                Entries[path!] = new Entry(null, default, 0, now);
                 return null;
             }
 
@@ -47,13 +47,13 @@ public static class SchemaCache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            s_entries[path!] = new Entry(null, default, 0, now);
+            Entries[path!] = new Entry(null, default, 0, now);
             return null;
         }
 
         if (entry != null && entry.LastWrite == lastWrite && entry.Length == length)
         {
-            s_entries[path!] = entry.WithCheckedAt(now);
+            Entries[path!] = entry.WithCheckedAt(now);
             return entry.Schema;
         }
 
@@ -72,12 +72,12 @@ public static class SchemaCache
             lastWrite = default;
         }
 
-        s_entries[path!] = new Entry(schema, lastWrite, length, now);
+        Entries[path!] = new Entry(schema, lastWrite, length, now);
         return schema;
     }
 
     /// <summary>Forces the next <see cref="TryGet"/> to hit the file system.</summary>
-    public static void Invalidate(string path) => s_entries.TryRemove(path, out _);
+    public static void Invalidate(string path) => Entries.TryRemove(path, out _);
 
     private sealed class Entry
     {

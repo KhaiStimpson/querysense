@@ -26,7 +26,7 @@ internal sealed class SchemaRefreshService
     /// <summary>Shown in the status bar while the schema is read, if that takes longer than Gauge's loading-delay.</summary>
     internal const string LoadingLabel = "QuerySense: Reading the database schema\u2026";
 
-    private static readonly Guid s_outputPaneGuid = new("0d4e3b3a-1f7e-4d55-9a0c-5a1b1c2d9e77");
+    private static readonly Guid OutputPaneGuid = new("0d4e3b3a-1f7e-4d55-9a0c-5a1b1c2d9e77");
 
     private readonly AsyncPackage _package;
     private readonly object _gate = new();
@@ -186,7 +186,7 @@ internal sealed class SchemaRefreshService
 
         if (await _package.GetServiceAsync(typeof(SVsOutputWindow)) is IVsOutputWindow output)
         {
-            Guid guid = s_outputPaneGuid;
+            Guid guid = OutputPaneGuid;
             if (output.GetPane(ref guid, out IVsOutputWindowPane? pane) != VSConstants.S_OK || pane == null)
             {
                 output.CreatePane(ref guid, "QuerySense", 1, 0);

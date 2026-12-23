@@ -174,8 +174,9 @@ file_header_template = unset
 
 # Types, members, constants and static readonly fields: PascalCase. Interfaces IPascalCase, type parameters
 # TPascalCase. Private and protected fields: _camelCase. Locals (const too) and parameters: camelCase.
-# Not met yet: private static fields still have s_. A build only reads the severity of IDE1006 as a whole.
-dotnet_diagnostic.IDE1006.severity = suggestion
+# Private static fields follow the same rules: PascalCase when readonly, otherwise _camelCase. No s_ or t_.
+# A build only reads the severity of IDE1006 as a whole; editors also read the one on each naming rule.
+dotnet_diagnostic.IDE1006.severity = error
 
 dotnet_naming_style.pascal_case.capitalization = pascal_case
 dotnet_naming_style.camel_case.capitalization = camel_case
@@ -206,43 +207,43 @@ dotnet_naming_symbols.locals_and_parameters.applicable_kinds = local, parameter
 
 dotnet_naming_rule.interfaces_are_i_pascal_case.symbols = interfaces
 dotnet_naming_rule.interfaces_are_i_pascal_case.style = i_pascal_case
-dotnet_naming_rule.interfaces_are_i_pascal_case.severity = suggestion
+dotnet_naming_rule.interfaces_are_i_pascal_case.severity = error
 
 dotnet_naming_rule.type_parameters_are_t_pascal_case.symbols = type_parameters
 dotnet_naming_rule.type_parameters_are_t_pascal_case.style = t_pascal_case
-dotnet_naming_rule.type_parameters_are_t_pascal_case.severity = suggestion
+dotnet_naming_rule.type_parameters_are_t_pascal_case.severity = error
 
 dotnet_naming_rule.types_are_pascal_case.symbols = types
 dotnet_naming_rule.types_are_pascal_case.style = pascal_case
-dotnet_naming_rule.types_are_pascal_case.severity = suggestion
+dotnet_naming_rule.types_are_pascal_case.severity = error
 
 dotnet_naming_rule.members_are_pascal_case.symbols = members
 dotnet_naming_rule.members_are_pascal_case.style = pascal_case
-dotnet_naming_rule.members_are_pascal_case.severity = suggestion
+dotnet_naming_rule.members_are_pascal_case.severity = error
 
 dotnet_naming_rule.constant_fields_are_pascal_case.symbols = constant_fields
 dotnet_naming_rule.constant_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.constant_fields_are_pascal_case.severity = suggestion
+dotnet_naming_rule.constant_fields_are_pascal_case.severity = error
 
 dotnet_naming_rule.static_readonly_fields_are_pascal_case.symbols = static_readonly_fields
 dotnet_naming_rule.static_readonly_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.static_readonly_fields_are_pascal_case.severity = suggestion
+dotnet_naming_rule.static_readonly_fields_are_pascal_case.severity = error
 
 dotnet_naming_rule.public_fields_are_pascal_case.symbols = public_fields
 dotnet_naming_rule.public_fields_are_pascal_case.style = pascal_case
-dotnet_naming_rule.public_fields_are_pascal_case.severity = suggestion
+dotnet_naming_rule.public_fields_are_pascal_case.severity = error
 
 dotnet_naming_rule.private_fields_are_underscore_camel_case.symbols = private_fields
 dotnet_naming_rule.private_fields_are_underscore_camel_case.style = underscore_camel_case
-dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = suggestion
+dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = error
 
 dotnet_naming_rule.local_constants_are_camel_case.symbols = local_constants
 dotnet_naming_rule.local_constants_are_camel_case.style = camel_case
-dotnet_naming_rule.local_constants_are_camel_case.severity = suggestion
+dotnet_naming_rule.local_constants_are_camel_case.severity = error
 
 dotnet_naming_rule.locals_and_parameters_are_camel_case.symbols = locals_and_parameters
 dotnet_naming_rule.locals_and_parameters_are_camel_case.style = camel_case
-dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = suggestion
+dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = error
 
 #### Analyzers ####
 

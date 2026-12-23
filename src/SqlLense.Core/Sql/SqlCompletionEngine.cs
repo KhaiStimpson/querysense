@@ -65,14 +65,14 @@ public sealed class SqlCompletionResult
 /// </summary>
 public static class SqlCompletionEngine
 {
-    private static readonly Regex s_regularIdentifier = new(@"^[A-Za-z_][A-Za-z0-9_@$#]*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex RegularIdentifier = new(@"^[A-Za-z_][A-Za-z0-9_@$#]*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    private static readonly HashSet<string> s_tableContextKeywords = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> TableContextKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "FROM", "JOIN", "INTO", "UPDATE", "TABLE", "MERGE", "USING", "APPLY",
     };
 
-    private static readonly HashSet<string> s_clauseEndKeywords = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ClauseEndKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "WHERE", "GROUP", "ORDER", "HAVING", "UNION", "EXCEPT", "INTERSECT", "SELECT", "SET", "ON",
         "OPTION", "FOR", "WINDOW", "VALUES", "OUTPUT", "WHEN",
@@ -130,7 +130,7 @@ public static class SqlCompletionEngine
                 AddObjects(items, schema, o => o.Kind == SchemaObjectKind.Procedure);
                 AddSchemas(items, schema);
             }
-            else if (previous != null && s_tableContextKeywords.Contains(previous))
+            else if (previous != null && TableContextKeywords.Contains(previous))
             {
                 AddObjects(items, schema, o => o.IsRowSource);
                 AddSchemas(items, schema);
@@ -224,7 +224,7 @@ public static class SqlCompletionEngine
         {
             Func<SchemaObject, bool> filter = previousKeyword is "EXEC" or "EXECUTE"
                 ? o => o.Kind == SchemaObjectKind.Procedure
-                : previousKeyword != null && s_tableContextKeywords.Contains(previousKeyword)
+                : previousKeyword != null && TableContextKeywords.Contains(previousKeyword)
                     ? o => o.IsRowSource
                     : o => o.Kind != SchemaObjectKind.Procedure;
             foreach (SchemaObject obj in schema.Objects)
@@ -308,7 +308,7 @@ public static class SqlCompletionEngine
     }
 
     /// <summary>The name as it must be written in SQL: in brackets when it is a keyword or not a regular identifier.</summary>
-    public static string Quote(string name) => s_regularIdentifier.IsMatch(name) && !SqlParser.IsReservedWord(name) ? name : "[" + name.Replace("]", "]]") + "]";
+    public static string Quote(string name) => RegularIdentifier.IsMatch(name) && !SqlParser.IsReservedWord(name) ? name : "[" + name.Replace("]", "]]") + "]";
 
     private static string Unquote(string text)
     {
@@ -390,7 +390,7 @@ public static class SqlCompletionEngine
                 return true;
             }
 
-            if (s_clauseEndKeywords.Contains(text) || text.Equals("JOIN", StringComparison.OrdinalIgnoreCase) || tokens[i].TokenType == TSqlTokenType.LeftParenthesis)
+            if (ClauseEndKeywords.Contains(text) || text.Equals("JOIN", StringComparison.OrdinalIgnoreCase) || tokens[i].TokenType == TSqlTokenType.LeftParenthesis)
             {
                 return false;
             }
@@ -446,12 +446,12 @@ public static class SqlCompletionEngine
             {
                 inFrom = true;
             }
-            else if (s_clauseEndKeywords.Contains(text))
+            else if (ClauseEndKeywords.Contains(text))
             {
                 inFrom = false;
             }
 
-            if (!(s_tableContextKeywords.Contains(text) || (isComma && inFrom)))
+            if (!(TableContextKeywords.Contains(text) || (isComma && inFrom)))
             {
                 continue;
             }

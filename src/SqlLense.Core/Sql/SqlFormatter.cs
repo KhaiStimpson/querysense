@@ -19,13 +19,13 @@ public enum SqlKeywordCase
 /// </summary>
 public sealed class SqlFormatOptions
 {
-    private static volatile SqlFormatOptions s_current = new();
+    private static volatile SqlFormatOptions _current = new();
 
     /// <summary>The settings IDE features use. Defaults until the options page loads.</summary>
     public static SqlFormatOptions Current
     {
-        get => s_current;
-        set => s_current = value ?? throw new ArgumentNullException(nameof(value));
+        get => _current;
+        set => _current = value ?? throw new ArgumentNullException(nameof(value));
     }
 
     public SqlKeywordCase KeywordCase { get; set; } = SqlKeywordCase.Upper;

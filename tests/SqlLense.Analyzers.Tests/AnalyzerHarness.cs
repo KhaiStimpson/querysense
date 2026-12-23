@@ -16,7 +16,7 @@ namespace SqlLense.Analyzers.Tests;
 /// <summary>Compiles C# snippets and runs the analyzer against the shared test schema.</summary>
 internal static class AnalyzerHarness
 {
-    private static readonly Lazy<string> s_schemaPath = new(() =>
+    private static readonly Lazy<string> LazySchemaPath = new(() =>
     {
         string path = Path.Combine(Path.GetTempPath(), "sqllense-tests-" + Guid.NewGuid().ToString("N") + ".json");
         SchemaSnapshotSerializer.Save(TestSchema.Shop, path);
@@ -31,7 +31,7 @@ internal static class AnalyzerHarness
             .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
             .ToImmutableArray();
 
-    public static string SchemaPath => s_schemaPath.Value;
+    public static string SchemaPath => LazySchemaPath.Value;
 
     public static CSharpCompilation Compile(string source) =>
         CSharpCompilation.Create(
@@ -40,7 +40,7 @@ internal static class AnalyzerHarness
             References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-    private static readonly MefHostServices s_host = MefHostServices.Create(
+    private static readonly MefHostServices Host = MefHostServices.Create(
         MefHostServices.DefaultAssemblies
             .Add(typeof(Microsoft.CodeAnalysis.Completion.CompletionService).Assembly)
             .Add(System.Reflection.Assembly.Load("Microsoft.CodeAnalysis.CSharp.Features"))
@@ -51,7 +51,7 @@ internal static class AnalyzerHarness
     public static Document CreateDocument(
         string source, string schemaProperty = SchemaResolver.SchemaPathProperty, LanguageVersion version = LanguageVersion.Latest)
     {
-        AdhocWorkspace workspace = new(s_host);
+        AdhocWorkspace workspace = new(Host);
         Project project = workspace.AddProject(ProjectInfo.Create(
                 ProjectId.CreateNewId(), VersionStamp.Create(), "Test", "Test", LanguageNames.CSharp,
                 filePath: "/test/Test.csproj",
