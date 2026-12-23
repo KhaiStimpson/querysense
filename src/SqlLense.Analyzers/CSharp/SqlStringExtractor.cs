@@ -96,7 +96,7 @@ public static partial class SqlStringExtractor
             {
                 candidate = (ExpressionSyntax)node;
             }
-            else if (candidate != null && !(node is ParenthesizedExpressionSyntax) &&
+            else if (candidate != null && node is not ParenthesizedExpressionSyntax &&
                      !(node is BinaryExpressionSyntax b && b.IsKind(SyntaxKind.AddExpression)))
             {
                 break;
@@ -481,7 +481,7 @@ public static partial class SqlStringExtractor
     internal static bool IsStringFormat(InvocationExpressionSyntax invocation, out int formatIndex)
     {
         formatIndex = 0;
-        if (!(invocation.Expression is MemberAccessExpressionSyntax access) || access.Name.Identifier.ValueText != "Format" ||
+        if (invocation.Expression is not MemberAccessExpressionSyntax access || access.Name.Identifier.ValueText != "Format" ||
             !IsStringType(access.Expression))
         {
             return false;
@@ -522,7 +522,7 @@ public static partial class SqlStringExtractor
         formatIndex = 0;
         substituteArguments = false;
         if (!(SkipParenthesesUp(format).Parent is ArgumentSyntax { Parent: ArgumentListSyntax list } argument) ||
-            !(list.Parent is InvocationExpressionSyntax call))
+            list.Parent is not InvocationExpressionSyntax call)
         {
             return false;
         }

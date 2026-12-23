@@ -152,7 +152,7 @@ internal static class SqlStringFlow
     public static bool IsAppendedAfter(StatementSyntax statement, string name)
     {
         SyntaxNode? block = statement.Parent;
-        if ((!(block is BlockSyntax) && !(block is SwitchSectionSyntax)) || name.Length == 0 ||
+        if ((block is not BlockSyntax && block is not SwitchSectionSyntax) || name.Length == 0 ||
             !statement.SyntaxTree.TryGetText(out SourceText? text))
         {
             return block is BlockSyntax || block is SwitchSectionSyntax;
@@ -465,7 +465,7 @@ internal static class SqlStringFlow
     {
         foreach (SyntaxToken token in scope.DescendantTokens())
         {
-            if (!token.IsKind(SyntaxKind.IdentifierToken) || token.ValueText != name || !(token.Parent is IdentifierNameSyntax identifier))
+            if (!token.IsKind(SyntaxKind.IdentifierToken) || token.ValueText != name || token.Parent is not IdentifierNameSyntax identifier)
             {
                 continue;
             }
@@ -514,7 +514,7 @@ internal static class SqlStringFlow
             outermost = next;
         }
 
-        if (!(outermost.Parent is ExpressionStatementSyntax es))
+        if (outermost.Parent is not ExpressionStatementSyntax es)
         {
             return false;
         }
@@ -542,7 +542,7 @@ internal static class SqlStringFlow
             expression = access.Expression;
         }
 
-        if (calls.Count == 0 || !(expression is IdentifierNameSyntax identifier))
+        if (calls.Count == 0 || expression is not IdentifierNameSyntax identifier)
         {
             return false;
         }
@@ -810,14 +810,14 @@ internal static class SqlStringFlow
         private bool IsSelfAppend(ExpressionSyntax right, out bool clean)
         {
             clean = false;
-            if (!(right is BinaryExpressionSyntax binary) || !binary.IsKind(SyntaxKind.AddExpression))
+            if (right is not BinaryExpressionSyntax binary || !binary.IsKind(SyntaxKind.AddExpression))
             {
                 return false;
             }
 
             List<ExpressionSyntax> leaves = new(4);
             SqlStringExtractor.CollectLeaves(binary, leaves);
-            if (!(leaves[0] is IdentifierNameSyntax first) || first.Identifier.ValueText != _name)
+            if (leaves[0] is not IdentifierNameSyntax first || first.Identifier.ValueText != _name)
             {
                 return false;
             }
@@ -1115,7 +1115,7 @@ internal static class SqlStringFlow
         private static bool IsReference(SyntaxToken token) =>
             token.Parent is IdentifierNameSyntax identifier &&
             !(identifier.Parent is MemberAccessExpressionSyntax access && access.Name == identifier) &&
-            !(identifier.Parent is NameColonSyntax) && !(identifier.Parent is MemberBindingExpressionSyntax);
+            identifier.Parent is not NameColonSyntax && identifier.Parent is not MemberBindingExpressionSyntax;
 
         /// <summary>Uses of the variable in <paramref name="node"/>, found through the occurrence index.</summary>
         private IEnumerable<IdentifierNameSyntax> FindReferences(SyntaxNode node)

@@ -153,7 +153,7 @@ public sealed class SqlStringRefactoringProvider : CodeRefactoringProvider
         }
 
         if (semanticModel == null ||
-            !(expression.SyntaxTree.Options is CSharpParseOptions options) || options.LanguageVersion < LanguageVersion.CSharp10)
+            expression.SyntaxTree.Options is not CSharpParseOptions options || options.LanguageVersion < LanguageVersion.CSharp10)
         {
             return false;
         }

@@ -134,7 +134,7 @@ public static class SqlParameterInference
 
         public override void Visit(InsertSpecification node)
         {
-            if (!(node.InsertSource is ValuesInsertSource values))
+            if (node.InsertSource is not ValuesInsertSource values)
             {
                 return;
             }
@@ -158,7 +158,7 @@ public static class SqlParameterInference
 
         public override void Visit(ExecuteSpecification node)
         {
-            if (!(node.ExecutableEntity is ExecutableProcedureReference procedure) || procedure.ProcedureReference?.ProcedureReference?.Name == null)
+            if (node.ExecutableEntity is not ExecutableProcedureReference procedure || procedure.ProcedureReference?.ProcedureReference?.Name == null)
             {
                 return;
             }
@@ -173,7 +173,7 @@ public static class SqlParameterInference
                     _procedureParameterNames.Add(argument.Variable);
                 }
 
-                if (!(Unwrap(argument.ParameterValue) is VariableReference variable))
+                if (Unwrap(argument.ParameterValue) is not VariableReference variable)
                 {
                     continue;
                 }
@@ -221,7 +221,7 @@ public static class SqlParameterInference
 
         private void Assign(ScalarExpression? columnSide, ScalarExpression? variableSide)
         {
-            if (!(Unwrap(columnSide) is ColumnReferenceExpression column) || variableSide == null)
+            if (Unwrap(columnSide) is not ColumnReferenceExpression column || variableSide == null)
             {
                 return;
             }

@@ -335,7 +335,7 @@ public static partial class SqlAliasResolver
                 break;
             }
 
-            if (!(query is QuerySpecification specification))
+            if (query is not QuerySpecification specification)
             {
                 return null;
             }

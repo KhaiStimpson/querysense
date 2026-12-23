@@ -278,7 +278,7 @@ public static class StringPieces
     private static bool AddFormat(InvocationExpressionSyntax invocation, SemanticModel? semanticModel, List<StringPiece> pieces, CancellationToken cancellationToken)
     {
         SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
-        if (!(SqlStringExtractor.SkipParentheses(arguments[0].Expression) is LiteralExpressionSyntax format) ||
+        if (SqlStringExtractor.SkipParentheses(arguments[0].Expression) is not LiteralExpressionSyntax format ||
             !format.IsKind(SyntaxKind.StringLiteralExpression) || SqlStringExtractor.IsUtf8(format.Token))
         {
             return false;

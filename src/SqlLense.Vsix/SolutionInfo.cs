@@ -11,7 +11,7 @@ internal static class SolutionInfo
     public static string? GetSolutionDirectory()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!(Package.GetGlobalService(typeof(SVsSolution)) is IVsSolution solution) ||
+        if (Package.GetGlobalService(typeof(SVsSolution)) is not IVsSolution solution ||
             solution.GetSolutionInfo(out string? directory, out string? file, out _) != VSConstants.S_OK)
         {
             return null;

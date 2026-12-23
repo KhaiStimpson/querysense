@@ -80,9 +80,9 @@ internal sealed class CopySqlCommand
     private IWpfTextView? GetActiveView()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!(Package.GetGlobalService(typeof(SVsTextManager)) is IVsTextManager textManager) ||
+        if (Package.GetGlobalService(typeof(SVsTextManager)) is not IVsTextManager textManager ||
             textManager.GetActiveView(1, null, out IVsTextView? vsView) != 0 || vsView == null ||
-            !(Package.GetGlobalService(typeof(SComponentModel)) is IComponentModel componentModel))
+            Package.GetGlobalService(typeof(SComponentModel)) is not IComponentModel componentModel)
         {
             return null;
         }

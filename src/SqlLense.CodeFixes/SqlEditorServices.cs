@@ -107,7 +107,7 @@ public static class SqlEditorServices
         List<SqlStringCandidate>? candidates = null;
         foreach (SyntaxNode node in root.DescendantNodes())
         {
-            if (!(node is ExpressionSyntax expression) ||
+            if (node is not ExpressionSyntax expression ||
                 !(node.IsKind(SyntaxKind.StringLiteralExpression) || node.IsKind(SyntaxKind.InterpolatedStringExpression) || node.IsKind(SyntaxKind.AddExpression)) ||
                 !SqlStringExtractor.IsRootStringExpression(expression))
             {

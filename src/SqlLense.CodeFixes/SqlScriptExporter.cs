@@ -112,7 +112,7 @@ public static partial class SqlScriptExporter
             Optional<object?> constant = semanticModel?.GetConstantValue(hole, cancellationToken) ?? default;
             if (constant.HasValue && SqlTypeMapper.ToSqlLiteral(constant.Value) is { } literal)
             {
-                replacements[number] = isVariable || !(constant.Value is string) ? literal : (string)constant.Value!;
+                replacements[number] = isVariable || constant.Value is not string ? literal : (string)constant.Value!;
                 if (isVariable)
                 {
                     variableHoles.Add(number);
@@ -229,7 +229,7 @@ public static partial class SqlScriptExporter
                 return interpolation.Expression;
             case ArgumentSyntax argument:
                 return argument.Expression;
-            case ExpressionSyntax expression when !(expression is LiteralExpressionSyntax) && !(expression is InterpolatedStringExpressionSyntax):
+            case ExpressionSyntax expression when expression is not LiteralExpressionSyntax && expression is not InterpolatedStringExpressionSyntax:
                 return expression;
         }
 

@@ -134,7 +134,7 @@ public static partial class SqlScriptExporter
 
     private static bool IsParametersAdd(InvocationExpressionSyntax invocation)
     {
-        if (!(invocation.Expression is MemberAccessExpressionSyntax member) ||
+        if (invocation.Expression is not MemberAccessExpressionSyntax member ||
             (member.Name.Identifier.ValueText != "Add" && member.Name.Identifier.ValueText != "AddWithValue") ||
             invocation.ArgumentList.Arguments.Count == 0)
         {
@@ -179,7 +179,7 @@ public static partial class SqlScriptExporter
         SeparatedSyntaxList<ArgumentSyntax> arguments, ExpressionSyntax? initializerValue, SemanticModel semanticModel,
         Dictionary<string, CSharpParameter> result, CancellationToken cancellationToken)
     {
-        if (!(arguments[0].Expression is LiteralExpressionSyntax nameLiteral) || !nameLiteral.IsKind(SyntaxKind.StringLiteralExpression))
+        if (arguments[0].Expression is not LiteralExpressionSyntax nameLiteral || !nameLiteral.IsKind(SyntaxKind.StringLiteralExpression))
         {
             return;
         }
