@@ -204,9 +204,8 @@ public sealed class SqlLenseOptionsPage : DialogPage
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         SqlColorPreset lastApplied = SqlLenseSettings.LastAppliedPreset;
-        if (ColorPreset != SqlColorPreset.Custom)
+        if (ColorPreset != SqlColorPreset.Custom && SqlColorPresetApplier.Apply(ColorPreset))
         {
-            SqlColorPresetApplier.Apply(ColorPreset);
             lastApplied = ColorPreset;
             LastAppliedPreset = EnumDescriptionConverter<SqlColorPreset>.Describe(ColorPreset);
             ColorPreset = SqlColorPreset.Custom;
